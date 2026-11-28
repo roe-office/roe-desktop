@@ -400,3 +400,74 @@ mod tests {
         assert_eq!(step(&[], 3, 3, Dir::Up), (2, 3));
     }
 }
+
+// ── 标题栏拖选状态:(true=列标题/false=行标题, 起始列/行号)。每次按下先清空,起点在标题区才设置 ──
+thread_local! {
+    static HEADER_DRAG: std::cell::Cell<Option<(bool, u32)>> = const { std::cell::Cell::new(None) };
+}
+pub fn set_header_drag(v: Option<(bool, u32)>) { HEADER_DRAG.with(|c| c.set(v)); }
+
+/// 选中 (row,col) 并滚动到可见(必要时加长总长并重绘视口)。逻辑同方向键移动。
+pub fn goto_cell(
+    app: &AppWindow,
+    sess: &mut doc_core::TileCacheRust,
+    merges: &[Merge],
+    sheet: u32,
+    row: u32,
+    col: u32,
+) {
+    use slint::ComponentHandle;
+    const PX: f32 = 96.0 / 72.0;
+    let (ar, ac) = snap_anchor(merges, row, col);
+    let (r1, c1, r2, c2) = cell_rect(merges, ar, ac);
+    let x0 = sess.get_col_offset_pt(sheet, c1) * PX;
+    let x1 = (sess.get_col_offset_pt(sheet, c2) + sess.get_column_width_pt(sheet, c2)) * PX;
+    let y0 = sess.get_row_offset_pt(sheet, r1) * PX;
+    let y1 = (sess.get_row_offset_pt(sheet, r2) + sess.get_row_height_pt(sheet, r2)) * PX;
+    let cw = (app.get_calc_view_width() as f32 - 38.0).max(50.0);
+    let ch = (app.get_calc_view_height() as f32 - 26.0).max(50.0);
+    let (old_sx, old_sy) = (app.get_calc_scroll_x(), app.get_calc_scroll_y());
+    let (mut sx, mut sy) = (old_sx, old_sy);
+    if x0 < sx { sx = x0; } else if x1 > sx + cw { sx = x1 - cw; }
+    if y0 < sy { sy = y0; } else if y1 > sy + ch { sy = y1 - ch; }
+    sx = sx.max(0.0);
+    sy = sy.max(0.0);
+    for _ in 0..400 {
+        let total = app.get_calc_sheet_total_height();
+        if sy + ch + 300.0 < total { break; }
+        sess.extend_sheet_total(sheet, true);
+        let nt = sess.get_sheet_total_height(sheet) * PX;
+        app.set_calc_sheet_total_height(nt);
+        if nt <= total { break; }
+    }
+    for _ in 0..400 {
+        let total = app.get_calc_sheet_total_width();
+        if sx + cw + 300.0 < total { break; }
+        sess.extend_sheet_total(sheet, false);
+        let nt = sess.get_sheet_total_width(sheet) * PX;
+        app.set_calc_sheet_total_width(nt);
+        if nt <= total { break; }
+    }
+    let scrolled = sx != old_sx || sy != old_sy;
+    if scrolled {
+        app.set_calc_scroll_x(sx);
+        app.set_calc_scroll_y(sy);
+    }
+    select_anchor(app, sess, merges, sheet, ar, ac);
+    if scrolled {
+        let vw = app.get_calc_view_width();
+        let vh = app.get_calc_view_height();
+        let img = sess.render_sheet_viewport(sx, sy, vw as u32, vh as u32);
+        if !img.is_empty() {
+            let (phys_w, phys_h) = doc_core::calc_phys_size(vw as u32, vh as u32);
+            if phys_w > 0 && phys_h > 0 && img.len() == (phys_w * phys_h * 4) as usize {
+                let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&img, phys_w, phys_h);
+                app.set_calc_render_scroll_x(sx);
+                app.set_calc_render_scroll_y(sy);
+                app.set_calc_viewport_image(slint::Image::from_rgba8(buf));
+                app.window().request_redraw();
+            }
+        }
+    }
+}
+pub fn header_drag() -> Option<(bool, u32)> { HEADER_DRAG.with(|c| c.get()) }

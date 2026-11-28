@@ -11,8 +11,10 @@ fn preview_register_and_sheet_head_csv() {
 
     let pv = s.df_preview_file(&path, "csv", r#"{"head":2}"#).unwrap();
     println!("preview => {pv}");
-    assert!(pv.get("rows").is_none(), "csv 预览不应给总行数");
-    assert_eq!(pv["preview_only"], true);
+    // 383cd5b 之后 csv 预览走 lazy_overview:给总行数、推断类型,不再是 preview_only
+    assert_eq!(pv["rows"], 3);
+    assert!(pv.get("preview_only").is_none(), "csv 预览不再是 preview_only");
+    assert_eq!(pv["columns"][0]["dtype"], "i64");
     assert_eq!(pv["cols"], 2);
     assert_eq!(pv["head"]["rows"].as_array().unwrap().len(), 2);
 

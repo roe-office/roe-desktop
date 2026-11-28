@@ -1,0 +1,58 @@
+// ImpressColorDialog.slint — Impress 自定义纯色对话框(v377)
+// 背景(bg)/形状填充(fill)/边框(line)共用;确定后由 app.slint 转 Rust 应用。
+import { DialogShell } from "DialogShell.slint";
+
+export component ImpressColorDialog inherits Rectangle {
+    in-out property <bool> visible-dialog: false;
+    in-out property <string> hex: "#4F81BD";
+    in-out property <color> picked: #4F81BD;
+    callback hex-edited(string);
+    callback confirmed();
+    callback cancelled();
+    background: transparent;
+
+    changed visible-dialog => {
+        if (root.visible-dialog) { inp.focus(); inp.select-all(); }
+    }
+
+    property <[{hex: string, c: color}]> quick: [
+        { hex: "#000000", c: #000000 }, { hex: "#FFFFFF", c: #FFFFFF }, { hex: "#7F7F7F", c: #7F7F7F },
+        { hex: "#C0504D", c: #C0504D }, { hex: "#F79646", c: #F79646 }, { hex: "#FFFF00", c: #FFFF00 },
+        { hex: "#9BBB59", c: #9BBB59 }, { hex: "#4BACC6", c: #4BACC6 }, { hex: "#4F81BD", c: #4F81BD },
+        { hex: "#8064A2", c: #8064A2 },
+    ];
+
+    DialogShell {
+        accent: #c43e1c;
+        accent-hover: #9e2f14;
+        visible-dialog <=> root.visible-dialog;
+        title: @tr("自定义颜色");
+        card-width: 360px;
+        card-height: 210px;
+        confirmed => { root.confirmed(); }
+        cancelled => { root.cancelled(); }
+
+        Text { x: 16px; y: 50px; text: @tr("颜色(#RRGGBB)"); font-size: 11px; color: #555555; }
+        Rectangle {
+            x: 16px; y: 70px; width: 28px; height: 28px;
+            background: root.picked; border-width: 1px; border-color: #b0b0b0;
+        }
+        Rectangle {
+            x: 50px; y: 70px; width: 130px; height: 28px;
+            border-radius: 4px; border-width: 1px;
+            border-color: inp.has-focus ? #c43e1c : #c0c0c0; background: #ffffff;
+            inp := TextInput {
+                x: 6px; y: (parent.height - self.height) / 2; width: parent.width - 12px;
+                font-size: 12px; color: #222222; single-line: true;
+                text <=> root.hex;
+                edited => { root.hex-edited(root.hex); }
+                accepted => { root.confirmed(); }
+            }
+        }
+        for q[i] in root.quick: Rectangle {
+            x: 16px + i * 30px; y: 112px; width: 24px; height: 24px;
+            background: q.c; border-width: 1px; border-color: #b0b0b0;
+            TouchArea { clicked => { root.hex = q.hex; root.picked = q.c; } }
+        }
+    }
+}

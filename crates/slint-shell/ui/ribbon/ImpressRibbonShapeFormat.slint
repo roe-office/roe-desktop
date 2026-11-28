@@ -2,45 +2,75 @@
 import { RibbonGroup } from "RibbonGroup.slint";
 import { SwatchGrid, FmtBtn } from "WriterRibbonShapeFormat.slint";
 import { RibbonBigButton } from "RibbonBigButton.slint";
+import { RibbonPopoverButton } from "RibbonPopoverButton.slint";
 
 export component ImpressRibbonShapeFormat inherits Rectangle {
     callback apply(string);
+    callback open-gradient();
+    callback open-color(string);
+    callback zorder(string);
+    callback request-fill-menu(length, length);
+    callback request-line-menu(length, length);
+    callback request-grad-menu(length, length);
+    callback request-pat-menu(length, length);
+    in property <bool> fill-menu-open: false;
+    in property <bool> line-menu-open: false;
+    in property <bool> grad-menu-open: false;
+    in property <bool> pat-menu-open: false;
     height: 88px;
     HorizontalLayout {
         x: 4px; spacing: 0px; alignment: start;
         RibbonGroup {
             label: @tr("填充");
-            VerticalLayout {
-                spacing: 4px; alignment: center;
-                SwatchGrid { prefix: "fill"; picked(s) => { root.apply(s); } }
-                FmtBtn { label: @tr("无填充"); clicked => { root.apply("fill:none"); } }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/color_fill.svg");
+                label: @tr("形状填充");
+                open: root.fill-menu-open;
+                request-open(x, y) => { root.request-fill-menu(x, y); }
+            }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/color_background_accent.svg");
+                label: @tr("渐变填充");
+                open: root.grad-menu-open;
+                request-open(x, y) => { root.request-grad-menu(x, y); }
+            }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/color_background.svg");
+                label: @tr("图案填充");
+                open: root.pat-menu-open;
+                request-open(x, y) => { root.request-pat-menu(x, y); }
             }
         }
         RibbonGroup {
-            label: @tr("边框颜色");
-            VerticalLayout {
-                spacing: 4px; alignment: center;
-                SwatchGrid { prefix: "line"; picked(s) => { root.apply(s); } }
-                FmtBtn { label: @tr("无边框"); clicked => { root.apply("line:none"); } }
+            label: @tr("轮廓");
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/border_outside.svg");
+                label: @tr("形状轮廓");
+                open: root.line-menu-open;
+                request-open(x, y) => { root.request-line-menu(x, y); }
             }
         }
         RibbonGroup {
-            label: @tr("边框粗细");
-            VerticalLayout {
-                spacing: 4px; alignment: center;
-                HorizontalLayout {
-                    spacing: 4px; alignment: start;
-                    FmtBtn { label: "0.5 pt"; clicked => { root.apply("width:0.5"); } }
-                    FmtBtn { label: "1 pt"; clicked => { root.apply("width:1"); } }
-                    FmtBtn { label: "1.5 pt"; clicked => { root.apply("width:1.5"); } }
-                    FmtBtn { label: "2.25 pt"; clicked => { root.apply("width:2.25"); } }
-                }
-                HorizontalLayout {
-                    spacing: 4px; alignment: start;
-                    FmtBtn { label: "3 pt"; clicked => { root.apply("width:3"); } }
-                    FmtBtn { label: "4.5 pt"; clicked => { root.apply("width:4.5"); } }
-                    FmtBtn { label: "6 pt"; clicked => { root.apply("width:6"); } }
-                }
+            label: @tr("排列");
+            RibbonBigButton {
+                icon-source: @image-url("../icons/fluent/position_to_front.svg");
+                label: @tr("置于顶层");
+                clicked => { root.zorder("front"); }
+            }
+            RibbonBigButton {
+                icon-source: @image-url("../icons/fluent/position_forward.svg");
+                label: @tr("上移一层");
+                clicked => { root.zorder("forward"); }
+            }
+            RibbonBigButton {
+                icon-source: @image-url("../icons/fluent/position_backward.svg");
+                label: @tr("下移一层");
+                clicked => { root.zorder("backward"); }
+            }
+            RibbonBigButton {
+                icon-source: @image-url("../icons/fluent/position_to_back.svg");
+                label: @tr("置于底层");
+                clicked => { root.zorder("back"); }
             }
         }
     }
@@ -49,47 +79,45 @@ export component ImpressRibbonShapeFormat inherits Rectangle {
 export component ImpressRibbonDesign inherits Rectangle {
     callback pick-image();
     callback apply(string);
+    callback request-menu(string, length, length);
+    in property <string> open-menu: "";
     height: 88px;
     HorizontalLayout {
         x: 4px; spacing: 0px; alignment: start;
         RibbonGroup {
-            label: @tr("纯色");
-            VerticalLayout {
-                alignment: center;
-                SwatchGrid { prefix: "bg"; picked(s) => { root.apply(s); } }
-            }
-        }
-        RibbonGroup {
-            label: @tr("渐变");
-            VerticalLayout {
-                spacing: 4px; alignment: center;
-                HorizontalLayout {
-                    spacing: 4px; alignment: start;
-                    FmtBtn { label: @tr("蓝白横"); clicked => { root.apply("bg:grad:#4F81BD,#FFFFFF,0"); } }
-                    FmtBtn { label: @tr("蓝白竖"); clicked => { root.apply("bg:grad:#4F81BD,#FFFFFF,90"); } }
-                }
-                HorizontalLayout {
-                    spacing: 4px; alignment: start;
-                    FmtBtn { label: @tr("橙白横"); clicked => { root.apply("bg:grad:#F79646,#FFFFFF,0"); } }
-                    FmtBtn { label: @tr("橙白竖"); clicked => { root.apply("bg:grad:#F79646,#FFFFFF,90"); } }
-                }
-                HorizontalLayout {
-                    spacing: 4px; alignment: start;
-                    FmtBtn { label: @tr("灰黑横"); clicked => { root.apply("bg:grad:#D9D9D9,#000000,0"); } }
-                    FmtBtn { label: @tr("灰黑竖"); clicked => { root.apply("bg:grad:#D9D9D9,#000000,90"); } }
-                }
-            }
-        }
-        RibbonGroup {
-            label: @tr("图片");
-            RibbonBigButton {
+            label: @tr("背景样式");
+            RibbonPopoverButton {
                 icon-source: @image-url("../icons/fluent/page_color.svg");
+                label: @tr("背景颜色");
+                open: root.open-menu == "bgc";
+                request-open(x, y) => { root.request-menu("bgc", x, y); }
+            }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/color_background_accent.svg");
+                label: @tr("渐变");
+                open: root.open-menu == "bgg";
+                request-open(x, y) => { root.request-menu("bgg", x, y); }
+            }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/color_background.svg");
+                label: @tr("图案");
+                open: root.open-menu == "bgp";
+                request-open(x, y) => { root.request-menu("bgp", x, y); }
+            }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/color_fill.svg");
+                label: @tr("纹理");
+                open: root.open-menu == "bgt";
+                request-open(x, y) => { root.request-menu("bgt", x, y); }
+            }
+        }
+        RibbonGroup {
+            label: @tr("图片与重置");
+            RibbonBigButton {
+                icon-source: @image-url("../icons/fluent/insert_image.svg");
                 label: @tr("图片背景");
                 clicked => { root.pick-image(); }
             }
-        }
-        RibbonGroup {
-            label: @tr("重置");
             RibbonBigButton {
                 icon-source: @image-url("../icons/fluent/undo.svg");
                 label: @tr("恢复默认");

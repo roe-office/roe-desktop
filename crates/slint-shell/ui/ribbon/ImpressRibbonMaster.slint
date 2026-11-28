@@ -2,6 +2,7 @@ import { SwatchGrid, FmtBtn } from "WriterRibbonShapeFormat.slint";
 import { RibbonBigButton } from "RibbonBigButton.slint";
 import { RibbonGroup } from "RibbonGroup.slint";
 import { RibbonButton } from "RibbonButton.slint";
+import { RibbonPopoverButton } from "RibbonPopoverButton.slint";
 
 export component ImpressRibbonMaster inherits Rectangle {
     height: 88px;
@@ -10,6 +11,10 @@ export component ImpressRibbonMaster inherits Rectangle {
     callback insert-image();
     callback bg-image();
     callback apply(string);
+    callback open-gradient();
+    callback open-color(string);
+    callback request-menu(string, length, length);
+    in property <string> open-menu: "";
     callback duplicate-layout();
     callback delete-layout();
     callback rename-layout();
@@ -24,10 +29,30 @@ export component ImpressRibbonMaster inherits Rectangle {
         alignment: start;
 
         RibbonGroup {
-            label: @tr("背景颜色");
-            VerticalLayout {
-                alignment: center;
-                SwatchGrid { prefix: "bg"; picked(s) => { root.apply(s); } }
+            label: @tr("背景样式");
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/page_color.svg");
+                label: @tr("背景颜色");
+                open: root.open-menu == "bgc";
+                request-open(x, y) => { root.request-menu("bgc", x, y); }
+            }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/color_background_accent.svg");
+                label: @tr("渐变");
+                open: root.open-menu == "bgg";
+                request-open(x, y) => { root.request-menu("bgg", x, y); }
+            }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/color_background.svg");
+                label: @tr("图案");
+                open: root.open-menu == "bgp";
+                request-open(x, y) => { root.request-menu("bgp", x, y); }
+            }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/color_fill.svg");
+                label: @tr("纹理");
+                open: root.open-menu == "bgt";
+                request-open(x, y) => { root.request-menu("bgt", x, y); }
             }
         }
 
@@ -52,9 +77,9 @@ export component ImpressRibbonMaster inherits Rectangle {
         }
         RibbonGroup {
             label: @tr("版式");
-            VerticalLayout {
-                spacing: 1px; alignment: center;
-                RibbonButton { label: @tr("重命名版式"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/rename.svg"); clicked => { root.rename-layout(); } }
+            HorizontalLayout {
+                y: 2px; alignment: start;
+                RibbonBigButton { label: @tr("重命名版式"); icon-source: @image-url("../icons/fluent/rename.svg"); clicked => { root.rename-layout(); } }
             }
         }
         RibbonGroup {

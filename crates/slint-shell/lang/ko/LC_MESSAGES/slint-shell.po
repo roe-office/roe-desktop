@@ -1010,6 +1010,12 @@ msgstr "페이지 번호:"
 msgid "页码…"
 msgstr "페이지 번호…"
 
+msgid "引用："
+msgstr "참조:"
+
+msgid "如 B5 或 A1:C10"
+msgstr "예: B5 또는 A1:C10"
+
 msgid "页眉和页脚"
 msgstr "머리글/바닥글"
 
@@ -3206,3 +3212,9 @@ msgstr "그룹 위쪽에 소계 표시"
 
 msgid "小计显示在组底部"
 msgstr "그룹 아래쪽에 소계 표시"
+
+msgid "重复所有项目标签"
+msgstr "모든 항목 레이블 반복"
+
+msgid "项目标签"
+msgstr "항목 레이블"

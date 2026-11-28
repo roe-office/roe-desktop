@@ -152,6 +152,18 @@ export component ChartThumb inherits Rectangle {
         fill: root.stroke-color;
     }
 
+    // 气泡
+    if root.kind == "bubble" : Path {
+        width: parent.width; height: parent.height; viewbox-width: 100; viewbox-height: 80;
+        commands: "M24 50 m-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 M52 34 m-11 0 a11 11 0 1 0 22 0 a11 11 0 1 0 -22 0 M78 52 m-8 0 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0";
+        fill: root.mid; stroke: root.stroke-color; stroke-width: 1.2px;
+    }
+    // 股价(蜡烛)
+    if root.kind == "stock" : Path {
+        width: parent.width; height: parent.height; viewbox-width: 100; viewbox-height: 80;
+        commands: "M20 14 L20 62 M14 26 L26 26 L26 50 L14 50 Z M42 20 L42 64 M36 32 L48 32 L48 54 L36 54 Z M64 10 L64 56 M58 18 L70 18 L70 40 L58 40 Z M84 22 L84 60 M78 30 L90 30 L90 48 L78 48 Z";
+        fill: root.mid; stroke: root.stroke-color; stroke-width: 1.2px;
+    }
     // 雷达
     if root.kind == "radar" : Path {
         width: parent.width; height: parent.height; viewbox-width: 100; viewbox-height: 80;

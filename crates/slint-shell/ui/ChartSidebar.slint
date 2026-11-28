@@ -19,7 +19,12 @@ export component ChartSidebar inherits Rectangle {
     in property <string> hole-size: "";
     in property <string> gap-default: "";
     in property <string> overlap-default: "";
+    in property <string> grouping: "Standard";
+    property <bool> is-stacked: root.grouping != "Standard";
     in property <string> hole-default: "";
+    in property <bool> source-visible: false;
+    in property <string> source-text: "";
+    in property <bool> source-error: false;
     property <bool> is-bar: !root.is-stat && (root.kind-name == "Bar" || root.kind-name == "HorizontalBar");
     property <bool> is-col: !root.is-stat && root.kind-name == "Bar";
     property <bool> is-donut: !root.is-stat && root.kind-name == "Doughnut";
@@ -35,6 +40,7 @@ export component ChartSidebar inherits Rectangle {
         { label: @tr("雷达图"), kindidx: 5 },
         { label: @tr("面积图"), kindidx: 6 },
         { label: @tr("圆环图"), kindidx: 7 },
+        { label: @tr("股价图"), kindidx: 8 },
     ];
 
     property <bool> kind-dropdown-open: false;
@@ -47,6 +53,7 @@ export component ChartSidebar inherits Rectangle {
     callback y-label-edited(string);
     callback closed();
     callback patch(string, string);
+    callback source-edited(string);
 
     // 外部值变化(切换选中图)时同步输入框;用户键入不会改动 root 属性
     changed title-text => { title-input.text = self.title-text; }
@@ -55,6 +62,7 @@ export component ChartSidebar inherits Rectangle {
     changed gap-width => { gap-input.text = self.gap-width; }
     changed overlap => { ov-input.text = self.overlap; }
     changed hole-size => { hole-input.text = self.hole-size; }
+    changed source-text => { source-input.text = self.source-text; }
     changed is-stat => { self.kind-dropdown-open = false; }
 
     background: #fafafa;
@@ -149,6 +157,27 @@ export component ChartSidebar inherits Rectangle {
 
             Rectangle { height: 1px; background: #e8e8e8; }
 
+            // 数据源(仅 Calc 普通图):如 Sheet1!A1:C4;留空=解除绑定
+            Rectangle {
+                height: root.source-visible ? 52px : 0px; visible: root.source-visible;
+                VerticalLayout {
+                    spacing: 4px; alignment: start;
+                    Text { text: @tr("数据源"); font-size: 10px; color: #666666; }
+                    Rectangle {
+                        height: 26px; border-radius: 3px; border-width: 1px;
+                        border-color: root.source-error ? #d13438 : #d0d0d0; background: #ffffff;
+                        source-input := TextInput {
+                            x: 6px; y: 0px; width: parent.width - 12px; height: parent.height;
+                            font-size: 11px; vertical-alignment: center; color: #222222; selection-background-color: #bcd7f7; selection-foreground-color: #000000;
+                            text: root.source-text;
+                            accepted => { if self.text != root.source-text { root.source-edited(self.text); } }
+                            changed has-focus => { if !self.has-focus && self.text != root.source-text { root.source-edited(self.text); } }
+                        }
+                    }
+                    Rectangle { height: 1px; background: #e8e8e8; }
+                }
+            }
+
             // 图例 + 网格线
             HorizontalLayout {
                 spacing: 16px;
@@ -209,8 +238,9 @@ export component ChartSidebar inherits Rectangle {
                             Text { x: 6px; y: 0px; width: parent.width - 12px; height: parent.height; font-size: 11px; vertical-alignment: center; color: #aaaaaa; text: root.overlap-default; visible: ov-input.text == ""; }
                             ov-input := TextInput {
                                 x: 6px; y: 0px; width: parent.width - 12px; height: parent.height;
-                                font-size: 11px; vertical-alignment: center; color: #222222; selection-background-color: #bcd7f7; selection-foreground-color: #000000;
+                                font-size: 11px; vertical-alignment: center; color: root.is-stacked ? #aaaaaa : #222222; selection-background-color: #bcd7f7; selection-foreground-color: #000000;
                                 text: root.overlap;
+                                enabled: !root.is-stacked;
                                 accepted => { if self.text != root.overlap { root.patch("overlap_pct", self.text == "" ? "null" : self.text); } }
                                 changed has-focus => { if !self.has-focus && self.text != root.overlap { root.patch("overlap_pct", self.text == "" ? "null" : self.text); } }
                             }

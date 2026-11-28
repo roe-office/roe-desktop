@@ -1007,6 +1007,12 @@ msgstr "ページ番号:"
 msgid "页码…"
 msgstr "ページ番号…"
 
+msgid "引用："
+msgstr "参照:"
+
+msgid "如 B5 或 A1:C10"
+msgstr "例: B5 または A1:C10"
+
 msgid "页眉和页脚"
 msgstr "ヘッダーとフッター"
 
@@ -3203,3 +3209,9 @@ msgstr "グループの上部に小計を表示"
 
 msgid "小计显示在组底部"
 msgstr "グループの下部に小計を表示"
+
+msgid "重复所有项目标签"
+msgstr "すべてのアイテムのラベルを繰り返す"
+
+msgid "项目标签"
+msgstr "アイテムラベル"

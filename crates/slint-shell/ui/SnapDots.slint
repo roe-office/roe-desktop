@@ -1,0 +1,30 @@
+// 连接点吸附圆点层:只显示,不接收事件。坐标为画布 px。
+// 白点=附近形状全部连接点,橙点=当前吸附点。画新线与拖动线端点共用。
+export component SnapDots inherits Rectangle {
+    in property <[float]> xs: [];
+    in property <[float]> ys: [];
+    in property <bool> hot: false;
+    in property <float> sx: 0;
+    in property <float> sy: 0;
+
+    for px[i] in root.xs : Rectangle {
+        x: px * 1px - 4px;
+        y: root.ys[i] * 1px - 4px;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        border-width: 1px;
+        border-color: #2b579a;
+        background: white;
+    }
+    if root.hot : Rectangle {
+        x: root.sx * 1px - 6px;
+        y: root.sy * 1px - 6px;
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        border-width: 2px;
+        border-color: #ff8c00;
+        background: #ffe0b0;
+    }
+}

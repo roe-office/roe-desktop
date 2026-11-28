@@ -9,9 +9,12 @@ export component CalcRibbonInsert inherits Rectangle {
     height: 88px;
 
     callback open-pivot-dialog();
+    callback open-pivot-chart-dialog();
     callback insert-image();
     callback request-shape-menu(length, length);
     callback insert-textbox();
+    callback insert-slicer();
+    in property <bool> slicer-enabled: false;
     callback open-sparkline(int);  // 0=折线 1=柱形 2=盈亏 3=清除所选迷你图
     callback open-chart-dialog(int);  // 0=Bar 1=HBar 2=Line 3=Pie 4=Scatter 5=Radar
 
@@ -72,7 +75,7 @@ export component CalcRibbonInsert inherits Rectangle {
                         icon-source: @image-url("../icons/fluent/shapes.svg");
                         label: @tr("形状");
                         tooltip: @tr("插入形状");
-                        clicked => { root.request-shape-menu(self.absolute-position.x, self.absolute-position.y + self.height); }
+                        clicked => { root.request-shape-menu(parent.absolute-position.x + self.x, self.absolute-position.y + self.height); }
                     }
                     RibbonBigButton {
                         icon-source: @image-url("../icons/fluent/grid_dots.svg");
@@ -107,7 +110,7 @@ export component CalcRibbonInsert inherits Rectangle {
                         icon-source: @image-url("../icons/fluent/pivot_20_filled.svg");
                         label: @tr("透视图");
                         tooltip: @tr("数据透视图");
-                        clicked => { root.open-pivot-dialog(); }
+                        clicked => { root.open-pivot-chart-dialog(); }
                     }
                     RibbonBigButton {
                         icon-source: @image-url("../icons/fluent/data_bar_vertical.svg");
@@ -161,7 +164,9 @@ export component CalcRibbonInsert inherits Rectangle {
                     RibbonBigButton {
                         icon-source: @image-url("../icons/fluent/table_cells_merge.svg");
                         label: @tr("切片器");
-                        tooltip: @tr("插入切片器，用于筛选数据透视表");
+                        tooltip: @tr("插入切片器，用于筛选数据透视表（需先切换到透视表工作表）");
+                        enabled: root.slicer-enabled;
+                        clicked => { root.insert-slicer(); }
                     }
                     RibbonBigButton {
                         icon-source: @image-url("../icons/fluent/calendar.svg");

@@ -16,6 +16,7 @@ component ShapeCell inherits Rectangle {
     in property <ShapeEntry> entry;
     callback picked();
     callback hovered(string);
+    callback hover-state(bool);
     width: 32px;
     height: 32px;
     background: ta.has-hover ? #dbe8fb : transparent;
@@ -30,7 +31,7 @@ component ShapeCell inherits Rectangle {
     }
     ta := TouchArea {
         clicked => { root.picked(); }
-        changed has-hover => { if (self.has-hover) { root.hovered(root.entry.name); } }
+        changed has-hover => { root.hover-state(self.has-hover); if (self.has-hover) { root.hovered(root.entry.name); } }
     }
 }
 
@@ -40,6 +41,7 @@ export component ShapeMenu inherits Rectangle {
     in property <[ShapeGroup]> groups;
     callback pick(string, bool);
     callback dismiss();
+    callback hover-changed(bool);
     property <string> hover-name: "";
 
     TouchArea {
@@ -56,7 +58,7 @@ export component ShapeMenu inherits Rectangle {
         background: #fdfdfd;
         border-width: 1px;
         border-color: #b8b8b8;
-        TouchArea { }
+        TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } }
         Flickable {
             x: 4px; y: 4px;
             width: parent.width - 8px;
@@ -80,6 +82,7 @@ export component ShapeMenu inherits Rectangle {
                             y: Math.floor(i / 7) * 32px;
                             entry: it;
                             hovered(n) => { root.hover-name = n; }
+                            hover-state(h) => { root.hover-changed(h); }
                             picked => { root.pick(it.prst, it.is-line); }
                         }
                     }

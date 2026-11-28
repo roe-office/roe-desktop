@@ -1,36 +1,35 @@
-// 新增通用组件，抽取自 RibbonView.qml 中重复3次的复选框模式（标尺/网格线/导航窗格）
-// 对照QML：14x14方框，选中时内部填充2px margin圆角矩形，选中色#2b579a
-// 与其他Ribbon组件一致：checked状态本身可交互（纯UI），但不接UNO命令，
-// 只暴露 toggled(bool) 空callback，留给调用方在ROE接口定型后接业务逻辑
+// 通用复选框(Ribbon 用):16px 圆角方框,选中时底色填 accent-color + 白色 ✓。
+// 样式参照 CheckBox16.slint;选中色由 accent-color 传入(Writer 蓝默认,Calc 传 #217346,Impress 传 #c43e1b)。
+// 自持 checked 状态,点击时翻转并发出 toggled(bool);调用方可通过设置 checked 回灌外部状态。
 
 export component RibbonCheckBox inherits Rectangle {
     in property <string> text: "";
     in-out property <bool> checked: false;
     in property <bool> enabled: true;
+    in property <color> accent-color: #2b579a;
 
     callback toggled(bool);
 
     height: 16px;
-    width: label.width + 14px + 6px;
+    width: 16px + 6px + label.preferred-width;
 
     indicator := Rectangle {
         x: 0px;
         y: (parent.height - self.height) / 2;
-        width: 14px;
-        height: 14px;
-        border-radius: 2px;
-        background: white;
+        width: 16px;
+        height: 16px;
+        border-radius: 3px;
         border-width: 1px;
-        border-color: !root.enabled ? #cccccc : (root.checked ? #2b579a : #999999);
+        border-color: !root.enabled ? #cccccc : (root.checked ? root.accent-color : #a0a0a0);
+        background: root.checked ? (root.enabled ? root.accent-color : #bbbbbb) : #ffffff;
 
-        Rectangle {
-            x: 3px;
-            y: 3px;
-            width: 8px;
-            height: 8px;
-            border-radius: 1px;
-            background: root.enabled ? #2b579a : #bbbbbb;
+        Text {
             visible: root.checked;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            text: "✓";
+            font-size: 12px;
+            color: #ffffff;
         }
     }
 
@@ -38,7 +37,7 @@ export component RibbonCheckBox inherits Rectangle {
         text: root.text;
         font-size: 11px;
         color: root.enabled ? #333333 : #aaaaaa;
-        x: 14px + 6px;
+        x: 16px + 6px;
         y: (parent.height - self.height) / 2;
     }
 

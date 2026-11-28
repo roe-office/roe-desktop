@@ -1,11 +1,18 @@
 // 画布绘制覆盖层：active 时铺满画布，按下-拖动-松手给出起止点（画布 pt，1pt=1px）。
 // 右键或 Esc 取消。拖动中只画预览，不碰后端。
+// 画线时鼠标移动通过 hover 回调查询连接点吸附(snap-* 为 px 坐标,由 Rust 回填)。
 export component DrawLayer inherits Rectangle {
     in property <bool> active: false;
     in property <string> kind: "";
     in property <bool> is-line: false;
+    in property <[float]> snap-xs: [];
+    in property <[float]> snap-ys: [];
+    in property <bool> snap-on: false;
+    in property <float> snap-x: 0;
+    in property <float> snap-y: 0;
     callback committed(float, float, float, float);
     callback cancelled();
+    callback hover(float, float);
 
     property <bool> down: false;
     property <float> sx: 0;
@@ -47,6 +54,7 @@ export component DrawLayer inherits Rectangle {
         background: #2b579a22;
     }
 
+
     if root.active : TouchArea {
         x: 0px; y: 0px; width: root.width; height: root.height;
         mouse-cursor: crosshair;
@@ -56,9 +64,15 @@ export component DrawLayer inherits Rectangle {
                     root.down = false;
                     root.cancelled();
                 } else if (e.button == PointerEventButton.left) {
+                    if (root.is-line) { root.hover(self.mouse-x / 1px, self.mouse-y / 1px); }
                     root.down = true;
-                    root.sx = self.mouse-x / 1px;
-                    root.sy = self.mouse-y / 1px;
+                    if (root.is-line && root.snap-on) {
+                        root.sx = root.snap-x;
+                        root.sy = root.snap-y;
+                    } else {
+                        root.sx = self.mouse-x / 1px;
+                        root.sy = self.mouse-y / 1px;
+                    }
                     root.cx = root.sx;
                     root.cy = root.sy;
                 }
@@ -68,9 +82,15 @@ export component DrawLayer inherits Rectangle {
             }
         }
         moved => {
+            if (root.is-line) { root.hover(self.mouse-x / 1px, self.mouse-y / 1px); }
             if (root.down) {
-                root.cx = self.mouse-x / 1px;
-                root.cy = self.mouse-y / 1px;
+                if (root.is-line && root.snap-on) {
+                    root.cx = root.snap-x;
+                    root.cy = root.snap-y;
+                } else {
+                    root.cx = self.mouse-x / 1px;
+                    root.cy = self.mouse-y / 1px;
+                }
             }
         }
     }

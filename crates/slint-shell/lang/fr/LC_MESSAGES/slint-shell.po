@@ -84,13 +84,13 @@ msgid "① 点「获取索引」,把文档结构复制给外部 AI\n② 把 AI �
 msgstr "① Cliquez sur « Obtenir l'index » pour copier la structure du document vers une IA externe\n② Collez le script Rhai renvoyé par l'IA dans la zone ci-dessous et cliquez sur « Exécuter »\nAprès exécution, « Annuler » permet de revenir en arrière"
 
 msgid "仅文档结构"
-msgstr "Structure seule"
+msgstr "Structure"
 
 msgid "可获取标题"
-msgstr "Titres lisibles"
+msgstr "Titres"
 
 msgid "可获取全文"
-msgstr "Texte intégral lisible"
+msgstr "Texte intégral"
 
 msgid "⟳ 获取索引"
 msgstr "⟳ Obtenir l'index"
@@ -1006,6 +1006,12 @@ msgstr "Numéro de page :"
 
 msgid "页码…"
 msgstr "Numéro de page…"
+
+msgid "引用："
+msgstr "Référence :"
+
+msgid "如 B5 或 A1:C10"
+msgstr "p. ex. B5 ou A1:C10"
 
 msgid "页眉和页脚"
 msgstr "En-tête et pied de page"
@@ -3203,3 +3209,9 @@ msgstr "Sous-totaux en haut du groupe"
 
 msgid "小计显示在组底部"
 msgstr "Sous-totaux en bas du groupe"
+
+msgid "重复所有项目标签"
+msgstr "Répéter toutes les étiquettes d'éléments"
+
+msgid "项目标签"
+msgstr "Étiquettes"

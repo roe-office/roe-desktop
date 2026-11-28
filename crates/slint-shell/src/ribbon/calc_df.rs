@@ -1,5 +1,5 @@
-//! Calc「获取数据(Polars)」:前台选择 parquet 文件夹 -> 加载为命名数据集 -> 只读分页预览。
-//! 数据不写入工作表。分页状态(当前数据集名、offset)放在 thread_local,不进 AppState。
+//! Calc「获取数据(Polars)」:前台选择 csv/parquet/xlsx 文件 -> 概览确认 -> 注册为命名数据集。
+//! 数据不写入工作表(确认后可写预览 sheet)。
 
 use std::cell::{Cell, RefCell};
 
@@ -7,117 +7,9 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::RibbonCtx;
 
-const PAGE: u32 = 100;
-
-thread_local! {
-    static CUR_NAME: RefCell<String> = RefCell::new(String::new());
-    static CUR_OFFSET: Cell<u64> = Cell::new(0);
-}
-
 fn status(app: &crate::AppWindow, msg: &str) {
     crate::ui_lang::StatusExt::set_status_msg(app, msg.into());
 }
-
-/// 文件夹名 -> 合法数据集名(字母/数字/下划线,其余换成下划线;空则 data)。
-fn make_name(dir: &std::path::Path) -> String {
-    let raw = dir.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let n: String = raw.chars().map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' }).collect();
-    if n.is_empty() { "data".to_string() } else { n }
-}
-
-/// 取一页并刷新对话框属性。
-fn show(app: &crate::AppWindow, sess: &doc_core::TileCacheRust, name: &str, offset: u64) -> Result<(), String> {
-    let p = sess.df_page(name, offset, PAGE)?;
-    let cols: Vec<SharedString> = p.columns.iter().map(|s| SharedString::from(s.as_str())).collect();
-    let rows: Vec<ModelRc<SharedString>> = p
-        .rows
-        .iter()
-        .map(|r| {
-            let cells: Vec<SharedString> = r.iter().map(|s| SharedString::from(s.as_str())).collect();
-            ModelRc::new(VecModel::from(cells))
-        })
-        .collect();
-    let shown = p.rows.len() as u64;
-    let from = if shown == 0 { 0 } else { p.offset + 1 };
-    let to = p.offset + shown;
-    app.set_df_title(format!("数据集:{}", name).into());
-    app.set_df_info(format!("第 {}–{} 行 / 共 {} 行,{} 列", from, to, p.total_rows, p.columns.len()).into());
-    app.set_df_columns(ModelRc::new(VecModel::from(cols)));
-    app.set_df_rows(ModelRc::new(VecModel::from(rows)));
-    app.set_df_can_prev(p.offset > 0);
-    app.set_df_can_next(to < p.total_rows);
-    CUR_OFFSET.with(|o| o.set(p.offset));
-    Ok(())
-}
-
-pub fn open(ctx: &RibbonCtx) {
-    let Some(app) = ctx.app_weak.upgrade() else { return };
-    // 先短暂借用判断文档类型,随后放掉:文件对话框是阻塞调用,不能持有 borrow_mut
-    {
-        let s = ctx.state.borrow();
-        match s.session.as_ref() {
-            Some(sess) if sess.get_doc_type() == "calc" => {}
-            _ => {
-                status(&app, "请先打开或新建一个表格(Calc)文档");
-                return;
-            }
-        }
-    }
-    let Some(dir) = rfd::FileDialog::new().set_title(crate::ui_lang::t("选择 parquet 文件夹(如 Hive 表目录)", "Select parquet folder (e.g. Hive table directory)")).pick_folder() else {
-        return;
-    };
-    let name = make_name(&dir);
-    let path = dir.to_string_lossy().into_owned();
-
-    let mut s = ctx.state.borrow_mut();
-    let Some(sess) = s.session.as_mut() else { return };
-    match sess.df_open_parquet(&path, &name) {
-        Ok((rows, cols)) => eprintln!("[ribbon] calc.df_open name={} rows={} cols={}", name, rows, cols.len()),
-        Err(e) => {
-            eprintln!("[ribbon] calc.df_open 失败: {}", e);
-            status(&app, &format!("加载失败: {}", e));
-            return;
-        }
-    }
-    if let Err(e) = show(&app, sess, &name, 0) {
-        status(&app, &format!("分页失败: {}", e));
-        return;
-    }
-    CUR_NAME.with(|n| *n.borrow_mut() = name);
-    app.set_df_visible(true);
-}
-
-fn page_to(ctx: &RibbonCtx, offset: u64) {
-    let Some(app) = ctx.app_weak.upgrade() else { return };
-    let name = CUR_NAME.with(|n| n.borrow().clone());
-    if name.is_empty() { return; }
-    let s = ctx.state.borrow();
-    let Some(sess) = s.session.as_ref() else { return };
-    if let Err(e) = show(&app, sess, &name, offset) {
-        status(&app, &format!("分页失败: {}", e));
-    }
-}
-
-pub fn prev(ctx: &RibbonCtx) {
-    let off = CUR_OFFSET.with(|o| o.get());
-    page_to(ctx, off.saturating_sub(PAGE as u64));
-}
-
-pub fn next(ctx: &RibbonCtx) {
-    let off = CUR_OFFSET.with(|o| o.get());
-    page_to(ctx, off + PAGE as u64);
-}
-
-/// 关闭:清空当前页数据(释放 UI 侧内存)。数据集本身仍挂在文档句柄上,随文档关闭释放。
-pub fn close(ctx: &RibbonCtx) {
-    CUR_NAME.with(|n| n.borrow_mut().clear());
-    CUR_OFFSET.with(|o| o.set(0));
-    if let Some(app) = ctx.app_weak.upgrade() {
-        app.set_df_rows(ModelRc::new(VecModel::from(Vec::<ModelRc<SharedString>>::new())));
-        app.set_df_columns(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
-    }
-}
-
 
 // ══════════ 通用文件导入:概览 -> 确认注册 -> 写预览 sheet ══════════
 
@@ -186,7 +78,7 @@ pub fn open_file(ctx: &RibbonCtx, kind: &str) {
             .add_filter("Parquet", &["parquet", "parq"])
             .add_filter(crate::ui_lang::t("所有文件", "All files"), &["*"])
             .pick_file(),
-        _ => rfd::FileDialog::new().set_title(crate::ui_lang::t("选择 parquet 文件夹(如 Hive 表目录)", "Select parquet folder (e.g. Hive table directory)")).pick_folder(),
+        _ => return,
     };
     let Some(p) = picked else { return };
     // "parquet_file" 只用于区分选文件/选目录,选完归一为 "parquet",后续流程不变

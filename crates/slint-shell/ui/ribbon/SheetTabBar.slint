@@ -4,6 +4,10 @@ export component SheetTabBar inherits Rectangle {
 
     callback sheet-switched(int);
     callback add-sheet-requested();
+    callback rename-requested(int);
+    callback delete-requested(int);
+    property <int> menu-idx: 0;
+    property <length> menu-x: 0px;
 
     height: 28px;
     background: #f0f0f0;
@@ -24,6 +28,13 @@ export component SheetTabBar inherits Rectangle {
 
         for name[idx] in root.sheet-names : sheet-btn := TouchArea {
             width: sheet-label.width + 20px;
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                    root.menu-idx = idx;
+                    root.menu-x = self.absolute-position.x - root.absolute-position.x;
+                    menu-popup.show();
+                }
+            }
             height: root.height - 3px;
 
             clicked => {
@@ -64,6 +75,29 @@ export component SheetTabBar inherits Rectangle {
                     text: "+";
                     font-size: 14px;
                     color: #555555;
+                }
+            }
+        }
+    }
+
+    menu-popup := PopupWindow {
+        x: root.menu-x;
+        y: -58px;
+        width: 100px;
+        height: 56px;
+        Rectangle {
+            background: #ffffff; border-width: 1px; border-color: #c8c8c8; border-radius: 3px;
+            VerticalLayout {
+                padding: 2px;
+                Rectangle {
+                    background: ren-ta.has-hover ? #e8f0fc : transparent;
+                    Text { x: 10px; y: (parent.height - self.height) / 2; text: @tr("重命名"); font-size: 12px; color: #222222; }
+                    ren-ta := TouchArea { clicked => { root.rename-requested(root.menu-idx); } }
+                }
+                Rectangle {
+                    background: del-ta.has-hover ? #fde7e9 : transparent;
+                    Text { x: 10px; y: (parent.height - self.height) / 2; text: @tr("删除"); font-size: 12px; color: #a4262c; }
+                    del-ta := TouchArea { clicked => { root.delete-requested(root.menu-idx); } }
                 }
             }
         }

@@ -1010,6 +1010,12 @@ msgstr "頁碼："
 msgid "页码…"
 msgstr "頁碼…"
 
+msgid "引用："
+msgstr "參照："
+
+msgid "如 B5 或 A1:C10"
+msgstr "例如 B5 或 A1:C10"
+
 msgid "页眉和页脚"
 msgstr "頁首及頁尾"
 
@@ -3206,3 +3212,9 @@ msgstr "小計顯示在組頂部"
 
 msgid "小计显示在组底部"
 msgstr "小計顯示在組底部"
+
+msgid "重复所有项目标签"
+msgstr "重複所有項目標籤"
+
+msgid "项目标签"
+msgstr "項目標籤"

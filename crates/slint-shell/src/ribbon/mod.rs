@@ -44,6 +44,23 @@ pub fn install(app: &AppWindow, ctx: RibbonCtx) {
         app.on_column_pick_confirmed(move || calc_data::dedup_confirm(&c));
         let c = ctx.clone();
         app.on_column_pick_cancelled(move || calc_data::dedup_cancel(&c));
+        // 透视表切片器点击(v372 块3)
+        let c = ctx.clone();
+        app.on_calc_slicer_item_clicked(move |sh, id, t, ctrl| calc_data::slicer_click(&c, sh, id, t.as_str(), ctrl));
+        let c = ctx.clone();
+        app.on_calc_slicer_delete(move |sh, id| calc_data::slicer_delete(&c, sh, id));
+        let c = ctx.clone();
+        app.on_calc_slicer_moved(move |sh, id, dx, dy| calc_data::slicer_moved(&c, sh, id, dx, dy));
+        let c = ctx.clone();
+        app.on_calc_slicer_resized(move |sh, id, dw, dh| calc_data::slicer_resized(&c, sh, id, dw, dh));
+        let c = ctx.clone();
+        app.on_calc_slicer_toggle_multi(move |sh, id| calc_data::slicer_toggle_multi(&c, sh, id));
+        let c = ctx.clone();
+        app.on_calc_slicer_clear(move |sh, id| calc_data::slicer_clear(&c, sh, id));
+        let c = ctx.clone();
+        app.on_calc_slicer_rename(move |sh, id, t| calc_data::slicer_rename(&c, sh, id, t.as_str()));
+        let c = ctx.clone();
+        app.on_calc_slicer_style(move |sh, id, i| calc_data::slicer_set_style_idx(&c, sh, id, i));
         // 名称管理器对话框
         let c = ctx.clone();
         app.on_name_mgr_select(move |i| calc_names::select(&c, i));
@@ -157,14 +174,8 @@ pub fn install(app: &AppWindow, ctx: RibbonCtx) {
         let c = ctx.clone();
         app.on_filter_cancelled(move || calc_data::filter_cancel(&c));
     }
-    // 数据集分页对话框(parquet 只读预览)
+    // 数据集概览对话框
     {
-        let c = ctx.clone();
-        app.on_df_prev(move || calc_df::prev(&c));
-        let c = ctx.clone();
-        app.on_df_next(move || calc_df::next(&c));
-        let c = ctx.clone();
-        app.on_df_closed(move || calc_df::close(&c));
         let c = ctx.clone();
         app.on_dfo_confirmed(move || calc_df::confirm(&c));
         let c = ctx.clone();

@@ -89,16 +89,19 @@ export component CalcRibbonView inherits Rectangle {
                     spacing: 4px;
 
                     RibbonCheckBox {
+                        accent-color: #217346;
                         text: @tr("编辑栏");
                         checked: true;
                         enabled: false;
                     }
                     RibbonCheckBox {
+                        accent-color: #217346;
                         text: @tr("网格线");
                         checked <=> root.gridlines-on;
                         toggled(v) => { root.action(v ? "calc.gridlines_on" : "calc.gridlines_off"); }
                     }
                     RibbonCheckBox {
+                        accent-color: #217346;
                         text: @tr("行列标题");
                         checked: true;
                         enabled: false;

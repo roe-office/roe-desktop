@@ -1,0 +1,165 @@
+// 填充/轮廓弹层:全屏透明遮罩(点外部关闭)+ 夹在窗口内的面板。
+// 内容:无填充/无边框、7x10 色板(主题色+浅深档+标准色)、其他颜色…。
+// 选色发 picked("<prefix>:#rrggbb"),无填充发 "<prefix>:none"。
+// 铺满窗口,由 app.slint 以 z:150、height:0 的外层包裹,x/y 取负的 absolute-position(同 ShapeMenu 方案)。
+import { PatternData } from "../PatternData.slint";
+import { PatternThumb } from "../PatternThumb.slint";
+
+export struct FillSwatch {
+    hex: string,
+    c: color,
+}
+
+export component RibbonFillMenu inherits Rectangle {
+    in property <length> px;
+    in property <length> py;
+    in property <string> prefix: "fill";
+    in property <string> none-label: @tr("无填充");
+    in property <bool> show-other: true;
+    in property <bool> show-widths: false;
+    in property <bool> show-gradients: false;
+    in property <bool> show-patterns: false;
+    in property <bool> show-colors: true;
+    in property <bool> show-textures: false;
+    callback more-textures();
+    in property <string> grad-prefix: "fill";
+    in property <[{ name: string, img: image }]> textures: [{ name: "denim", img: @image-url("../textures/denim.png") }, { name: "oak", img: @image-url("../textures/oak.png") }, { name: "canvas", img: @image-url("../textures/canvas.png") }, { name: "parchment", img: @image-url("../textures/parchment.png") }, { name: "white_marble", img: @image-url("../textures/white_marble.png") }, { name: "sand", img: @image-url("../textures/sand.png") }, { name: "cork", img: @image-url("../textures/cork.png") }, { name: "granite", img: @image-url("../textures/granite.png") }];
+    in property <bool> show-custom-grad: false;
+    callback custom-gradient();
+    in property <color> pat-fg: #4472c4;
+    in property <color> pat-bg: #ffffff;
+    callback pattern-picked(string);
+    callback more-patterns();
+    // 协议角度 0 = 自左向右、90 = 自上而下;Slint 角度需 +90(若实测方向不对,只改 grad-offset)
+    property <angle> grad-offset: 90deg;
+    in property <[{ hex: string, k: color }]> grads: [{ hex: "#4472C4", k: #4472c4 }, { hex: "#ED7D31", k: #ed7d31 }, { hex: "#70AD47", k: #70ad47 }, { hex: "#C0504D", k: #c0504d }, { hex: "#8064A2", k: #8064a2 }, { hex: "#A5A5A5", k: #a5a5a5 }];
+    in property <[{ label: string, v: string, px: length }]> widths: [{ label: "0.5 pt", v: "0.5", px: 1px }, { label: "1 pt", v: "1", px: 1px }, { label: "1.5 pt", v: "1.5", px: 2px }, { label: "2.25 pt", v: "2.25", px: 2px }, { label: "3 pt", v: "3", px: 3px }, { label: "4.5 pt", v: "4.5", px: 4px }, { label: "6 pt", v: "6", px: 6px }];
+    in property <[FillSwatch]> palette: [{ hex: "#ffffff", c: #ffffff }, { hex: "#000000", c: #000000 }, { hex: "#e7e6e6", c: #e7e6e6 }, { hex: "#44546a", c: #44546a }, { hex: "#4472c4", c: #4472c4 }, { hex: "#ed7d31", c: #ed7d31 }, { hex: "#a5a5a5", c: #a5a5a5 }, { hex: "#ffc000", c: #ffc000 }, { hex: "#5b9bd5", c: #5b9bd5 }, { hex: "#70ad47", c: #70ad47 }, { hex: "#ffffff", c: #ffffff }, { hex: "#cccccc", c: #cccccc }, { hex: "#fafafa", c: #fafafa }, { hex: "#dadde1", c: #dadde1 }, { hex: "#dae3f3", c: #dae3f3 }, { hex: "#fbe5d6", c: #fbe5d6 }, { hex: "#ededed", c: #ededed }, { hex: "#fff2cc", c: #fff2cc }, { hex: "#deebf7", c: #deebf7 }, { hex: "#e2efda", c: #e2efda }, { hex: "#ffffff", c: #ffffff }, { hex: "#999999", c: #999999 }, { hex: "#f5f5f5", c: #f5f5f5 }, { hex: "#b4bbc3", c: #b4bbc3 }, { hex: "#b4c7e7", c: #b4c7e7 }, { hex: "#f8cbad", c: #f8cbad }, { hex: "#dbdbdb", c: #dbdbdb }, { hex: "#ffe699", c: #ffe699 }, { hex: "#bdd7ee", c: #bdd7ee }, { hex: "#c6deb5", c: #c6deb5 }, { hex: "#ffffff", c: #ffffff }, { hex: "#666666", c: #666666 }, { hex: "#f1f0f0", c: #f1f0f0 }, { hex: "#8f98a6", c: #8f98a6 }, { hex: "#8faadc", c: #8faadc }, { hex: "#f4b183", c: #f4b183 }, { hex: "#c9c9c9", c: #c9c9c9 }, { hex: "#ffd966", c: #ffd966 }, { hex: "#9dc3e6", c: #9dc3e6 }, { hex: "#a9ce91", c: #a9ce91 }, { hex: "#bfbfbf", c: #bfbfbf }, { hex: "#000000", c: #000000 }, { hex: "#adacac", c: #adacac }, { hex: "#333f50", c: #333f50 }, { hex: "#335693", c: #335693 }, { hex: "#b25e25", c: #b25e25 }, { hex: "#7c7c7c", c: #7c7c7c }, { hex: "#bf9000", c: #bf9000 }, { hex: "#4474a0", c: #4474a0 }, { hex: "#548235", c: #548235 }, { hex: "#808080", c: #808080 }, { hex: "#000000", c: #000000 }, { hex: "#747373", c: #747373 }, { hex: "#222a35", c: #222a35 }, { hex: "#223962", c: #223962 }, { hex: "#763e18", c: #763e18 }, { hex: "#525252", c: #525252 }, { hex: "#806000", c: #806000 }, { hex: "#2e4e6a", c: #2e4e6a }, { hex: "#385624", c: #385624 }, { hex: "#c00000", c: #c00000 }, { hex: "#ff0000", c: #ff0000 }, { hex: "#ffc000", c: #ffc000 }, { hex: "#ffff00", c: #ffff00 }, { hex: "#92d050", c: #92d050 }, { hex: "#00b050", c: #00b050 }, { hex: "#00b0f0", c: #00b0f0 }, { hex: "#0070c0", c: #0070c0 }, { hex: "#002060", c: #002060 }, { hex: "#7030a0", c: #7030a0 }];
+    callback picked(string);
+    callback other();
+    callback dismiss();
+    callback hover-changed(bool);
+    in property <color> accent-color: #2b579a;
+
+    property <length> panel-h: 16px + (root.show-colors ? 24px + 6px + 7 * 20px : -6px) + (root.show-other ? 30px : 0px) + (root.show-widths ? 7 * 22px + 6px : 0px) + (root.show-gradients ? 22px + 6px : 0px) + (root.show-patterns ? 68px + 6px + 24px + 6px : 0px) + (root.show-custom-grad ? 30px : 0px) + (root.show-textures ? 2 * 44px + 6px + 24px + 6px : 0px);
+
+    Rectangle {
+        x: Math.max(0px, Math.min(root.px, root.width - 216px));
+        y: Math.max(0px, Math.min(root.py, root.height - root.panel-h));
+        width: 216px;
+        height: root.panel-h;
+        background: #fdfdfd;
+        border-width: 1px;
+        border-color: #b8b8b8;
+        border-radius: 3px;
+        TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } }
+
+        VerticalLayout {
+            padding: 8px;
+            spacing: 6px;
+            if root.show-colors : Rectangle {
+                height: 24px;
+                background: noneTa.has-hover ? #e8f0fc : #f5f5f5;
+                border-radius: 2px;
+                border-width: 1px;
+                border-color: #d0d0d0;
+                Text { text: root.none-label; font-size: 12px; color: #222222; horizontal-alignment: center; vertical-alignment: center; }
+                noneTa := TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } clicked => { root.picked(root.prefix + ":none"); } }
+            }
+            if root.show-colors : Rectangle {
+                height: 7 * 20px;
+                for sw[i] in root.palette : Rectangle {
+                    x: Math.mod(i, 10) * 20px;
+                    y: Math.floor(i / 10) * 20px;
+                    width: 18px; height: 18px;
+                    background: sw.c;
+                    border-width: swTa.has-hover ? 2px : 1px;
+                    border-color: swTa.has-hover ? root.accent-color : #b0b0b0;
+                    swTa := TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } clicked => { root.picked(root.prefix + ":" + sw.hex); } }
+                }
+            }
+            if root.show-gradients : Rectangle {
+                height: 22px;
+                for g[i] in root.grads : Rectangle {
+                    x: i * 34px;
+                    width: 30px; height: 22px;
+                    background: @linear-gradient(90deg, g.k, #ffffff);
+                    border-width: gTa.has-hover ? 2px : 1px;
+                    border-color: gTa.has-hover ? root.accent-color : #b0b0b0;
+                    gTa := TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } clicked => { root.picked(root.grad-prefix + ":grad:" + g.hex + ",#FFFFFF,0"); } }
+                }
+            }
+            if root.show-textures : Rectangle {
+                height: 2 * 44px;
+                for tx[i] in root.textures : Rectangle {
+                    x: Math.mod(i, 4) * 50px;
+                    y: Math.floor(i / 4) * 44px;
+                    width: 46px; height: 40px;
+                    border-width: txTa.has-hover ? 2px : 1px;
+                    border-color: txTa.has-hover ? root.accent-color : #b0b0b0;
+                    Image { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; source: tx.img; image-fit: cover; }
+                    txTa := TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } clicked => { root.picked("bgj:{\"type\":\"texture\",\"name\":\"" + tx.name + "\"}"); } }
+                }
+            }
+            if root.show-textures : Rectangle {
+                height: 24px;
+                background: moreTxTa.has-hover ? #e8f0fc : #f5f5f5;
+                border-radius: 2px;
+                border-width: 1px;
+                border-color: #d0d0d0;
+                Text { text: @tr("更多纹理…"); font-size: 12px; color: #222222; horizontal-alignment: center; vertical-alignment: center; }
+                moreTxTa := TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } clicked => { root.more-textures(); } }
+            }
+            if root.show-custom-grad : Rectangle {
+                height: 24px;
+                background: cgTa.has-hover ? #e8f0fc : #f5f5f5;
+                border-radius: 2px;
+                border-width: 1px;
+                border-color: #d0d0d0;
+                Text { text: @tr("自定义渐变…"); font-size: 12px; color: #222222; horizontal-alignment: center; vertical-alignment: center; }
+                cgTa := TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } clicked => { root.custom-gradient(); } }
+            }
+            if root.show-patterns : Rectangle {
+                height: 68px;
+                for ci[i] in PatternData.common : Rectangle {
+                    x: Math.mod(i, 6) * 34px;
+                    y: Math.floor(i / 6) * 34px;
+                    width: 30px; height: 30px;
+                    border-width: pTa.has-hover ? 2px : 1px;
+                    border-color: pTa.has-hover ? root.accent-color : #b0b0b0;
+                    PatternThumb { x: 3px; y: 3px; cells: PatternData.all[ci].cells; cell: 3px; fg: root.pat-fg; bg: root.pat-bg; }
+                    pTa := TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } clicked => { root.pattern-picked(PatternData.all[ci].name); } }
+                }
+            }
+            if root.show-patterns : Rectangle {
+                height: 24px;
+                background: moreTa.has-hover ? #e8f0fc : #f5f5f5;
+                border-radius: 2px;
+                border-width: 1px;
+                border-color: #d0d0d0;
+                Text { text: @tr("更多图案…"); font-size: 12px; color: #222222; horizontal-alignment: center; vertical-alignment: center; }
+                moreTa := TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } clicked => { root.more-patterns(); } }
+            }
+            if root.show-other : Rectangle {
+                height: 24px;
+                background: otherTa.has-hover ? #e8f0fc : #f5f5f5;
+                border-radius: 2px;
+                border-width: 1px;
+                border-color: #d0d0d0;
+                Text { text: @tr("其他颜色…"); font-size: 12px; color: #222222; horizontal-alignment: center; vertical-alignment: center; }
+                otherTa := TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } clicked => { root.other(); } }
+            }
+            if root.show-widths : Rectangle {
+                height: 7 * 22px;
+                for w[i] in root.widths : Rectangle {
+                    y: i * 22px;
+                    height: 22px;
+                    background: wTa.has-hover ? #e8f0fc : transparent;
+                    Rectangle { x: 6px; y: (parent.height - self.height) / 2; width: 70px; height: w.px; background: #000000; }
+                    Text { x: 90px; y: (parent.height - self.height) / 2; text: w.label; font-size: 12px; color: #222222; }
+                    wTa := TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } clicked => { root.picked("width:" + w.v); } }
+                }
+            }
+        }
+    }
+}

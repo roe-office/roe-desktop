@@ -1,0 +1,46 @@
+// 分段单选胶囊:互斥选项用。current<0 表示无选中。
+// 外观:1px 灰边圆角,选中格填充主题色 + 白色粗体字,未选中格之间有 1px 细分隔线。
+export component RibbonSegmentedControl inherits Rectangle {
+    in property <[string]> labels;
+    in property <int> current: -1;
+    in property <color> accent-color: #2b579a;
+    in property <bool> enabled: true;
+    in property <length> cell-w: 34px;
+    callback selected(int);
+
+    height: 22px;
+    width: root.cell-w * root.labels.length;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: #d0d0d0;
+    background: #f5f5f5;
+    clip: true;
+    opacity: root.enabled ? 1.0 : 0.45;
+
+    for lab[i] in root.labels : cell := Rectangle {
+        x: root.cell-w * i;
+        width: root.cell-w;
+        height: root.height;
+        background: i == root.current ? root.accent-color
+            : (ta.has-hover && root.enabled) ? #e6e6e6 : transparent;
+        // 左侧细分隔线:自己或左邻格选中时不画(选中格本身已是色块)
+        if i > 0 && i != root.current && (i - 1) != root.current : Rectangle {
+            x: 0px; y: 4px;
+            width: 1px; height: parent.height - 8px;
+            background: #d0d0d0;
+        }
+        Text {
+            width: parent.width; height: parent.height;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: lab;
+            font-size: 11px;
+            font-weight: i == root.current ? 700 : 400;
+            color: i == root.current ? #ffffff : #333333;
+        }
+        ta := TouchArea {
+            enabled: root.enabled;
+            clicked => { root.selected(i); }
+        }
+    }
+}

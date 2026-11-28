@@ -1,0 +1,35 @@
+// Ribbon 弹层触发按钮:图标 + 文字 + ▾。只负责外观,点击发 request-open(x, y)(按钮左下角的窗口绝对坐标),
+// 弹层本体由 app.slint 顶层渲染(避免被 Flickable/Ribbon 裁剪)。
+export component RibbonPopoverButton inherits Rectangle {
+    in property <image> icon-source;
+    in property <string> label: "";
+    in property <bool> open: false;
+    in property <bool> enabled: true;
+    callback request-open(length, length);
+
+    width: max(48px, lbl.preferred-width + 20px);
+    height: 62px;
+    border-radius: 3px;
+    opacity: root.enabled ? 1.0 : 0.45;
+    background: ta.pressed ? #d6d6d6 : root.open ? #dde8f8 : ta.has-hover ? #ebebeb : transparent;
+
+    Image {
+        source: root.icon-source;
+        width: 28px; height: 28px;
+        x: (parent.width - self.width) / 2;
+        y: 6px;
+    }
+    lbl := Text {
+        text: root.label + " ▾";
+        font-size: 11px;
+        color: #333333;
+        x: (parent.width - self.width) / 2;
+        y: 40px;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.request-open(root.absolute-position.x - root.x, root.absolute-position.y + root.height);
+        }
+    }
+}

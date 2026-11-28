@@ -5,6 +5,7 @@ export component RibbonBigButton inherits Rectangle {
     in property <string> label: "";
     in property <string> tooltip: "";
     in property <bool> active: false;
+    in property <bool> enabled: true;
     callback clicked();
 
     width: max(48px, min(measure.preferred-width + 10px, 104px));
@@ -15,9 +16,11 @@ export component RibbonBigButton inherits Rectangle {
         font-size: 10px;
     }
     border-radius: 3px;
+    opacity: root.enabled ? 1.0 : 0.4;
     border-width: root.active ? 1px : 0px;
     border-color: root.active ? #2b579a : transparent;
-    background: touch.pressed ? #d6d6d6
+    background: !root.enabled ? transparent
+        : touch.pressed ? #d6d6d6
         : root.active ? #dde8f8
         : touch.has-hover ? #ebebeb
         : transparent;
@@ -47,6 +50,7 @@ export component RibbonBigButton inherits Rectangle {
     }
 
     touch := TouchArea {
+        enabled: root.enabled;
         clicked => { root.clicked(); }
     }
 }

@@ -75,6 +75,12 @@ const EXACT: &[(&str, &str)] = &[
     ("Calc 图形暂不支持渐变填充", "Gradient fill is not supported for Calc shapes yet"),
     ("设置图形样式失败", "Failed to set shape style"),
     ("删除图表失败", "Failed to delete chart"),
+    ("请先选中一个单元格", "Please select a cell first"),
+    ("请输入单元格引用", "Please enter a cell reference"),
+    ("无效的引用", "Invalid reference"),
+    ("暂不支持跨工作表,已在当前表跳转", "Cross-sheet go-to is not supported; jumped within the current sheet"),
+    ("当前格是数值或公式,未替换", "The current cell is a number or formula and was not replaced"),
+    ("未替换任何单元格(数值和公式格只查找不替换)", "No cells were replaced (numbers and formulas are searched but not replaced)"),
 ];
 
 /// 形如 “中文前缀: 详情” 的提示：只翻前缀，详情原样保留。
@@ -116,7 +122,7 @@ pub fn tr_status(s: &str) -> String {
         }
     }
     if let Some(r) = s.strip_prefix("第 ") {
-        if let Some((a, b)) = r.split_once(" 处，共 ") {
+        if let Some((a, b)) = r.split_once(" 处，共 ").or_else(|| r.split_once(" 处,共 ")) {
             if let Some(b) = b.strip_suffix(" 处") { return format!("Match {} of {}", a, b); }
         }
     }
@@ -129,6 +135,7 @@ pub fn tr_status(s: &str) -> String {
 
 pub trait StatusExt {
     fn set_status_msg(&self, s: slint::SharedString);
+    fn set_hint_msg(&self, s: slint::SharedString);
 }
 
 impl StatusExt for crate::AppWindow {
@@ -137,6 +144,13 @@ impl StatusExt for crate::AppWindow {
             self.set_status_message(tr_status(s.as_str()).into());
         } else {
             self.set_status_message(s);
+        }
+    }
+    fn set_hint_msg(&self, s: slint::SharedString) {
+        if NON_ZH.load(Ordering::Relaxed) {
+            self.set_find_hint(tr_status(s.as_str()).into());
+        } else {
+            self.set_find_hint(s);
         }
     }
 }
@@ -150,6 +164,7 @@ const CHART_NAMES: &[(&str, &str)] = &[
     ("簇状条形图", "Clustered Bar"), ("堆积条形图", "Stacked Bar"), ("百分比堆积条形图", "100% Stacked Bar"),
     ("堆积面积图", "Stacked Area"), ("百分比堆积面积图", "100% Stacked Area"), ("散点图", "Scatter"),
     ("簇状柱形图-折线图", "Clustered Column - Line"),
+    ("股价图", "Stock"), ("气泡图", "Bubble"), ("开盘-盘高-盘低-收盘图", "Open-High-Low-Close"),
 ];
 
 pub fn tr_chart(s: &str) -> String {
@@ -160,7 +175,7 @@ pub fn tr_chart(s: &str) -> String {
 
 const CHART_WORDS: &[(&str, &str)] = &[
     ("第一季度", "Q1"), ("第二季度", "Q2"), ("第三季度", "Q3"), ("第四季度", "Q4"), ("销售额", "Sales"),
-    ("系列 1", "Series 1"), ("系列 2", "Series 2"), ("系列 3", "Series 3"),
+    ("系列 1", "Series 1"), ("系列 2", "Series 2"), ("系列 3", "Series 3"), ("开盘", "Open"), ("盘高", "High"), ("盘低", "Low"), ("收盘", "Close"),
     ("类别 1", "Category 1"), ("类别 2", "Category 2"), ("类别 3", "Category 3"), ("类别 4", "Category 4"), ("类别 5", "Category 5"),
     ("类别A", "Category A"), ("类别B", "Category B"), ("类别C", "Category C"), ("类别D", "Category D"), ("类别E", "Category E"),
     ("子类1", "Sub 1"), ("子类2", "Sub 2"), ("子类3", "Sub 3"), ("组1", "Group 1"), ("组2", "Group 2"),

@@ -95,7 +95,7 @@ export component WriterRibbonInsert inherits Rectangle {
                         icon-source: @image-url("../icons/fluent/shapes.svg");
                         label: @tr("形状");
                         tooltip: @tr("插入形状");
-                        clicked => { root.request-shape-menu(self.absolute-position.x, self.absolute-position.y + self.height); }
+                        clicked => { root.request-shape-menu(parent.absolute-position.x + self.x, self.absolute-position.y + self.height); }
                     }
                     RibbonBigButton {
                         icon-source: @image-url("../icons/fluent/grid_dots.svg");

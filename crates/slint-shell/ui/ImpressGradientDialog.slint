@@ -1,0 +1,126 @@
+// ImpressGradientDialog.slint — Impress 自定义渐变对话框(v377)
+// 背景与形状共用;确定后由 app.slint 转 Rust 拼填充 JSON。
+import { DialogShell } from "DialogShell.slint";
+
+export component ImpressGradientDialog inherits Rectangle {
+    in-out property <bool> visible-dialog: false;
+    in-out property <string> start-hex: "#4F81BD";
+    in-out property <string> end-hex: "#FFFFFF";
+    in-out property <color> start-color: #4F81BD;
+    in-out property <color> end-color: #FFFFFF;
+    in-out property <int> angle: 90;
+    in-out property <bool> radial: false;
+    property <int> active-slot: 0;
+    callback hex-edited(int, string);
+    callback confirmed();
+    callback cancelled();
+    background: transparent;
+
+    property <[{hex: string, c: color}]> quick: [
+        { hex: "#000000", c: #000000 }, { hex: "#FFFFFF", c: #FFFFFF }, { hex: "#7F7F7F", c: #7F7F7F },
+        { hex: "#C0504D", c: #C0504D }, { hex: "#F79646", c: #F79646 }, { hex: "#FFFF00", c: #FFFF00 },
+        { hex: "#9BBB59", c: #9BBB59 }, { hex: "#4BACC6", c: #4BACC6 }, { hex: "#4F81BD", c: #4F81BD },
+        { hex: "#8064A2", c: #8064A2 },
+    ];
+
+    DialogShell {
+        accent: #c43e1c;
+        accent-hover: #9e2f14;
+        visible-dialog <=> root.visible-dialog;
+        title: @tr("自定义渐变");
+        card-width: 400px;
+        card-height: 330px;
+        confirmed => { root.confirmed(); }
+        cancelled => { root.cancelled(); }
+
+        Text { x: 16px; y: 50px; text: @tr("起始色(点色块后可点选常用色)"); font-size: 11px; color: #555555; }
+        Rectangle {
+            x: 16px; y: 70px; width: 28px; height: 28px;
+            background: root.start-color;
+            border-width: root.active-slot == 0 ? 2px : 1px;
+            border-color: root.active-slot == 0 ? #c43e1c : #b0b0b0;
+            TouchArea { clicked => { root.active-slot = 0; } }
+        }
+        Rectangle {
+            x: 50px; y: 70px; width: 110px; height: 28px;
+            border-radius: 4px; border-width: 1px; border-color: #c0c0c0; background: #ffffff;
+            TextInput {
+                x: 6px; y: (parent.height - self.height) / 2; width: parent.width - 12px;
+                font-size: 12px; color: #222222; single-line: true;
+                text <=> root.start-hex;
+                edited => { root.active-slot = 0; root.hex-edited(0, root.start-hex); }
+            }
+        }
+        Text { x: 210px; y: 50px; text: @tr("终止色"); font-size: 11px; color: #555555; }
+        Rectangle {
+            x: 210px; y: 70px; width: 28px; height: 28px;
+            background: root.end-color;
+            border-width: root.active-slot == 1 ? 2px : 1px;
+            border-color: root.active-slot == 1 ? #c43e1c : #b0b0b0;
+            TouchArea { clicked => { root.active-slot = 1; } }
+        }
+        Rectangle {
+            x: 244px; y: 70px; width: 110px; height: 28px;
+            border-radius: 4px; border-width: 1px; border-color: #c0c0c0; background: #ffffff;
+            TextInput {
+                x: 6px; y: (parent.height - self.height) / 2; width: parent.width - 12px;
+                font-size: 12px; color: #222222; single-line: true;
+                text <=> root.end-hex;
+                edited => { root.active-slot = 1; root.hex-edited(1, root.end-hex); }
+            }
+        }
+
+        for q[i] in root.quick: Rectangle {
+            x: 16px + i * 30px; y: 108px; width: 24px; height: 24px;
+            background: q.c; border-width: 1px; border-color: #b0b0b0;
+            TouchArea {
+                clicked => {
+                    if (root.active-slot == 0) { root.start-hex = q.hex; root.start-color = q.c; }
+                    else { root.end-hex = q.hex; root.end-color = q.c; }
+                }
+            }
+        }
+
+        Text { x: 16px; y: 144px; text: @tr("角度"); font-size: 11px; color: #555555; }
+        Rectangle {
+            x: 16px; y: 164px; width: 36px; height: 26px; border-radius: 3px; border-width: 1px; border-color: #c0c0c0;
+            background: m15.has-hover ? #e8f0fc : #f7f7f7;
+            Text { text: "-15"; font-size: 12px; color: #222222; }
+            m15 := TouchArea { clicked => { root.angle = root.angle < 15 ? root.angle + 345 : root.angle - 15; } }
+        }
+        Text { x: 58px; y: 164px; width: 50px; height: 26px; text: root.angle + "°"; font-size: 12px; color: #222222; horizontal-alignment: center; vertical-alignment: center; }
+        Rectangle {
+            x: 112px; y: 164px; width: 36px; height: 26px; border-radius: 3px; border-width: 1px; border-color: #c0c0c0;
+            background: p15.has-hover ? #e8f0fc : #f7f7f7;
+            Text { text: "+15"; font-size: 12px; color: #222222; }
+            p15 := TouchArea { clicked => { root.angle = root.angle >= 345 ? root.angle - 345 : root.angle + 15; } }
+        }
+
+        Text { x: 210px; y: 144px; text: @tr("类型"); font-size: 11px; color: #555555; }
+        Rectangle {
+            x: 210px; y: 164px; width: 64px; height: 26px; border-radius: 3px; border-width: 1px;
+            border-color: !root.radial ? #c43e1c : #c0c0c0;
+            background: !root.radial ? #fbe3dc : #f7f7f7;
+            Text { text: @tr("线性"); font-size: 12px; color: #222222; }
+            TouchArea { clicked => { root.radial = false; } }
+        }
+        Rectangle {
+            x: 280px; y: 164px; width: 64px; height: 26px; border-radius: 3px; border-width: 1px;
+            border-color: root.radial ? #c43e1c : #c0c0c0;
+            background: root.radial ? #fbe3dc : #f7f7f7;
+            Text { text: @tr("径向"); font-size: 12px; color: #222222; }
+            TouchArea { clicked => { root.radial = true; } }
+        }
+
+        Rectangle {
+            x: 16px; y: 204px; width: 368px; height: 68px; border-width: 1px; border-color: #b0b0b0;
+            visible: !root.radial;
+            background: @linear-gradient(root.angle * 1deg + 90deg, root.start-color 0%, root.end-color 100%);
+        }
+        Rectangle {
+            x: 16px; y: 204px; width: 368px; height: 68px; border-width: 1px; border-color: #b0b0b0;
+            visible: root.radial;
+            background: @radial-gradient(circle, root.start-color 0%, root.end-color 100%);
+        }
+    }
+}

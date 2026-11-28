@@ -1,0 +1,32 @@
+// ImpressTextureDialog.slint — Impress 背景纹理对话框(24 张内置纹理,选中后确定)。
+import { DialogShell } from "DialogShell.slint";
+
+export component ImpressTextureDialog inherits Rectangle {
+    in-out property <bool> visible-dialog: false;
+    in-out property <string> name: "denim";
+    callback confirmed();
+    callback cancelled();
+    background: transparent;
+    property <[{ name: string, img: image }]> all: [{ name: "blue_tissue", img: @image-url("textures/blue_tissue.png") }, { name: "bouquet", img: @image-url("textures/bouquet.png") }, { name: "brown_marble", img: @image-url("textures/brown_marble.png") }, { name: "canvas", img: @image-url("textures/canvas.png") }, { name: "cork", img: @image-url("textures/cork.png") }, { name: "denim", img: @image-url("textures/denim.png") }, { name: "fish_fossil", img: @image-url("textures/fish_fossil.png") }, { name: "granite", img: @image-url("textures/granite.png") }, { name: "green_marble", img: @image-url("textures/green_marble.png") }, { name: "medium_wood", img: @image-url("textures/medium_wood.png") }, { name: "newsprint", img: @image-url("textures/newsprint.png") }, { name: "oak", img: @image-url("textures/oak.png") }, { name: "paper_bag", img: @image-url("textures/paper_bag.png") }, { name: "papyrus", img: @image-url("textures/papyrus.png") }, { name: "parchment", img: @image-url("textures/parchment.png") }, { name: "pink_tissue", img: @image-url("textures/pink_tissue.png") }, { name: "purple_mesh", img: @image-url("textures/purple_mesh.png") }, { name: "recycled_paper", img: @image-url("textures/recycled_paper.png") }, { name: "sand", img: @image-url("textures/sand.png") }, { name: "stationery", img: @image-url("textures/stationery.png") }, { name: "walnut", img: @image-url("textures/walnut.png") }, { name: "water_droplets", img: @image-url("textures/water_droplets.png") }, { name: "white_marble", img: @image-url("textures/white_marble.png") }, { name: "woven_mat", img: @image-url("textures/woven_mat.png") }];
+
+    DialogShell {
+        accent: #c43e1c;
+        accent-hover: #9e2f14;
+        visible-dialog <=> root.visible-dialog;
+        title: @tr("纹理填充");
+        card-width: 420px;
+        card-height: 340px;
+        confirmed => { root.confirmed(); }
+        cancelled => { root.cancelled(); }
+
+        for t[i] in root.all : Rectangle {
+            x: 16px + Math.mod(i, 6) * 64px;
+            y: 50px + Math.floor(i / 6) * 56px;
+            width: 60px; height: 52px;
+            border-width: root.name == t.name ? 2px : 1px;
+            border-color: root.name == t.name ? #c43e1c : #b0b0b0;
+            Image { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; source: t.img; image-fit: cover; }
+            TouchArea { clicked => { root.name = t.name; } }
+        }
+    }
+}

@@ -5,6 +5,9 @@ import { RibbonColorMenu } from "RibbonColorMenu.slint";
 
 export component ImpressRibbonHome inherits Rectangle {
     callback request-new-slide();
+    callback cut-clicked();
+    callback copy-clicked();
+    callback paste-clicked();
     callback request-reset-layout();
     callback request-master();
     callback request-layout-menu(length, length);
@@ -37,13 +40,14 @@ export component ImpressRibbonHome inherits Rectangle {
                 RibbonBigButton {
                     icon-source: @image-url("../icons/fluent/paste.svg");
                     label: @tr("粘贴");
+                    clicked => { root.paste-clicked(); }
                 }
 
                 VerticalLayout {
                     spacing: 1px;
                     alignment: center;
-                    RibbonButton { label: @tr("剪切");  show-label: true; min-w: 72px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/cut.svg"); }
-                    RibbonButton { label: @tr("复制");  show-label: true; min-w: 72px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/copy.svg"); }
+                    RibbonButton { label: @tr("剪切");  show-label: true; min-w: 72px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/cut.svg"); clicked => { root.cut-clicked(); } }
+                    RibbonButton { label: @tr("复制");  show-label: true; min-w: 72px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/copy.svg"); clicked => { root.copy-clicked(); } }
                     RibbonButton { label: @tr("格式刷"); show-label: true; min-w: 72px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/format_painter.svg"); }
                 }
             }

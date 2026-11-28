@@ -11,6 +11,7 @@ export component FindBar inherits Rectangle {
     property <length> drag-ox: 0px;
     property <length> drag-oy: 0px;
     in-out property <string> repl-text: "";
+    in property <string> hint: "";
     in-out property <string> active-tab: "find";   // "find" | "replace" | "goto"
 
     // 搜索选项
@@ -49,7 +50,7 @@ export component FindBar inherits Rectangle {
     if root.visible-panel : Rectangle {
         // 居中弹窗
         width: 440px;
-        height: (root.active-tab == "goto" ? 160px : 220px) + 36px;
+        height: (root.active-tab == "goto" ? 160px : 220px) + 36px + 24px;
         x: root.pos-x >= 0px ? root.pos-x : (parent.width - self.width) / 2;
         y: root.pos-y >= 0px ? root.pos-y : (parent.height - self.height) * 0.45;
         background: white;
@@ -60,6 +61,18 @@ export component FindBar inherits Rectangle {
         drop-shadow-color: #00000033;
         drop-shadow-offset-x: 0px;
         drop-shadow-offset-y: 4px;
+
+        Text {
+            x: 16px;
+            y: parent.height - 26px;
+            width: parent.width - 32px;
+            height: 20px;
+            text: root.hint;
+            font-size: 11px;
+            color: root.accent-color();
+            overflow: elide;
+            vertical-alignment: center;
+        }
 
         VerticalLayout {
             spacing: 0px;
@@ -201,6 +214,9 @@ export component FindBar inherits Rectangle {
                         find-input := TextInput {
             key-pressed(event) => {
                 if (event.text == Key.Escape) { root.do-close(); return accept; }
+                if (event.modifiers.control && !event.modifiers.shift && (event.text == "f" || event.text == "F")) { root.active-tab = "find"; return accept; }
+                if (event.modifiers.control && !event.modifiers.shift && (event.text == "h" || event.text == "H")) { root.active-tab = "replace"; return accept; }
+                if (event.modifiers.control && !event.modifiers.shift && (event.text == "g" || event.text == "G")) { root.active-tab = "goto"; return accept; }
                 reject
             }
 
@@ -319,7 +335,7 @@ export component FindBar inherits Rectangle {
                     HorizontalLayout {
                         spacing: 8px; height: 28px;
                         Text { text: @tr("查找："); font-size: 12px; color: #444444;
-                            vertical-alignment: center; width: 42px; }
+                            vertical-alignment: center; width: 64px; }
                         rep-find-box := Rectangle {
                             horizontal-stretch: 1; height: 28px;
                             border-radius: 4px; border-width: 1px;
@@ -328,6 +344,9 @@ export component FindBar inherits Rectangle {
                             rep-find-input := TextInput {
             key-pressed(event) => {
                 if (event.text == Key.Escape) { root.do-close(); return accept; }
+                if (event.modifiers.control && !event.modifiers.shift && (event.text == "f" || event.text == "F")) { root.active-tab = "find"; return accept; }
+                if (event.modifiers.control && !event.modifiers.shift && (event.text == "h" || event.text == "H")) { root.active-tab = "replace"; return accept; }
+                if (event.modifiers.control && !event.modifiers.shift && (event.text == "g" || event.text == "G")) { root.active-tab = "goto"; return accept; }
                 reject
             }
 
@@ -347,7 +366,7 @@ export component FindBar inherits Rectangle {
                     HorizontalLayout {
                         spacing: 8px; height: 28px;
                         Text { text: @tr("替换："); font-size: 12px; color: #444444;
-                            vertical-alignment: center; width: 42px; }
+                            vertical-alignment: center; width: 64px; }
                         rep-repl-box := Rectangle {
                             horizontal-stretch: 1; height: 28px;
                             border-radius: 4px; border-width: 1px;
@@ -356,6 +375,9 @@ export component FindBar inherits Rectangle {
                             rep-repl-input := TextInput {
             key-pressed(event) => {
                 if (event.text == Key.Escape) { root.do-close(); return accept; }
+                if (event.modifiers.control && !event.modifiers.shift && (event.text == "f" || event.text == "F")) { root.active-tab = "find"; return accept; }
+                if (event.modifiers.control && !event.modifiers.shift && (event.text == "h" || event.text == "H")) { root.active-tab = "replace"; return accept; }
+                if (event.modifiers.control && !event.modifiers.shift && (event.text == "g" || event.text == "G")) { root.active-tab = "goto"; return accept; }
                 reject
             }
 
@@ -467,8 +489,8 @@ export component FindBar inherits Rectangle {
 
                     HorizontalLayout {
                         spacing: 8px; height: 28px;
-                        Text { text: @tr("页码："); font-size: 12px; color: #444444;
-                            vertical-alignment: center; width: 42px; }
+                        Text { text: root.doc-type == "calc" ? @tr("引用：") : @tr("页码："); font-size: 12px; color: #444444;
+                            vertical-alignment: center; width: 64px; }
                         goto-box := Rectangle {
                             width: 120px; height: 28px;
                             border-radius: 4px; border-width: 1px;
@@ -477,20 +499,23 @@ export component FindBar inherits Rectangle {
                             goto-input := TextInput {
             key-pressed(event) => {
                 if (event.text == Key.Escape) { root.do-close(); return accept; }
+                if (event.modifiers.control && !event.modifiers.shift && (event.text == "f" || event.text == "F")) { root.active-tab = "find"; return accept; }
+                if (event.modifiers.control && !event.modifiers.shift && (event.text == "h" || event.text == "H")) { root.active-tab = "replace"; return accept; }
+                if (event.modifiers.control && !event.modifiers.shift && (event.text == "g" || event.text == "G")) { root.active-tab = "goto"; return accept; }
                 reject
             }
 
                                 x: 8px; y: (parent.height - self.height)/2;
                                 width: parent.width - 16px; height: 18px;
                                 font-size: 13px; color: #222222;
-                                input-type: number;
+                                input-type: root.doc-type == "calc" ? InputType.text : InputType.number;
                                 accepted => {
                                     root.goto-page(self.text);
                                 }
                             }
                             if goto-input.text == "" : Text {
                                 x: 8px; y: (parent.height - self.height)/2;
-                                text: @tr("页码…"); color: #aaaaaa; font-size: 12px;
+                                text: root.doc-type == "calc" ? @tr("如 B5 或 A1:C10") : @tr("页码…"); color: #aaaaaa; font-size: 12px;
                             }
                         }
                     }

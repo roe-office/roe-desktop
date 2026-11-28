@@ -90,3 +90,10 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.atoi_simd]
 opt-level = 3
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

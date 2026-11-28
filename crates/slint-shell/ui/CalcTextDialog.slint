@@ -4,6 +4,7 @@ import { DialogShell } from "DialogShell.slint";
 export component CalcTextDialog inherits Rectangle {
     in-out property <bool> visible-dialog: false;
     in-out property <string> value-text: "";
+    in property <string> title: @tr("编辑文字");
     callback confirmed();
     callback cancelled();
     background: transparent;
@@ -16,7 +17,7 @@ export component CalcTextDialog inherits Rectangle {
         accent: #217346;
         accent-hover: #185c37;
         visible-dialog <=> root.visible-dialog;
-        title: @tr("编辑文字");
+        title: root.title;
         card-width: 400px;
         card-height: 260px;
         confirm-enabled: true;

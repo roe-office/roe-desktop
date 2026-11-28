@@ -504,6 +504,7 @@ export component CalcRibbonHome inherits Rectangle {
                     height: 20px;
                     label: @tr("查找和选择");
                     icon-source: @image-url("../icons/fluent/document_search.svg");
+                    clicked => { root.action("calc.find_replace"); }
                 }
             }
         }

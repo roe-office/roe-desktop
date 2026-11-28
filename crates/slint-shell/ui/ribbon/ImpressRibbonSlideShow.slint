@@ -3,6 +3,8 @@ import { RibbonButton } from "RibbonButton.slint";
 import { RibbonBigButton } from "RibbonBigButton.slint";
 
 export component ImpressRibbonSlideShow inherits Rectangle {
+    callback play-from-start();
+    callback play-from-current();
     height: 88px;
     background: white;
 
@@ -22,11 +24,13 @@ export component ImpressRibbonSlideShow inherits Rectangle {
                 RibbonBigButton {
                     icon-source: @image-url("../icons/fluent/slide_play.svg");
                     label: @tr("从头开始");
+                    clicked => { root.play-from-start(); }
                 }
 
                 RibbonBigButton {
                     icon-source: @image-url("../icons/fluent/slide_play_current.svg");
                     label: @tr("从当前开始");
+                    clicked => { root.play-from-current(); }
                 }
             }
         }

@@ -84,13 +84,13 @@ msgid "① 点「获取索引」,把文档结构复制给外部 AI\n② 把 AI �
 msgstr "① Click 'Get index' to copy the document structure to an external AI\n② Paste the Rhai script returned by the AI into the box below and click 'Run'\nAfter running, click 'Undo' to roll back"
 
 msgid "仅文档结构"
-msgstr "Document structure only"
+msgstr "Structure"
 
 msgid "可获取标题"
-msgstr "Can read headings"
+msgstr "Headings"
 
 msgid "可获取全文"
-msgstr "Can read full text"
+msgstr "Full text"
 
 msgid "⟳ 获取索引"
 msgstr "⟳ Get index"
@@ -1006,6 +1006,12 @@ msgstr "Page number:"
 
 msgid "页码…"
 msgstr "Page Number…"
+
+msgid "引用："
+msgstr "Reference:"
+
+msgid "如 B5 或 A1:C10"
+msgstr "e.g. B5 or A1:C10"
 
 msgid "页眉和页脚"
 msgstr "Header & Footer"
@@ -3203,3 +3209,9 @@ msgstr "Subtotals at Top of Group"
 
 msgid "小计显示在组底部"
 msgstr "Subtotals at Bottom of Group"
+
+msgid "重复所有项目标签"
+msgstr "Repeat All Item Labels"
+
+msgid "项目标签"
+msgstr "Item Labels"

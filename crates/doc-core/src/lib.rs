@@ -1,5 +1,6 @@
 mod session;
 pub mod table_preview;
+pub mod chart_ref;
 pub use session::*;
 
 /// 占位符提示文案语言开关（true=英文，false=中文）。

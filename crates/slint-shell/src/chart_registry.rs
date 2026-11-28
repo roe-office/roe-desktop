@@ -14,15 +14,15 @@ pub struct ChartTypeDef {
     pub id: &'static str,
 }
 
-pub const CATS: [&str; 14] = [
-    "柱形图", "折线图", "饼图", "条形图", "面积图", "XY（散点图）", "雷达图", "组合图", "瀑布图", "漏斗图", "直方图", "箱形图", "旭日图", "树状图",
+pub const CATS: [&str; 15] = [
+    "柱形图", "折线图", "饼图", "条形图", "面积图", "XY（散点图）", "雷达图", "组合图", "瀑布图", "漏斗图", "直方图", "箱形图", "旭日图", "树状图", "股价图",
 ];
 
 const fn d(cat: usize, name: &'static str, kind: &'static str, grouping: &'static str, combo: bool, id: &'static str) -> ChartTypeDef {
     ChartTypeDef { cat, name, kind, grouping, combo, id }
 }
 
-pub static TYPES: [ChartTypeDef; 23] = [
+pub static TYPES: [ChartTypeDef; 25] = [
     d(0, "簇状柱形图", "Bar", "Standard", false, "bar"),
     d(0, "堆积柱形图", "Bar", "Stacked", false, "bar-stacked"),
     d(0, "百分比堆积柱形图", "Bar", "PercentStacked", false, "bar-pct"),
@@ -38,6 +38,7 @@ pub static TYPES: [ChartTypeDef; 23] = [
     d(4, "堆积面积图", "Area", "Stacked", false, "area-stacked"),
     d(4, "百分比堆积面积图", "Area", "PercentStacked", false, "area-pct"),
     d(5, "散点图", "Scatter", "Standard", false, "scatter"),
+    d(5, "气泡图", "Scatter", "Standard", false, "bubble"),
     d(6, "雷达图", "Radar", "Standard", false, "radar"),
     d(7, "簇状柱形图-折线图", "Bar", "Standard", true, "combo"),
     d(8, "瀑布图", "Waterfall", "Standard", false, "waterfall"),
@@ -46,6 +47,7 @@ pub static TYPES: [ChartTypeDef; 23] = [
     d(11, "箱形图", "BoxWhisker", "Standard", false, "boxwhisker"),
     d(12, "旭日图", "Sunburst", "Standard", false, "sunburst"),
     d(13, "树状图", "Treemap", "Standard", false, "treemap"),
+    d(14, "开盘-盘高-盘低-收盘图", "Stock", "Standard", false, "stock"),
 ];
 
 pub fn types_in_cat(cat: usize) -> Vec<&'static ChartTypeDef> {
@@ -67,6 +69,20 @@ fn chart_json_zh(def: &ChartTypeDef, w: u32, h: u32, thumb: bool) -> String {
         "Pie" | "Doughnut" => (
             vec!["第一季度", "第二季度", "第三季度", "第四季度"],
             vec![json!({"name": "销售额", "data": [8.2, 3.2, 1.4, 1.2]})],
+        ),
+        "Scatter" if def.id == "bubble" => (
+            vec!["1", "2", "3", "4", "5"],
+            vec![json!({"name": "系列 1", "data": [3.2, 4.1, 2.8, 5.0, 3.9],
+                        "x_values": [1.0, 2.0, 3.0, 4.0, 5.0], "sizes": [10.0, 25.0, 15.0, 30.0, 20.0]})],
+        ),
+        "Stock" => (
+            vec!["D1", "D2", "D3", "D4", "D5"],
+            vec![
+                json!({"name": "开盘", "data": [10.0, 11.0, 10.5, 12.0, 11.5]}),
+                json!({"name": "盘高", "data": [12.0, 12.5, 12.0, 13.5, 13.0]}),
+                json!({"name": "盘低", "data": [9.5, 10.0, 9.8, 11.0, 10.8]}),
+                json!({"name": "收盘", "data": [11.0, 10.5, 11.8, 11.5, 12.5]}),
+            ],
         ),
         "Scatter" => (
             vec!["1", "2", "3", "4", "5"],
@@ -242,6 +258,14 @@ fn cell_at(cells: &[Vec<String>], r: usize, c: usize) -> &str {
     cells.get(r).and_then(|row| row.get(c)).map(|s| s.as_str()).unwrap_or("")
 }
 
+/// 表头判断：首行第 2 列起全是非数字文本，且至少有一个非空。
+fn detect_header(cells: &[Vec<String>], ncols: usize) -> bool {
+    (1..ncols).all(|c| {
+        let t = cell_at(cells, 0, c).trim();
+        t.is_empty() || parse_num(t).is_none()
+    }) && (1..ncols).any(|c| !cell_at(cells, 0, c).trim().is_empty())
+}
+
 /// 把选区矩阵（行优先的显示文本）转成图表数据。无法成图返回 None。
 pub fn extract_chart_data(cells: &[Vec<String>]) -> Option<RealData> {
     let ncols = cells.iter().map(|r| r.len()).max()?;
@@ -266,10 +290,7 @@ pub fn extract_chart_data(cells: &[Vec<String>]) -> Option<RealData> {
     }
 
     // 表头：首行第 2 列起全是非数字文本，且至少有一个非空
-    let has_header = (1..ncols).all(|c| {
-        let t = cell_at(cells, 0, c).trim();
-        t.is_empty() || parse_num(t).is_none()
-    }) && (1..ncols).any(|c| !cell_at(cells, 0, c).trim().is_empty());
+    let has_header = detect_header(cells, ncols);
     let start = if has_header { 1 } else { 0 };
 
     let mut rows: Vec<usize> = (start..cells.len())
@@ -335,6 +356,207 @@ pub fn chart_json_real(def: &ChartTypeDef, data: &RealData, w_pt: f32, h_pt: f32
         "show_legend": !thumb,
         "show_grid": !thumb,
     }).to_string())
+}
+
+/// 矩阵尾部全空行/全空列裁掉后的 (行数, 列数);全空返回 (0, 0)。只裁尾部,中间空行列保留。
+pub fn trimmed_dims(cells: &[Vec<String>]) -> (usize, usize) {
+    let mut nr = 0usize;
+    let mut nc = 0usize;
+    for (r, row) in cells.iter().enumerate() {
+        for (c, s) in row.iter().enumerate() {
+            if !s.trim().is_empty() {
+                nr = nr.max(r + 1);
+                nc = nc.max(c + 1);
+            }
+        }
+    }
+    (nr, nc)
+}
+
+#[cfg(test)]
+mod trim_tests {
+    use super::trimmed_dims;
+    fn m(rows: &[&[&str]]) -> Vec<Vec<String>> {
+        rows.iter().map(|r| r.iter().map(|s| s.to_string()).collect()).collect()
+    }
+    #[test]
+    fn trims_trailing_only() {
+        let a = m(&[&["", "x", ""], &["a", "1", ""], &["", "", ""]]);
+        assert_eq!(trimmed_dims(&a), (2, 2));
+        let b = m(&[&["a", "1"], &["", ""], &["b", "2"]]);
+        assert_eq!(trimmed_dims(&b), (3, 2));
+        assert_eq!(trimmed_dims(&m(&[&["", ""]])), (0, 0));
+    }
+}
+
+/// 区域是否整齐到可以绑定数据源。整齐返回 Some(区域首行是否表头)，否则 None。
+/// 整齐 = 至少 2 列、无提取提示、无空行被跳过、无列被丢弃、分类列每格非空。
+pub fn source_binding(cells: &[Vec<String>], data: &RealData) -> Option<bool> {
+    let ncols = cells.iter().map(|r| r.len()).max()?;
+    if ncols < 2 { return None; }
+    let header = detect_header(cells, ncols);
+    let start = if header { 1 } else { 0 };
+    let nrows = cells.len().saturating_sub(start);
+    if nrows == 0 || !data.warnings.is_empty() { return None; }
+    if data.series.len() != ncols - 1 || data.x_labels.len() != nrows { return None; }
+    if (start..cells.len()).any(|r| cell_at(cells, r, 0).trim().is_empty()) { return None; }
+    Some(header)
+}
+
+/// 在 chart_json_real 生成的 JSON 上追加 source(坐标 0-based 含端点,cat_col 恒为 true)。
+pub fn chart_json_with_source(json_str: &str, sheet: u32, r1: u32, c1: u32, r2: u32, c2: u32, header_row: bool, cat_col: bool) -> Option<String> {
+    let mut v: Value = serde_json::from_str(json_str).ok()?;
+    v.as_object_mut()?.insert("source".to_string(), json!({
+        "sheet": sheet, "r1": r1, "c1": c1, "r2": r2, "c2": c2,
+        "header_row": header_row, "cat_col": cat_col,
+    }));
+    Some(v.to_string())
+}
+
+/// 气泡图数据:区域正好 3 列(X、Y、大小),全部为数值,无空行。与内核 data_from_matrix 的气泡分支一致。
+#[derive(Debug, Clone, PartialEq)]
+pub struct BubbleData {
+    pub header: bool,
+    pub name: String,
+    pub xs: Vec<f64>,
+    pub ys: Vec<f64>,
+    pub zs: Vec<f64>,
+}
+
+pub fn extract_bubble_data(cells: &[Vec<String>]) -> Option<BubbleData> {
+    let ncols = cells.iter().map(|r| r.len()).max()?;
+    if ncols != 3 { return None; }
+    let header = (0..3).all(|c| parse_num(cell_at(cells, 0, c)).is_none())
+        && (0..3).any(|c| !cell_at(cells, 0, c).trim().is_empty());
+    let start = if header { 1 } else { 0 };
+    let n = cells.len().saturating_sub(start);
+    if n == 0 || n > MAX_POINTS { return None; }
+    let (mut xs, mut ys, mut zs) = (Vec::new(), Vec::new(), Vec::new());
+    for r in start..cells.len() {
+        xs.push(parse_num(cell_at(cells, r, 0))?);
+        ys.push(parse_num(cell_at(cells, r, 1))?);
+        zs.push(parse_num(cell_at(cells, r, 2))?);
+    }
+    let head = if header { cell_at(cells, 0, 1).trim() } else { "" };
+    let name = if head.is_empty() { "系列 1".to_string() } else { head.to_string() };
+    Some(BubbleData { header, name, xs, ys, zs })
+}
+
+/// 气泡图 JSON(单系列带 x_values/sizes),供 insert_chart 使用。
+pub fn chart_json_bubble(b: &BubbleData, w_pt: f32, h_pt: f32, title: Option<&str>) -> Option<String> {
+    if b.xs.is_empty() { return None; }
+    let title_v = match title {
+        Some(t) if !t.trim().is_empty() => json!(t),
+        _ => json!(crate::ui_lang::t("图表标题", "Chart Title")),
+    };
+    let labels: Vec<String> = (1..=b.xs.len()).map(|i| i.to_string()).collect();
+    Some(json!({
+        "kind": "Scatter",
+        "title": title_v,
+        "width": w_pt, "height": h_pt,
+        "width_pt": w_pt, "height_pt": h_pt,
+        "x_labels": labels,
+        "series": [{ "name": b.name, "data": b.ys, "x_values": b.xs, "sizes": b.zs, "as_line": false }],
+        "grouping": "Standard",
+        "show_legend": true,
+        "show_grid": true,
+    }).to_string())
+}
+
+#[cfg(test)]
+mod bubble_tests {
+    use super::*;
+    fn m(rows: &[&[&str]]) -> Vec<Vec<String>> {
+        rows.iter().map(|r| r.iter().map(|s| s.to_string()).collect()).collect()
+    }
+    #[test]
+    fn bubble_with_header() {
+        let b = extract_bubble_data(&m(&[&["x", "y", "s"], &["1", "2", "10"], &["3", "4", "20"]])).unwrap();
+        assert!(b.header);
+        assert_eq!(b.name, "y");
+        assert_eq!(b.xs, vec![1.0, 3.0]);
+        assert_eq!(b.ys, vec![2.0, 4.0]);
+        assert_eq!(b.zs, vec![10.0, 20.0]);
+    }
+    #[test]
+    fn bubble_without_header() {
+        let b = extract_bubble_data(&m(&[&["1", "2", "10"], &["3", "4", "20"]])).unwrap();
+        assert!(!b.header);
+        assert_eq!(b.name, "系列 1");
+        assert_eq!(b.xs.len(), 2);
+    }
+    #[test]
+    fn bubble_rejects_bad_shapes() {
+        assert!(extract_bubble_data(&m(&[&["1", "2"], &["3", "4"]])).is_none());
+        assert!(extract_bubble_data(&m(&[&["1", "2", "3", "4"]])).is_none());
+        assert!(extract_bubble_data(&m(&[&["1", "2", "3"], &["", "", ""], &["4", "5", "6"]])).is_none());
+        assert!(extract_bubble_data(&m(&[&["1", "2", "3"], &["4", "abc", "6"]])).is_none());
+        assert!(extract_bubble_data(&m(&[&["x", "y", "s"]])).is_none());
+    }
+    #[test]
+    fn bubble_json_has_sizes() {
+        let b = extract_bubble_data(&m(&[&["1", "2", "10"], &["3", "4", "20"]])).unwrap();
+        let j = chart_json_bubble(&b, 400.0, 300.0, None).unwrap();
+        let v: Value = serde_json::from_str(&j).unwrap();
+        assert_eq!(v["kind"], "Scatter");
+        assert_eq!(v["series"][0]["sizes"][1], 20.0);
+        assert_eq!(v["series"][0]["x_values"][0], 1.0);
+        assert_eq!(v["series"][0]["data"][1], 4.0);
+    }
+}
+
+#[cfg(test)]
+mod source_binding_tests {
+    use super::*;
+
+    fn m(rows: &[&[&str]]) -> Vec<Vec<String>> {
+        rows.iter().map(|r| r.iter().map(|s| s.to_string()).collect()).collect()
+    }
+    fn bind(rows: &[&[&str]]) -> Option<bool> {
+        let cells = m(rows);
+        let d = extract_chart_data(&cells)?;
+        source_binding(&cells, &d)
+    }
+
+    #[test]
+    fn tidy_with_header() {
+        assert_eq!(bind(&[&["", "销售额", "利润"], &["一月", "100", "20"], &["二月", "200", "30"]]), Some(true));
+    }
+    #[test]
+    fn tidy_without_header() {
+        assert_eq!(bind(&[&["A", "1", "2"], &["B", "3", "4"]]), Some(false));
+    }
+    #[test]
+    fn blank_row_not_tidy() {
+        assert_eq!(bind(&[&["", "v"], &["a", "1"], &["", ""], &["b", "2"]]), None);
+    }
+    #[test]
+    fn text_column_not_tidy() {
+        assert_eq!(bind(&[&["", "数", "备注"], &["a", "1", "x"], &["b", "2", "y"]]), None);
+    }
+    #[test]
+    fn non_numeric_cell_not_tidy() {
+        assert_eq!(bind(&[&["", "v"], &["a", "1"], &["b", "abc"]]), None);
+    }
+    #[test]
+    fn empty_category_not_tidy() {
+        assert_eq!(bind(&[&["", "v"], &["a", "1"], &["", "2"]]), None);
+    }
+    #[test]
+    fn single_column_not_bound() {
+        assert_eq!(bind(&[&["3"], &["5"]]), None);
+    }
+    #[test]
+    fn json_gets_source_fields() {
+        let j = chart_json_with_source("{\"kind\":\"Bar\"}", 2, 0, 1, 5, 3, true, true).unwrap();
+        let v: Value = serde_json::from_str(&j).unwrap();
+        assert_eq!(v["kind"], "Bar");
+        assert_eq!(v["source"]["sheet"], 2);
+        assert_eq!(v["source"]["r2"], 5);
+        assert_eq!(v["source"]["c1"], 1);
+        assert_eq!(v["source"]["header_row"], true);
+        assert_eq!(v["source"]["cat_col"], true);
+    }
 }
 
 #[cfg(test)]

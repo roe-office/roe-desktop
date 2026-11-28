@@ -87,13 +87,13 @@ msgid "① 点「获取索引」,把文档结构复制给外部 AI\n② 把 AI �
 msgstr "① Auf „Index abrufen“ klicken, um die Dokumentstruktur an eine externe KI zu kopieren\n② Das von der KI gelieferte Rhai-Skript in das Feld unten einfügen und auf „Ausführen“ klicken\nNach der Ausführung kann mit „Rückgängig“ zurückgesetzt werden"
 
 msgid "仅文档结构"
-msgstr "Nur Dokumentstruktur"
+msgstr "Struktur"
 
 msgid "可获取标题"
-msgstr "Kann Überschriften lesen"
+msgstr "Überschriften"
 
 msgid "可获取全文"
-msgstr "Kann Volltext lesen"
+msgstr "Volltext"
 
 msgid "⟳ 获取索引"
 msgstr "⟳ Index abrufen"
@@ -1009,6 +1009,12 @@ msgstr "Seitenzahl:"
 
 msgid "页码…"
 msgstr "Seitenzahl…"
+
+msgid "引用："
+msgstr "Bezug:"
+
+msgid "如 B5 或 A1:C10"
+msgstr "z. B. B5 oder A1:C10"
 
 msgid "页眉和页脚"
 msgstr "Kopf- und Fußzeile"
@@ -3206,3 +3212,9 @@ msgstr "Zwischensummen oben in der Gruppe"
 
 msgid "小计显示在组底部"
 msgstr "Zwischensummen unten in der Gruppe"
+
+msgid "重复所有项目标签"
+msgstr "Alle Elementbeschriftungen wiederholen"
+
+msgid "项目标签"
+msgstr "Beschriftungen"

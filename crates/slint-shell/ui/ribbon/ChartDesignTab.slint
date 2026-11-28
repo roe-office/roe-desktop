@@ -1,8 +1,9 @@
 // 「图表设计」功能区(选中图表时出现),Calc/Impress/Writer 通用。
 // 所有参数经 patch(key, value) 传出:value 先按 JSON 解析,失败当字符串;清除用 "null"。
 import { RibbonGroup } from "RibbonGroup.slint";
-import { FmtBtn } from "WriterRibbonShapeFormat.slint";
 import { RibbonCheckBox } from "RibbonCheckBox.slint";
+import { RibbonSegmentedControl } from "RibbonSegmentedControl.slint";
+import { RibbonRadio } from "RibbonRadio.slint";
 
 export component ChartDesignTab inherits Rectangle {
     in property <bool> show-legend: true;
@@ -12,6 +13,7 @@ export component ChartDesignTab inherits Rectangle {
     in property <string> kind-name: "";
     in property <string> grouping: "Standard";
     in property <bool> show-val: false;
+    in property <color> accent-color: #2b579a;
     callback patch(string, string);
     height: 88px;
 
@@ -24,71 +26,79 @@ export component ChartDesignTab inherits Rectangle {
     changed show-grid => { grid-cb.checked = root.show-grid; }
 
     HorizontalLayout {
-        x: 4px; spacing: 0px; alignment: start;
+        x: 8px; spacing: 8px; alignment: start;
         RibbonGroup {
-            label: @tr("图例");
+            label: @tr("图表元素");
             VerticalLayout {
-                spacing: 4px; alignment: center;
+                spacing: 3px; alignment: center;
                 legend-cb := RibbonCheckBox {
-                    text: @tr("显示图例");
+                    accent-color: root.accent-color;
+                    text: @tr("图例");
                     checked: root.show-legend;
                     toggled(v) => { root.patch("show_legend", v ? "true" : "false"); }
                 }
-                if root.legend-pos-ok : HorizontalLayout {
-                    spacing: 4px; alignment: start;
-                    FmtBtn { label: @tr("上"); clicked => { root.patch("legend_pos", "Top"); } }
-                    FmtBtn { label: @tr("下"); clicked => { root.patch("legend_pos", "Bottom"); } }
-                    FmtBtn { label: @tr("左"); clicked => { root.patch("legend_pos", "Left"); } }
-                    FmtBtn { label: @tr("右"); clicked => { root.patch("legend_pos", "Right"); } }
-                    FmtBtn { label: @tr("默认"); clicked => { root.patch("legend_pos", "null"); } }
-                }
-                if root.legend-pos-ok : Text {
-                    font-size: 11px;
-                    color: #666666;
-                    text: root.legend-pos == "Top" ? "当前:上"
-                        : root.legend-pos == "Bottom" ? "当前:下"
-                        : root.legend-pos == "Left" ? "当前:左"
-                        : root.legend-pos == "Right" ? "当前:右" : "当前:默认";
-                }
-            }
-        }
-        RibbonGroup {
-            label: @tr("网格线");
-            VerticalLayout {
-                spacing: 4px; alignment: center;
                 grid-cb := RibbonCheckBox {
-                    text: @tr("显示网格线");
+                    accent-color: root.accent-color;
+                    text: @tr("网格线");
                     checked: root.show-grid;
                     toggled(v) => { root.patch("show_grid", v ? "true" : "false"); }
                 }
-            }
-        }
-        if root.val-ok : RibbonGroup {
-            label: @tr("数据标签");
-            VerticalLayout {
-                spacing: 4px; alignment: center;
-                val-cb := RibbonCheckBox {
-                    text: @tr("显示数值");
+                if root.val-ok : val-cb := RibbonCheckBox {
+                    accent-color: root.accent-color;
+                    text: @tr("数据标签");
                     checked: root.show-val;
                     toggled(v) => { root.patch("show_val", v ? "true" : "false"); }
+                }
+            }
+        }
+        if root.legend-pos-ok : RibbonGroup {
+            label: @tr("图例位置");
+            VerticalLayout {
+                spacing: 6px; alignment: center;
+                // 2×2:上|下 / 左|右;再次点击已选中的位置 = 恢复默认(发送 "null")
+                RibbonSegmentedControl {
+                    cell-w: 40px;
+                    accent-color: root.accent-color;
+                    enabled: root.show-legend;
+                    labels: [@tr("上"), @tr("下")];
+                    current: root.legend-pos == "Top" ? 0 : root.legend-pos == "Bottom" ? 1 : -1;
+                    selected(i) => {
+                        root.patch("legend_pos", (i == 0 && root.legend-pos == "Top") || (i == 1 && root.legend-pos == "Bottom") ? "null" : (i == 0 ? "Top" : "Bottom"));
+                    }
+                }
+                RibbonSegmentedControl {
+                    cell-w: 40px;
+                    accent-color: root.accent-color;
+                    enabled: root.show-legend;
+                    labels: [@tr("左"), @tr("右")];
+                    current: root.legend-pos == "Left" ? 0 : root.legend-pos == "Right" ? 1 : -1;
+                    selected(i) => {
+                        root.patch("legend_pos", (i == 0 && root.legend-pos == "Left") || (i == 1 && root.legend-pos == "Right") ? "null" : (i == 0 ? "Left" : "Right"));
+                    }
                 }
             }
         }
         if root.grouping-ok : RibbonGroup {
             label: @tr("堆积方式");
             VerticalLayout {
-                spacing: 4px; alignment: center;
-                HorizontalLayout {
-                    spacing: 4px; alignment: start;
-                    FmtBtn { label: @tr("标准"); clicked => { root.patch("grouping", "Standard"); } }
-                    FmtBtn { label: @tr("堆积"); clicked => { root.patch("grouping", "Stacked"); } }
-                    FmtBtn { label: @tr("百分比"); clicked => { root.patch("grouping", "PercentStacked"); } }
+                spacing: 3px; alignment: center;
+                RibbonRadio {
+                    label: @tr("标准");
+                    accent-color: root.accent-color;
+                    checked: root.grouping != "Stacked" && root.grouping != "PercentStacked";
+                    clicked => { root.patch("grouping", "Standard"); }
                 }
-                Text {
-                    font-size: 11px;
-                    color: #666666;
-                    text: root.grouping == "Stacked" ? "当前:堆积"
-                        : root.grouping == "PercentStacked" ? "当前:百分比" : "当前:标准";
+                RibbonRadio {
+                    label: @tr("堆积");
+                    accent-color: root.accent-color;
+                    checked: root.grouping == "Stacked";
+                    clicked => { root.patch("grouping", "Stacked"); }
+                }
+                RibbonRadio {
+                    label: @tr("百分比");
+                    accent-color: root.accent-color;
+                    checked: root.grouping == "PercentStacked";
+                    clicked => { root.patch("grouping", "PercentStacked"); }
                 }
             }
         }

@@ -58,15 +58,6 @@ extern "C" fn collect_bytes_callback(data: *const u8, len: usize, userdata: *mut
     }
 }
 
-/// df_page 返回的一页数据(单元格已转成显示用字符串)。
-#[derive(Debug, Clone, Default)]
-pub struct DfPage {
-    pub columns: Vec<String>,
-    pub rows: Vec<Vec<String>>,
-    pub total_rows: u64,
-    pub offset: u64,
-}
-
 /// 数据集名:非空,仅字母/数字/下划线(含中文)。名称会拼进 Rhai 脚本,必须杜绝引号等字符。
 pub fn df_valid_name(name: &str) -> bool {
     !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_')
@@ -557,6 +548,32 @@ impl TileCacheRust {
         self.handle != 0 && roe_api::roe_impress_set_line_endpoints(self.handle, slide_idx, shape_id, x1, y1, x2, y2)
     }
 
+    /// Impress:吸附查询(pt)。返回 (附近形状的全部连接点, 吸附点(shape_id, idx, x, y))。
+    pub fn impress_snap_query(&mut self, slide_idx: u32, x: f32, y: f32, radius: f32, exclude: i32) -> Option<(Vec<(f32, f32)>, Option<(u32, u32, f32, f32)>)> {
+        if self.handle == 0 { return None; }
+        let json = unsafe { take_roe_string(roe_api::roe_impress_snap_query(self.handle, slide_idx, x, y, radius, exclude)) }?;
+        let v: serde_json::Value = serde_json::from_str(&json).ok()?;
+        let pts: Vec<(f32, f32)> = v.get("near").and_then(|n| n.get("points")).and_then(|p| p.as_array())
+            .map(|a| a.iter().filter_map(|e| Some((e.get("x")?.as_f64()? as f32, e.get("y")?.as_f64()? as f32))).collect())
+            .unwrap_or_default();
+        let snap = v.get("snap").and_then(|s| {
+            if s.is_null() { return None; }
+            Some((s.get("shape_id")?.as_u64()? as u32, s.get("idx")?.as_u64()? as u32, s.get("x")?.as_f64()? as f32, s.get("y")?.as_f64()? as f32))
+        });
+        Some((pts, snap))
+    }
+
+    /// Impress:写入/解除直线端点连接。end: 0=起点 1=终点;target<0 解除。
+    pub fn impress_set_connection(&mut self, slide_idx: u32, line_id: u32, end: u32, target: i32, idx: u32) -> bool {
+        self.handle != 0 && roe_api::roe_impress_set_connection(self.handle, slide_idx, line_id, end, target, idx)
+    }
+
+    /// Impress:形状移动/缩放/旋转后,重算连在它上面的直线连接线端点。返回更新条数,失败 -1。
+    pub fn impress_reroute_connectors(&mut self, slide_idx: u32, shape_id: u32) -> i32 {
+        if self.handle == 0 { return -1; }
+        roe_api::roe_impress_reroute_connectors(self.handle, slide_idx, shape_id)
+    }
+
     /// Impress：一次性设置形状矩形（拖动结束后的最终矩形）。
     pub fn impress_set_shape_rect(&mut self, slide_idx: u32, shape_id: u32, x_pt: f32, y_pt: f32, w_pt: f32, h_pt: f32) -> bool {
         self.handle != 0 && roe_api::roe_impress_set_shape_rect(self.handle, slide_idx, shape_id, x_pt, y_pt, w_pt, h_pt)
@@ -650,6 +667,41 @@ impl TileCacheRust {
         let v = roe_api::roe_impress_table_settle(self.handle, slide, shape);
         if v < 0.0 { None } else { Some(v) }
     }
+    // v381: 形状内容类型 0=文本/形状 1=图片 2=表格 3=图表 4=分组 5=其他
+    pub fn impress_shape_kind(&self, slide: u32, shape: u32) -> Option<i32> {
+        if self.handle == 0 { return None; }
+        let k = roe_api::roe_impress_shape_kind(self.handle, slide, shape);
+        if k < 0 { None } else { Some(k) }
+    }
+    // v383: Impress 公式形状。get 返回 (latex, 字号pt);不是公式形状返回 None(前台据此判断)。
+    pub fn impress_formula_get(&self, slide: u32, shape: u32) -> Option<(String, f32)> {
+        if self.handle == 0 { return None; }
+        let json = unsafe { take_roe_string(roe_api::roe_impress_formula_get(self.handle, slide, shape)) }?;
+        let v: serde_json::Value = serde_json::from_str(&json).ok()?;
+        let latex = v.get("latex").and_then(|x| x.as_str())?.to_string();
+        let pt = v.get("font_pt").and_then(|x| x.as_f64()).unwrap_or(18.0) as f32;
+        Some((latex, pt))
+    }
+
+    // v383: 改公式形状的 LaTeX。失败时模型不变,返回错误文字。撤销由前台 begin_edit/commit_edit 负责。
+    pub fn impress_formula_set(&mut self, slide: u32, shape: u32, latex: &str) -> Result<(), String> {
+        if self.handle == 0 { return Err("没有打开的文档".to_string()); }
+        let b = latex.as_bytes();
+        let ptr = roe_api::roe_impress_formula_set(self.handle, slide, shape, b.as_ptr(), b.len() as u32);
+        match unsafe { take_roe_string(ptr) } {
+            Some(_) => Ok(()),
+            None => Err(Self::formula_last_err()),
+        }
+    }
+
+    // v383: 在幻灯片上新建公式形状,返回新形状 id。
+    pub fn impress_formula_insert(&mut self, slide: u32, x: f32, y: f32, latex: &str) -> Result<u32, String> {
+        if self.handle == 0 { return Err("没有打开的文档".to_string()); }
+        let b = latex.as_bytes();
+        let id = roe_api::roe_impress_formula_insert(self.handle, slide, x, y, b.as_ptr(), b.len() as u32);
+        if id < 0 { Err(Self::formula_last_err()) } else { Ok(id as u32) }
+    }
+
     // v319u: is the shape a table
     pub fn impress_is_table(&self, slide: u32, shape: u32) -> Option<bool> {
         if self.handle == 0 { return None; }
@@ -878,6 +930,27 @@ impl TileCacheRust {
         roe_api::roe_impress_master_set_background_image(self.handle, master, layout, bytes.as_ptr(), bytes.len(), m.as_ptr())
     }
 
+    /// Impress（v377）：本页背景按填充 JSON 设置(solid/gradient/pattern/texture/none)。
+    pub fn impress_set_slide_background_json(&mut self, slide_idx: u32, json: &str) -> bool {
+        if self.handle == 0 { return false; }
+        let c = match std::ffi::CString::new(json) { Ok(c) => c, Err(_) => return false };
+        roe_api::roe_impress_set_slide_background_json(self.handle, slide_idx, c.as_ptr())
+    }
+
+    /// Impress（v377）：母版/版式背景按填充 JSON 设置。
+    pub fn impress_master_set_background_json(&mut self, master: u32, layout: i32, json: &str) -> bool {
+        if self.handle == 0 { return false; }
+        let c = match std::ffi::CString::new(json) { Ok(c) => c, Err(_) => return false };
+        roe_api::roe_impress_master_set_background_json(self.handle, master, layout, c.as_ptr())
+    }
+
+    /// Impress（v377）：形状填充按填充 JSON 设置(solid/gradient/pattern/none)。
+    pub fn impress_set_shape_fill_json(&mut self, slide_idx: u32, shape_id: u32, json: &str) -> bool {
+        if self.handle == 0 { return false; }
+        let c = match std::ffi::CString::new(json) { Ok(c) => c, Err(_) => return false };
+        roe_api::roe_impress_set_shape_fill_json(self.handle, slide_idx, shape_id, c.as_ptr())
+    }
+
     /// Impress 母版视图：母版/版式背景色，color 为 "#rrggbb" 或 "none"。
     pub fn impress_master_set_background(&mut self, master: u32, layout: i32, color: &str) -> bool {
         if self.handle == 0 { return false; }
@@ -1090,9 +1163,47 @@ impl TileCacheRust {
         self.handle != 0 && roe_api::roe_impress_delete_shape(self.handle, slide_idx, shape_id)
     }
 
+    /// Impress：复制形状，返回整个 Shape 的 JSON（图形/文本框/图片/图表/表格/分组通用）。
+    pub fn impress_copy_shape(&mut self, slide_idx: u32, shape_id: u32) -> Option<String> {
+        if self.handle == 0 { return None; }
+        unsafe { take_roe_string(roe_api::roe_impress_copy_shape(self.handle, slide_idx, shape_id)) }
+    }
+
+    /// Impress：粘贴形状 JSON 到指定页，整体平移 (dx, dy) pt，返回新 shape_id，失败 -1。
+    /// 不包撤销事务，调用方自行 begin_edit/commit_edit。
+    pub fn impress_paste_shape(&mut self, slide_idx: u32, json: &str, dx: f32, dy: f32) -> i32 {
+        if self.handle == 0 { return -1; }
+        let Ok(c) = std::ffi::CString::new(json) else { return -1; };
+        roe_api::roe_impress_paste_shape(self.handle, slide_idx, c.as_ptr(), dx, dy)
+    }
+
     /// Impress：设置形状旋转角（绝对值，度）。
     pub fn impress_set_shape_rotation(&mut self, slide_idx: u32, shape_id: u32, degrees: f32) -> bool {
         self.handle != 0 && roe_api::roe_impress_set_shape_rotation(self.handle, slide_idx, shape_id, degrees)
+    }
+
+    /// Impress：查询预设形状的调整手柄。返回 (index, is_polar, 页面x, 页面y),坐标已含旋转/翻转。
+    /// 形状不支持手柄(非预设/custGeom)返回空 Vec。
+    pub fn impress_shape_handles(&mut self, slide_idx: u32, shape_id: u32) -> Vec<(u32, bool, f32, f32)> {
+        if self.handle == 0 { return Vec::new(); }
+        let Some(json) = (unsafe { take_roe_string(roe_api::roe_impress_shape_handles(self.handle, slide_idx, shape_id)) }) else { return Vec::new(); };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else { return Vec::new(); };
+        let Some(arr) = v.as_array() else { return Vec::new(); };
+        arr.iter()
+            .filter_map(|it| {
+                let idx = it.get("index")?.as_u64()? as u32;
+                let polar = it.get("kind")?.as_str()? == "polar";
+                let x = it.get("x")?.as_f64()? as f32;
+                let y = it.get("y")?.as_f64()? as f32;
+                Some((idx, polar, x, y))
+            })
+            .collect()
+    }
+
+    /// Impress：拖动调整手柄到页面坐标 (x_pt, y_pt)。不包撤销事务,调用方自行 begin_edit/commit_edit
+    /// (拖动开始 begin_edit,拖动中反复调用,松手 commit_edit,取消 discard_edit)。有 adj 被更新返回 true。
+    pub fn impress_drag_shape_handle(&mut self, slide_idx: u32, shape_id: u32, index: u32, x_pt: f32, y_pt: f32) -> bool {
+        self.handle != 0 && roe_api::roe_impress_shape_drag_handle(self.handle, slide_idx, shape_id, index, x_pt, y_pt)
     }
 
     /// v51新增：渲染Impress视口。vp_x/vp_y是画布坐标（pt），vw_pt/vh_pt是视口尺寸（pt）。
@@ -1162,70 +1273,6 @@ impl TileCacheRust {
             Some(s) => s,
             None => err_json("roe_query_script returned null"),
         }
-    }
-
-    // ================= 前台数据集(parquet 惰性分页) =================
-
-    /// 前台手动把 parquet 文件/目录加载为命名数据集(一期物化进句柄数据集容器)。
-    /// 路径由用户在前台选择,不经脚本。成功返回 (行数, 列名)。
-    pub fn df_open_parquet(&mut self, path: &str, name: &str) -> Result<(u64, Vec<String>), String> {
-        if self.handle == 0 {
-            return Err("no document open".to_string());
-        }
-        if !df_valid_name(name) {
-            return Err("数据集名称只能含字母、数字、下划线".to_string());
-        }
-        let c_path = std::ffi::CString::new(path).map_err(|_| "路径含 NUL 字符".to_string())?;
-        let c_name = std::ffi::CString::new(name).map_err(|_| "名称含 NUL 字符".to_string())?;
-        let raw = unsafe {
-            take_roe_string(roe_api::script::roe_df_open_parquet(
-                self.handle,
-                c_path.as_ptr(),
-                c_name.as_ptr(),
-            ))
-        }
-        .ok_or_else(|| "roe_df_open_parquet returned null".to_string())?;
-        let v = df_unwrap(&raw)?;
-        let rows = v.get("rows").and_then(|x| x.as_u64()).unwrap_or(0);
-        let cols: Vec<String> = v
-            .get("cols")
-            .and_then(|x| x.as_array())
-            .map(|a| a.iter().filter_map(|c| c.as_str().map(String::from)).collect())
-            .unwrap_or_default();
-        Ok((rows, cols))
-    }
-
-    /// 取命名数据集的一页(惰性分页,只读引擎)。df_use 与 df_page 在同一次脚本里执行。
-    pub fn df_page(&self, name: &str, offset: u64, limit: u32) -> Result<DfPage, String> {
-        if self.handle == 0 {
-            return Err("no document open".to_string());
-        }
-        if !df_valid_name(name) {
-            return Err("数据集名称只能含字母、数字、下划线".to_string());
-        }
-        let limit = limit.clamp(1, 1000);
-        let raw = self.query_script(&format!("df_use(\"{}\"); df_page({}, {})", name, offset, limit));
-        let v = df_unwrap(&raw)?;
-        let columns: Vec<String> = v
-            .get("columns")
-            .and_then(|x| x.as_array())
-            .map(|a| a.iter().map(df_cell).collect())
-            .unwrap_or_default();
-        let rows: Vec<Vec<String>> = v
-            .get("rows")
-            .and_then(|x| x.as_array())
-            .map(|rs| {
-                rs.iter()
-                    .map(|r| r.as_array().map(|cs| cs.iter().map(df_cell).collect()).unwrap_or_default())
-                    .collect()
-            })
-            .unwrap_or_default();
-        Ok(DfPage {
-            columns,
-            rows,
-            total_rows: v.get("total_rows").and_then(|x| x.as_u64()).unwrap_or(0),
-            offset: v.get("offset").and_then(|x| x.as_u64()).unwrap_or(offset),
-        })
     }
 
     // ================= 前台数据集:通用文件导入(csv/parquet/xlsx) =================
@@ -2196,6 +2243,62 @@ impl TileCacheRust {
         result.contains("\"ok\":true")
     }
 
+    /// 清空 Calc 区间内已有数据(一个脚本 = 一条撤销)。内核 clear_range 会标脏,
+    /// 所以清空可撤销、依赖格会重算。返回值含 err: 视为失败。
+    pub fn calc_clear_range(&mut self, sheet: u32, r1: u32, c1: u32, r2: u32, c2: u32) -> bool {
+        let script = format!("clear_range({}, {}, {}, {}, {})", sheet, r1, c1, r2, c2);
+        let result = self.execute_script(&script);
+        result.contains("\"ok\":true") && !result.contains("err:")
+    }
+
+    /// Calc 区间查找:按显示文本匹配(支持 Excel 通配符 * ? ~),返回命中格 (行, 列),行优先。
+    /// 只读,不压撤销。结果最多 10000 个(内核限制)。
+    pub fn calc_find_cells(&mut self, sheet: u32, r1: u32, c1: u32, r2: u32, c2: u32,
+                           pattern: &str, match_case: bool, whole_cell: bool) -> Result<Vec<(u32, u32)>, String> {
+        let script = format!(
+            "find_cells({}, {}, {}, {}, {}, \"{}\", {}, {})",
+            sheet, r1, c1, r2, c2, rhai_escape(pattern), match_case, whole_cell
+        );
+        let s = self.query_script(&script);
+        let v: serde_json::Value = serde_json::from_str(&s).map_err(|e| format!("返回解析失败: {} / {}", e, s))?;
+        if v.get("ok").and_then(|x| x.as_bool()) != Some(true) {
+            return Err(v.get("error").and_then(|x| x.as_str()).unwrap_or("查找失败").to_string());
+        }
+        let val = v.get("value").ok_or_else(|| format!("返回缺少 value: {}", s))?;
+        let inner: serde_json::Value = match val {
+            serde_json::Value::String(t) => {
+                if let Some(e) = t.strip_prefix("err:") { return Err(e.to_string()); }
+                serde_json::from_str(t).map_err(|e| format!("结果解析失败: {} / {}", e, t))?
+            }
+            other => other.clone(),
+        };
+        let cells = inner.get("cells").and_then(|x| x.as_array()).ok_or_else(|| format!("结果缺少 cells: {}", s))?;
+        Ok(cells.iter().filter_map(|p| {
+            let r = p.get(0)?.as_u64()? as u32;
+            let c = p.get(1)?.as_u64()? as u32;
+            Some((r, c))
+        }).collect())
+    }
+
+    /// Calc 区间替换(只改文本格;数值/公式格只查找不替换)。一个脚本 = 一条撤销,
+    /// 0 命中内核不标脏、不压快照。返回实际替换的格数。
+    pub fn calc_replace_cells(&mut self, sheet: u32, r1: u32, c1: u32, r2: u32, c2: u32,
+                              pattern: &str, replacement: &str, match_case: bool, whole_cell: bool) -> Result<u32, String> {
+        let script = format!(
+            "replace_cells({}, {}, {}, {}, {}, \"{}\", \"{}\", {}, {})",
+            sheet, r1, c1, r2, c2, rhai_escape(pattern), rhai_escape(replacement), match_case, whole_cell
+        );
+        let s = self.execute_script(&script);
+        let v: serde_json::Value = serde_json::from_str(&s).map_err(|e| format!("返回解析失败: {} / {}", e, s))?;
+        if v.get("ok").and_then(|x| x.as_bool()) != Some(true) {
+            return Err(v.get("error").and_then(|x| x.as_str()).unwrap_or("替换失败").to_string());
+        }
+        let t = v.get("value").or_else(|| v.get("return_value")).and_then(|x| x.as_str()).ok_or_else(|| format!("返回缺少 value: {}", s))?;
+        if let Some(e) = t.strip_prefix("err:") { return Err(e.to_string()); }
+        t.strip_prefix("ok:").and_then(|n| n.parse::<u32>().ok())
+            .ok_or_else(|| format!("无法解析替换数: {}", s))
+    }
+
     /// 写入 Calc 单元格值，返回是否成功。
     pub fn calc_set_cell(&mut self, sheet: u32, row: u32, col: u32, value: &str) -> bool {
         // 2026-07-10发现：此前无论输入什么都调set_cell，该Rhai函数只识别
@@ -2401,6 +2504,22 @@ impl TileCacheRust {
 }
 
 // 独立函数：与文档内核无关的工具函数
+/// 转义为 Rhai 双引号字符串字面量的内容(不含外层引号)。
+fn rhai_escape(s: &str) -> String {
+    let mut o = String::with_capacity(s.len() + 8);
+    for ch in s.chars() {
+        match ch {
+            '\\' => o.push_str("\\\\"),
+            '"' => o.push_str("\\\""),
+            '\n' => o.push_str("\\n"),
+            '\r' => o.push_str("\\r"),
+            '\t' => o.push_str("\\t"),
+            c => o.push(c),
+        }
+    }
+    o
+}
+
 pub fn get_file_size(path: &str) -> i64 {
     std::fs::metadata(path).map(|m| m.len() as i64).unwrap_or(-1)
 }
@@ -2556,6 +2675,16 @@ impl TileCacheRust {
         unsafe { take_roe_string(ptr) }
     }
 
+    /// 取透视图字段按钮的命中矩形与字段信息,返回 JSON 数组原文:
+    /// [{"zone","field_name","source_idx","selected","filtered","x","y","w","h"}]
+    /// x/y/w/h 为逻辑 px,相对图左上角。scale 必须与出 tile 时一致,即 calc_bitmap_scale()。
+    /// 非透视图/无效句柄/图不存在返回 None。
+    pub fn pivot_chart_buttons_json(&self, sheet_idx: u32, chart_id: u64, scale: f32) -> Option<String> {
+        if self.handle == 0 { return None; }
+        let ptr = roe_api::roe_get_pivot_chart_buttons(self.handle, sheet_idx, chart_id, scale);
+        unsafe { take_roe_string(ptr) }
+    }
+
     /// 设置透视表某字段(页/行/列字段)的筛选值并就地刷新;values 为空=清除该字段筛选。
     /// 不包撤销事务,调用方自行 begin_edit/commit_edit。失败返回 false。
     pub fn pivot_set_filter(&mut self, sheet_idx: u32, field: &str, values: &[String]) -> bool {
@@ -2564,6 +2693,74 @@ impl TileCacheRust {
         let Ok(vj) = serde_json::to_string(values) else { return false; };
         let Ok(c_vals) = std::ffi::CString::new(vj) else { return false; };
         roe_api::roe_pivot_set_filter(self.handle, sheet_idx, c_field.as_ptr(), c_vals.as_ptr()) == 0
+    }
+
+    // ================= 透视表切片器(roe 3e77107) =================
+    // 切片器只存对象(字段/位置/标题);筛选状态恒在透视表 field_filters。
+    // 修改类接口不包撤销事务,调用方自行 begin_edit/commit_edit。sheet_idx = 透视表所在 sheet。
+
+    /// 插入切片器,返回新 id;失败返回 None。x/y/w/h 单位 pt(左上角+宽高)。
+    pub fn slicer_insert(&mut self, sheet_idx: u32, field: &str, x: f32, y: f32, w: f32, h: f32) -> Option<u64> {
+        if self.handle == 0 { return None; }
+        let c_field = std::ffi::CString::new(field).ok()?;
+        let id = roe_api::roe_slicer_insert(self.handle, sheet_idx, c_field.as_ptr(), x, y, w, h);
+        if id < 0 { None } else { Some(id as u64) }
+    }
+
+    /// 删除切片器,不改变已有筛选。
+    pub fn slicer_delete(&mut self, sheet_idx: u32, slicer_id: u64) -> bool {
+        self.handle != 0 && roe_api::roe_slicer_delete(self.handle, sheet_idx, slicer_id) == 0
+    }
+
+    /// 设置切片器矩形(pt)。
+    pub fn slicer_set_rect(&mut self, sheet_idx: u32, slicer_id: u64, x: f32, y: f32, w: f32, h: f32) -> bool {
+        self.handle != 0 && roe_api::roe_slicer_set_rect(self.handle, sheet_idx, slicer_id, x, y, w, h) == 0
+    }
+
+    /// 设置切片器标题;None 或空串 = 用字段名。
+    pub fn slicer_set_caption(&mut self, sheet_idx: u32, slicer_id: u64, caption: Option<&str>) -> bool {
+        if self.handle == 0 { return false; }
+        match caption {
+            None => roe_api::roe_slicer_set_caption(self.handle, sheet_idx, slicer_id, std::ptr::null()) == 0,
+            Some(c) => {
+                let Ok(cs) = std::ffi::CString::new(c) else { return false; };
+                roe_api::roe_slicer_set_caption(self.handle, sheet_idx, slicer_id, cs.as_ptr()) == 0
+            }
+        }
+    }
+
+    /// 设置切片器样式名(如 "SlicerStyleLight5");None = 默认样式。
+    pub fn slicer_set_style(&mut self, sheet_idx: u32, slicer_id: u64, style: Option<&str>) -> bool {
+        if self.handle == 0 { return false; }
+        match style {
+            None => roe_api::roe_slicer_set_style(self.handle, sheet_idx, slicer_id, std::ptr::null()) == 0,
+            Some(c) => {
+                let Ok(cs) = std::ffi::CString::new(c) else { return false; };
+                roe_api::roe_slicer_set_style(self.handle, sheet_idx, slicer_id, cs.as_ptr()) == 0
+            }
+        }
+    }
+
+    /// 设置切片器选中集并刷新透视表;values 为空 = 清除筛选(全选)。
+    pub fn slicer_set_selection(&mut self, sheet_idx: u32, slicer_id: u64, values: &[String]) -> bool {
+        if self.handle == 0 { return false; }
+        let Ok(vj) = serde_json::to_string(values) else { return false; };
+        let Ok(cv) = std::ffi::CString::new(vj) else { return false; };
+        roe_api::roe_slicer_set_selection(self.handle, sheet_idx, slicer_id, cv.as_ptr()) == 0
+    }
+
+    /// 该透视表 sheet 的切片器清单 JSON 原文:[{id,field,caption,x,y,w,h,style}]。失败返回 None。
+    pub fn slicer_list_json(&self, sheet_idx: u32) -> Option<String> {
+        if self.handle == 0 { return None; }
+        let ptr = roe_api::roe_slicer_list_json(self.handle, sheet_idx);
+        unsafe { take_roe_string(ptr) }
+    }
+
+    /// 切片器候选项与选中状态 JSON 原文:[{"value":..,"selected":bool}]。失败返回 None。
+    pub fn slicer_items_json(&self, sheet_idx: u32, slicer_id: u64) -> Option<String> {
+        if self.handle == 0 { return None; }
+        let ptr = roe_api::roe_slicer_items_json(self.handle, sheet_idx, slicer_id);
+        unsafe { take_roe_string(ptr) }
     }
 
     /// 设置透视表某行/列字段的排序并就地刷新;asc=true 升序(默认),false 降序。
@@ -2588,6 +2785,68 @@ impl TileCacheRust {
         roe_api::roe_pivot_set_layout(self.handle, sheet_idx, mode) == 0
     }
 
+    /// 取透视表列方向 ⊞/⊟ 图标的单元格绝对坐标与状态,返回 JSON 数组原文:
+    /// [{"field_name":..,"row":..,"col":..,"collapsed":bool}](collapsed=true 为收起 ⊞)。失败返回 None。
+    pub fn pivot_collapse_icons_json(&self, sheet_idx: u32) -> Option<String> {
+        if self.handle == 0 { return None; }
+        let ptr = roe_api::roe_get_pivot_collapse_icons(self.handle, sheet_idx);
+        unsafe { take_roe_string(ptr) }
+    }
+
+    /// 切换透视表某列字段的收起/展开并就地刷新(collapsed=true 收起)。
+    /// 不包撤销事务,调用方自行 begin_edit/commit_edit。失败返回 false。
+    pub fn pivot_toggle_collapse(&mut self, sheet_idx: u32, field: &str, collapsed: bool) -> bool {
+        if self.handle == 0 { return false; }
+        let Ok(c) = std::ffi::CString::new(field) else { return false; };
+        roe_api::roe_pivot_toggle_collapse(self.handle, sheet_idx, c.as_ptr(), collapsed as i32) == 0
+    }
+
+    /// 切换透视表某个列节点的收起/展开并就地刷新(collapsed=true 收起)。
+    /// path 为节点路径(外→内,长度=层深+1)。不包撤销事务,调用方自行 begin_edit/commit_edit。失败返回 false。
+    pub fn pivot_toggle_collapse_node(&mut self, sheet_idx: u32, path: &[String], collapsed: bool) -> bool {
+        if self.handle == 0 || path.is_empty() { return false; }
+        let mut js = String::from("[");
+        for (i, p) in path.iter().enumerate() {
+            if i > 0 { js.push(','); }
+            js.push('"');
+            for ch in p.chars() {
+                match ch {
+                    '"' => js.push_str("\\\""),
+                    '\\' => js.push_str("\\\\"),
+                    c if (c as u32) < 0x20 => js.push_str(&format!("\\u{:04x}", c as u32)),
+                    c => js.push(c),
+                }
+            }
+            js.push('"');
+        }
+        js.push(']');
+        let Ok(c) = std::ffi::CString::new(js) else { return false; };
+        roe_api::roe_pivot_toggle_collapse_node(self.handle, sheet_idx, c.as_ptr(), collapsed as i32) == 0
+    }
+
+    /// 切换透视表某个行节点的收起/展开并就地刷新(collapsed=true 收起)。
+    /// path 为节点路径(外→内,长度=层深+1)。不包撤销事务,调用方自行 begin_edit/commit_edit。失败返回 false。
+    pub fn pivot_toggle_collapse_row_node(&mut self, sheet_idx: u32, path: &[String], collapsed: bool) -> bool {
+        if self.handle == 0 || path.is_empty() { return false; }
+        let mut js = String::from("[");
+        for (i, p) in path.iter().enumerate() {
+            if i > 0 { js.push(','); }
+            js.push('"');
+            for ch in p.chars() {
+                match ch {
+                    '"' => js.push_str("\\\""),
+                    '\\' => js.push_str("\\\\"),
+                    c if (c as u32) < 0x20 => js.push_str(&format!("\\u{:04x}", c as u32)),
+                    c => js.push(c),
+                }
+            }
+            js.push('"');
+        }
+        js.push(']');
+        let Ok(c) = std::ffi::CString::new(js) else { return false; };
+        roe_api::roe_pivot_toggle_collapse_row_node(self.handle, sheet_idx, c.as_ptr(), collapsed as i32) == 0
+    }
+
     /// 设置大纲/紧凑形式下小计位置并就地刷新(true=组顶,false=组底;表格形式恒在组末)。
     /// 不包撤销事务,调用方自行 begin_edit/commit_edit。失败返回 false。
     pub fn pivot_set_subtotals_top(&mut self, sheet_idx: u32, top: bool) -> bool {
@@ -2608,6 +2867,13 @@ impl TileCacheRust {
     pub fn pivot_config_json(&self, sheet_idx: u32) -> Option<String> {
         if self.handle == 0 { return None; }
         let ptr = roe_api::roe_get_pivot_config(self.handle, sheet_idx);
+        unsafe { take_roe_string(ptr) }
+    }
+
+    /// 取透视表绝对范围 JSON {"base_row","base_col","last_row","last_col"}(0-based,含)。非透视表返回 None。
+    pub fn pivot_extent_json(&self, sheet_idx: u32) -> Option<String> {
+        if self.handle == 0 { return None; }
+        let ptr = roe_api::roe_get_pivot_extent(self.handle, sheet_idx);
         unsafe { take_roe_string(ptr) }
     }
 

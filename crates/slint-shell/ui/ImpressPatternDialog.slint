@@ -1,0 +1,106 @@
+// ImpressPatternDialog.slint — Impress 图案填充对话框(54 个预设 + 前景/背景色)。
+// 确定后由 app.slint 转 Rust 拼 fillj:/bgj: JSON。
+import { DialogShell } from "DialogShell.slint";
+import { PatternData } from "PatternData.slint";
+import { PatternThumb } from "PatternThumb.slint";
+
+export component ImpressPatternDialog inherits Rectangle {
+    in-out property <bool> visible-dialog: false;
+    in-out property <string> preset: "pct50";
+    in-out property <string> fg-hex: "#4472C4";
+    in-out property <string> bg-hex: "#FFFFFF";
+    in-out property <color> fg-color: #4472C4;
+    in-out property <color> bg-color: #FFFFFF;
+    property <int> active-slot: 0;
+    callback hex-edited(int, string);
+    callback confirmed();
+    callback cancelled();
+    background: transparent;
+
+    property <[{hex: string, c: color}]> quick: [
+        { hex: "#000000", c: #000000 }, { hex: "#FFFFFF", c: #FFFFFF }, { hex: "#7F7F7F", c: #7F7F7F },
+        { hex: "#C0504D", c: #C0504D }, { hex: "#F79646", c: #F79646 }, { hex: "#FFFF00", c: #FFFF00 },
+        { hex: "#9BBB59", c: #9BBB59 }, { hex: "#4BACC6", c: #4BACC6 }, { hex: "#4472C4", c: #4472C4 },
+        { hex: "#8064A2", c: #8064A2 },
+    ];
+
+    DialogShell {
+        accent: #c43e1c;
+        accent-hover: #9e2f14;
+        visible-dialog <=> root.visible-dialog;
+        title: @tr("图案填充");
+        card-width: 420px;
+        card-height: 380px;
+        confirmed => { root.confirmed(); }
+        cancelled => { root.cancelled(); }
+
+        for p[i] in PatternData.all : Rectangle {
+            x: 16px + Math.mod(i, 9) * 31px;
+            y: 50px + Math.floor(i / 9) * 31px;
+            width: 28px; height: 28px;
+            border-width: root.preset == p.name ? 2px : 1px;
+            border-color: root.preset == p.name ? #c43e1c : #b0b0b0;
+            PatternThumb { x: 2px; y: 2px; cells: p.cells; cell: 3px; fg: root.fg-color; bg: root.bg-color; }
+            TouchArea { clicked => { root.preset = p.name; } }
+        }
+
+        Text { x: 306px; y: 50px; text: @tr("预览"); font-size: 11px; color: #555555; }
+        Rectangle {
+            x: 306px; y: 70px; width: 68px; height: 68px; border-width: 1px; border-color: #b0b0b0;
+            Rectangle {
+                x: 2px; y: 2px; width: 64px; height: 64px;
+                for p in PatternData.all : Rectangle {
+                    if root.preset == p.name : PatternThumb { cells: p.cells; cell: 8px; fg: root.fg-color; bg: root.bg-color; }
+                }
+            }
+        }
+        Text { x: 306px; y: 144px; text: root.preset; font-size: 11px; color: #555555; }
+
+        Text { x: 16px; y: 246px; text: @tr("前景色(点色块后可点选常用色)"); font-size: 11px; color: #555555; }
+        Rectangle {
+            x: 16px; y: 264px; width: 28px; height: 28px;
+            background: root.fg-color;
+            border-width: root.active-slot == 0 ? 2px : 1px;
+            border-color: root.active-slot == 0 ? #c43e1c : #b0b0b0;
+            TouchArea { clicked => { root.active-slot = 0; } }
+        }
+        Rectangle {
+            x: 50px; y: 264px; width: 110px; height: 28px;
+            border-radius: 4px; border-width: 1px; border-color: #c0c0c0; background: #ffffff;
+            TextInput {
+                x: 6px; y: (parent.height - self.height) / 2; width: parent.width - 12px;
+                font-size: 12px; color: #222222; single-line: true;
+                text <=> root.fg-hex;
+                edited => { root.active-slot = 0; root.hex-edited(0, root.fg-hex); }
+            }
+        }
+        Text { x: 210px; y: 246px; text: @tr("背景色"); font-size: 11px; color: #555555; }
+        Rectangle {
+            x: 210px; y: 264px; width: 28px; height: 28px;
+            background: root.bg-color;
+            border-width: root.active-slot == 1 ? 2px : 1px;
+            border-color: root.active-slot == 1 ? #c43e1c : #b0b0b0;
+            TouchArea { clicked => { root.active-slot = 1; } }
+        }
+        Rectangle {
+            x: 244px; y: 264px; width: 110px; height: 28px;
+            border-radius: 4px; border-width: 1px; border-color: #c0c0c0; background: #ffffff;
+            TextInput {
+                x: 6px; y: (parent.height - self.height) / 2; width: parent.width - 12px;
+                font-size: 12px; color: #222222; single-line: true;
+                text <=> root.bg-hex;
+                edited => { root.active-slot = 1; root.hex-edited(1, root.bg-hex); }
+            }
+        }
+        for q[i] in root.quick : Rectangle {
+            x: 16px + i * 30px; y: 300px; width: 24px; height: 24px;
+            background: q.c; border-width: 1px; border-color: #b0b0b0;
+            TouchArea {
+                clicked => {
+                    if (root.active-slot == 0) { root.fg-hex = q.hex; root.fg-color = q.c; }
+                    else { root.bg-hex = q.hex; root.bg-color = q.c; }
+                }
+            }
+        }
+    }
+}

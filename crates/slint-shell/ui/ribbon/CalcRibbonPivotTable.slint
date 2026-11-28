@@ -18,16 +18,53 @@ import { CheckBox16 } from "../CheckBox16.slint";
 component PivotSwitch inherits Rectangle {
     in property <bool> on: false;
     in property <string> text: "";
+    in property <bool> usable: true;
     callback toggled();
-    width: 96px;
+    opacity: root.usable ? 1.0 : 0.4;
+    width: 16px + 5px + sw-label.preferred-width + 4px;
     height: 20px;
     HorizontalLayout {
         spacing: 5px;
         alignment: start;
-        CheckBox16 { on: root.on; }
-        Text { text: root.text; font-size: 11px; color: #333333; vertical-alignment: center; }
+        CheckBox16 { on: root.on; y: (parent.height - self.height) / 2; }
+        sw-label := Text { text: root.text; font-size: 11px; color: #333333; vertical-alignment: center; height: parent.height; }
     }
-    TouchArea { clicked => { root.toggled(); } }
+    TouchArea { enabled: root.usable; clicked => { root.toggled(); } }
+}
+
+// 只显示状态的单选:互斥选项用(布局/小计位置),点击只发命令,等后端回灌
+component PivotRadio inherits Rectangle {
+    in property <bool> on: false;
+    in property <string> text: "";
+    in property <bool> usable: true;
+    callback toggled();
+    opacity: root.usable ? 1.0 : 0.4;
+    width: 16px + 5px + rd-label.preferred-width + 4px;
+    height: 20px;
+    Rectangle {
+        x: 1px;
+        y: (parent.height - self.height) / 2;
+        width: 14px; height: 14px;
+        border-radius: 7px;
+        border-width: 1px;
+        border-color: root.on ? #217346 : #8a8a8a;
+        background: #ffffff;
+        if root.on : Rectangle {
+            x: 4px; y: 4px;
+            width: 6px; height: 6px;
+            border-radius: 3px;
+            background: #217346;
+        }
+    }
+    rd-label := Text {
+        x: 21px;
+        height: parent.height;
+        text: root.text;
+        font-size: 11px;
+        color: #333333;
+        vertical-alignment: center;
+    }
+    TouchArea { enabled: root.usable; clicked => { root.toggled(); } }
 }
 
 export component CalcRibbonPivotTable inherits Rectangle {
@@ -41,6 +78,7 @@ export component CalcRibbonPivotTable inherits Rectangle {
     in property <bool> grand-right-on: true;
     in property <int> layout-mode: 0;
     in property <bool> subtotals-top: true;
+    in property <bool> repeat-labels-on: false;
 
     Flickable {
         width: root.width;
@@ -173,20 +211,35 @@ export component CalcRibbonPivotTable inherits Rectangle {
 
                 VerticalLayout {
                     spacing: 3px;
-                    PivotSwitch {
+                    PivotRadio {
                         text: @tr("紧凑形式");
                         on: root.layout-mode == 1;
                         toggled => { root.action("calc.pivot_layout:1"); }
                     }
-                    PivotSwitch {
+                    PivotRadio {
                         text: @tr("大纲形式");
                         on: root.layout-mode == 0;
                         toggled => { root.action("calc.pivot_layout:0"); }
                     }
-                    PivotSwitch {
+                    PivotRadio {
                         text: @tr("表格形式");
                         on: root.layout-mode == 2;
                         toggled => { root.action("calc.pivot_layout:2"); }
+                    }
+                }
+            }
+
+            // ── 项目标签(仅大纲形式有效,其余形式置灰) ──────────
+            RibbonGroup {
+                label: @tr("项目标签");
+
+                VerticalLayout {
+                    spacing: 3px;
+                    PivotSwitch {
+                        text: @tr("重复所有项目标签");
+                        on: root.repeat-labels-on;
+                        usable: root.layout-mode == 0;
+                        toggled => { root.action("calc.pivot_repeat_labels:" + (root.repeat-labels-on ? "0" : "1")); }
                     }
                 }
             }
@@ -197,15 +250,32 @@ export component CalcRibbonPivotTable inherits Rectangle {
 
                 VerticalLayout {
                     spacing: 3px;
-                    PivotSwitch {
+                    PivotRadio {
                         text: @tr("小计显示在组顶部");
                         on: root.subtotals-top;
+                        usable: root.layout-mode != 2;
                         toggled => { root.action("calc.pivot_subtotals_top:1"); }
                     }
-                    PivotSwitch {
+                    PivotRadio {
                         text: @tr("小计显示在组底部");
                         on: !root.subtotals-top;
+                        usable: root.layout-mode != 2;
                         toggled => { root.action("calc.pivot_subtotals_top:0"); }
+                    }
+                }
+            }
+
+            // ── 筛选器 ──────────────────────────────────────────
+            RibbonGroup {
+                label: @tr("筛选器");
+
+                HorizontalLayout {
+                    spacing: 2px;
+
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/fluent/filter.svg");
+                        label: @tr("插入切片器");
+                        clicked => { root.action("calc.pivot_insert_slicer"); }
                     }
                 }
             }

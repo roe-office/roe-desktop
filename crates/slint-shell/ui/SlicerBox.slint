@@ -1,0 +1,235 @@
+// SlicerBox.slint — 透视表切片器覆盖层(v372 块3:绘制 + 点击;拖动/缩放见块4)。
+// 位置/尺寸由 app.slint 按 pt*1.3333333 + d2v 换算后传入;本组件内 parent 即 root,可用。
+export struct SlicerItemView { text: string, selected: bool }
+export struct SlicerView {
+    id: int,
+    sheet: int,
+    caption: string,
+    x: float, y: float, w: float, h: float,
+    items: [SlicerItemView],
+    multi: bool,
+    can-clear: bool,
+    style-idx: int,
+}
+
+export component SlicerBox inherits Rectangle {
+    in property <string> caption: "";
+    in property <[SlicerItemView]> items: [];
+    in property <bool> multi: false;
+    in property <bool> can-clear: false;
+    in property <int> style-idx: 0;
+    property <color> sel-bg: root.style-idx == 1 ? #bdd7ee : root.style-idx == 2 ? #f8cbad : root.style-idx == 3 ? #dcc9ec : root.style-idx == 4 ? #ffe699 : root.style-idx == 5 ? #f4b6b6 : #c5e0b4;
+    property <color> sel-bd: root.style-idx == 1 ? #5b9bd5 : root.style-idx == 2 ? #ed7d31 : root.style-idx == 3 ? #8e5fb0 : root.style-idx == 4 ? #d9a800 : root.style-idx == 5 ? #c0504d : #70ad47;
+    property <bool> last-ctrl: false;
+    // v373:选项滚动。scroll-y 为期望偏移(<=0),off 为按内容/视口夹紧后的实际偏移
+    property <length> scroll-y: 0px;
+    property <length> view-h: max(0px, root.height - 32px);
+    property <length> content-h: root.items.length * 24px + 4px;
+    property <length> min-off: min(0px, root.view-h - root.content-h);
+    property <length> off: max(root.min-off, min(0px, root.scroll-y));
+    property <bool> scrollable: root.content-h > root.view-h;
+
+    callback item-clicked(string, bool);
+    callback delete-me();
+    callback context-menu(length, length);   // 窗口坐标
+    callback moved(length, length);   // 拖动结束:屏幕 px 位移(dx, dy)
+    in-out property <length> drag-dx: 0px;
+    in-out property <length> drag-dy: 0px;
+    property <bool> dragging: false;
+    property <length> press-x: 0px;
+    property <length> press-y: 0px;
+    callback toggle-multi();
+    callback clear();
+    // v373c:选中 + 缩放(拖动期间 resize-dw/dh 跟手,松手回调 resized,单位屏幕 px)
+    callback select-me();
+    callback resized(length, length);
+    in property <bool> selected: false;
+    in-out property <length> resize-dw: 0px;
+    in-out property <length> resize-dh: 0px;
+    property <bool> resizing: false;
+    property <length> rpress-x: 0px;
+    property <length> rpress-y: 0px;
+
+    background: #ffffff;
+    border-radius: 8px;
+    border-width: root.selected ? 2px : 1px;
+    border-color: root.selected ? #217346 : #8aa0b8;
+    clip: true;
+
+    // 吞掉卡片内的点击与滚轮(最先声明 = 最底层;按钮/选项行在它之上)
+    TouchArea {
+        width: root.width; height: root.height;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down { root.select-me(); }
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { root.context-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
+        }
+        scroll-event(e) => {
+            if root.scrollable {
+                root.scroll-y = max(root.min-off, min(0px, root.off + e.delta-y));
+            }
+            accept
+        }
+    }
+
+    // 标题栏
+    Rectangle {
+        x: 0px; y: 0px;
+        width: root.width; height: 28px;
+        background: #e8edf3;
+        Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: #c9d3de; }
+        // 拖动区:铺满标题栏,最先声明 = 在按钮之下
+        TouchArea {
+            mouse-cursor: root.dragging ? MouseCursor.move : MouseCursor.default;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { root.select-me(); root.context-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
+                if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                    root.dragging = true; root.select-me(); root.press-x = self.absolute-position.x + self.mouse-x; root.press-y = self.absolute-position.y + self.mouse-y;
+                    root.drag-dx = 0px; root.drag-dy = 0px;
+                }
+                if e.kind == PointerEventKind.up && root.dragging {
+                    root.dragging = false;
+                    if abs(root.drag-dx) > 2px || abs(root.drag-dy) > 2px { root.moved(root.drag-dx, root.drag-dy); }
+                    root.drag-dx = 0px; root.drag-dy = 0px;
+                }
+            }
+            moved => {
+                if root.dragging {
+                    root.drag-dx = self.absolute-position.x + self.mouse-x - root.press-x;
+                    root.drag-dy = self.absolute-position.y + self.mouse-y - root.press-y;
+                }
+            }
+        }
+        Text {
+            x: 8px; y: (parent.height - self.height) / 2;
+            width: parent.width - 84px;
+            text: root.caption;
+            font-size: 12px; font-weight: 600; color: #6b7785;
+            overflow: elide;
+        }
+        // 单选/多选切换按钮(多选时底色加深)
+        Rectangle {
+            x: parent.width - 74px; y: 4px; width: 20px; height: 20px;
+            border-radius: 3px;
+            background: root.multi ? #c5e0b4 : transparent;
+            border-width: 1px; border-color: #bfbfbf;
+            Text { text: "≡"; font-size: 13px; color: #444444; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { clicked => { root.toggle-multi(); } }
+        }
+        // 清除筛选按钮(全选时置灰且不可点)
+        Rectangle {
+            x: parent.width - 50px; y: 4px; width: 20px; height: 20px;
+            border-radius: 3px;
+            border-width: 1px; border-color: #bfbfbf;
+            opacity: root.can-clear ? 1.0 : 0.35;
+            Text { text: "↺"; font-size: 14px; color: #444444; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { enabled: root.can-clear; clicked => { root.clear(); } }
+        }
+        // 删除切片器(不影响已施加的筛选)
+        Rectangle {
+            x: parent.width - 26px; y: 4px; width: 20px; height: 20px;
+            border-radius: 3px;
+            border-width: 1px; border-color: #bfbfbf;
+            Text { text: "×"; font-size: 14px; color: #d9534f; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { clicked => { root.delete-me(); } }
+        }
+    }
+
+    // 选项列表(v373:裁剪视口 + 手写滚动 + 滚动条)
+    Rectangle {
+        x: 0px; y: 30px;
+        width: root.width; height: root.view-h;
+        clip: true;
+
+        for it[idx] in root.items : Rectangle {
+            x: 4px;
+            y: 2px + idx * 24px + root.off;
+            width: root.width - 8px - (root.scrollable ? 6px : 0px);
+            height: 22px;
+            background: it.selected ? root.sel-bg : #ffffff;
+            border-width: 1px;
+            border-color: it.selected ? root.sel-bd : #d9d9d9;
+            Text {
+                x: 8px; width: parent.width - 12px; height: parent.height;
+                text: it.text;
+                font-size: 12px; color: it.selected ? #222222 : #888888;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            TouchArea {
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down { root.last-ctrl = e.modifiers.control; root.select-me(); }
+                }
+                clicked => { root.item-clicked(it.text, root.last-ctrl); }
+            }
+        }
+
+        // 滚动条(内容超出时显示;thumb 高度按可视比例,最小 16px)
+        if root.scrollable : Rectangle {
+            x: root.width - 7px; y: 2px;
+            width: 4px; height: root.view-h - 4px;
+            border-radius: 2px;
+            background: #eef1f5;
+            Rectangle {
+                property <length> th: max(16px, parent.height * root.view-h / root.content-h);
+                property <float> ratio: root.min-off == 0px ? 0.0 : root.off / root.min-off;
+                x: 0px; width: parent.width;
+                height: self.th;
+                y: (parent.height - self.th) * self.ratio;
+                border-radius: 2px;
+                background: #9fb0c4;
+            }
+        }
+    }
+
+    // v373c:选中时显示缩放手柄(底边 = 只改高;右下角 = 宽高)。最小/最大限制在 app.slint 实时夹紧,Rust 兜底。
+    if root.selected : Rectangle {
+        x: 12px; y: root.height - 8px;
+        width: root.width - 36px; height: 8px;
+        Rectangle { x: (parent.width - 28px) / 2; y: 3px; width: 28px; height: 3px; border-radius: 2px; background: #217346; }
+        TouchArea {
+            mouse-cursor: MouseCursor.ns-resize;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                    root.resizing = true;
+                    root.rpress-y = self.absolute-position.y + self.mouse-y;
+                    root.resize-dw = 0px; root.resize-dh = 0px;
+                }
+                if e.kind == PointerEventKind.up && root.resizing {
+                    root.resizing = false;
+                    if abs(root.resize-dh) > 1px { root.resized(0px, root.resize-dh); }
+                    root.resize-dw = 0px; root.resize-dh = 0px;
+                }
+            }
+            moved => {
+                if root.resizing { root.resize-dh = self.absolute-position.y + self.mouse-y - root.rpress-y; }
+            }
+        }
+    }
+    if root.selected : Rectangle {
+        x: root.width - 22px; y: root.height - 22px;
+        width: 22px; height: 22px;
+        Rectangle { x: 10px; y: 10px; width: 8px; height: 8px; border-radius: 2px; background: #217346; }
+        TouchArea {
+            mouse-cursor: MouseCursor.nwse-resize;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                    root.resizing = true;
+                    root.rpress-x = self.absolute-position.x + self.mouse-x;
+                    root.rpress-y = self.absolute-position.y + self.mouse-y;
+                    root.resize-dw = 0px; root.resize-dh = 0px;
+                }
+                if e.kind == PointerEventKind.up && root.resizing {
+                    root.resizing = false;
+                    if abs(root.resize-dw) > 1px || abs(root.resize-dh) > 1px { root.resized(root.resize-dw, root.resize-dh); }
+                    root.resize-dw = 0px; root.resize-dh = 0px;
+                }
+            }
+            moved => {
+                if root.resizing {
+                    root.resize-dw = self.absolute-position.x + self.mouse-x - root.rpress-x;
+                    root.resize-dh = self.absolute-position.y + self.mouse-y - root.rpress-y;
+                }
+            }
+        }
+    }
+}

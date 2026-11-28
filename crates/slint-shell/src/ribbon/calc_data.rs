@@ -17,6 +17,14 @@ pub fn handle(cmd: &str, ctx: &RibbonCtx) -> bool {
         pivot_switch(ctx, arg);
         return true;
     }
+    if let Some(arg) = cmd.strip_prefix("pivot_repeat_labels:") {
+        pivot_repeat_labels(ctx, arg);
+        return true;
+    }
+    if cmd == "pivot_insert_slicer" {
+        pivot_insert_slicer(ctx);
+        return true;
+    }
     if cmd == "name_manager" {
         super::calc_names::open(ctx);
         return true;
@@ -50,16 +58,8 @@ pub fn handle(cmd: &str, ctx: &RibbonCtx) -> bool {
             text_split_open(ctx);
             true
         }
-        "df_open" => {
-            super::calc_df::open(ctx);
-            true
-        }
         "df_open_parquet_file" => {
             super::calc_df::open_file(ctx, "parquet_file");
-            true
-        }
-        "df_open_parquet" => {
-            super::calc_df::open_file(ctx, "parquet");
             true
         }
         "df_open_csv" => {
@@ -497,16 +497,142 @@ fn delete_dups(ctx: &RibbonCtx) {
         r1, c1, r2, c2, has_header, ncols
     );
 
+    app.set_column_pick_show_header(true);
     app.set_column_pick_title("删除重复值".into());
     app.set_column_pick_range(
         format!("范围:{}:{}", a1(r1, c1), a1(r2, c2)).into(),
     );
     push_dedup_dialog(&app, &st);
     s.dedup_dialog = Some(st);
+    s.slicer_dialog = None;
     app.set_column_pick_visible(true);
 }
 
+/// 插入切片器对话框的瞬时状态(存在 AppState.slicer_dialog,复用 ColumnPickDialog)。
+pub struct SlicerDialogState {
+    pub sheet: u32,
+    pub fields: Vec<String>,
+    pub checked: Vec<bool>,
+}
+
+fn push_slicer_dialog(app: &crate::AppWindow, st: &SlicerDialogState) {
+    let names: Vec<slint::SharedString> = st.fields.iter().map(|f| slint::SharedString::from(f.as_str())).collect();
+    app.set_column_pick_columns(slint::ModelRc::new(slint::VecModel::from(names)));
+    app.set_column_pick_checked(slint::ModelRc::new(slint::VecModel::from(st.checked.clone())));
+    app.set_column_pick_has_header(false);
+    app.set_column_pick_all_checked(!st.checked.is_empty() && st.checked.iter().all(|&b| b));
+}
+
+/// 透视表页签「插入切片器」:列出页/行/列字段供勾选,确定后每个字段建一个切片器。
+pub fn pivot_insert_slicer(ctx: &RibbonCtx) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let sheet = ctx.current_sheet_idx.get();
+    let mut s = ctx.state.borrow_mut();
+    let fields: Vec<String> = {
+        let Some(sess) = s.session.as_ref() else { return };
+        if !sess.is_pivot_sheet(sheet) {
+            crate::ui_lang::StatusExt::set_status_msg(&app, "请先切换到透视表工作表".into());
+            eprintln!("[ribbon] pivot.insert_slicer: 当前 sheet 不是透视表");
+            return;
+        }
+        let Some(cj) = sess.pivot_config_json(sheet) else { return };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&cj) else { return };
+        let mut out: Vec<String> = Vec::new();
+        for key in ["filters", "rows", "cols"] {
+            if let Some(a) = v.get(key).and_then(|x| x.as_array()) {
+                for f in a {
+                    if let Some(n) = f.as_str() {
+                        if !out.iter().any(|x| x == n) { out.push(n.to_string()); }
+                    }
+                }
+            }
+        }
+        out
+    };
+    if fields.is_empty() {
+        eprintln!("[ribbon] pivot.insert_slicer: 透视表没有可建切片器的字段");
+        return;
+    }
+    let st = SlicerDialogState { sheet, checked: vec![false; fields.len()], fields };
+    eprintln!("[ribbon] pivot.insert_slicer 打开对话框 sheet={} 字段={:?}", sheet, st.fields);
+    app.set_column_pick_title("插入切片器".into());
+    app.set_column_pick_range("".into());
+    app.set_column_pick_show_header(false);
+    push_slicer_dialog(&app, &st);
+    s.slicer_dialog = Some(st);
+    app.set_column_pick_visible(true);
+}
+
+fn slicer_toggle(ctx: &RibbonCtx, idx: usize) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(st) = s.slicer_dialog.as_mut() else { return };
+    if let Some(b) = st.checked.get_mut(idx) { *b = !*b; }
+    push_slicer_dialog(&app, st);
+}
+
+fn slicer_toggle_all(ctx: &RibbonCtx) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(st) = s.slicer_dialog.as_mut() else { return };
+    let all = st.checked.iter().all(|&b| b);
+    for b in st.checked.iter_mut() { *b = !all; }
+    push_slicer_dialog(&app, st);
+}
+
+fn slicer_cancel(ctx: &RibbonCtx) {
+    ctx.state.borrow_mut().slicer_dialog = None;
+    eprintln!("[ribbon] pivot.insert_slicer 对话框取消");
+}
+
+fn slicer_confirm(ctx: &RibbonCtx) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let any = match s.slicer_dialog.as_ref() {
+        Some(st) => st.checked.iter().any(|&b| b),
+        None => return,
+    };
+    if !any {
+        eprintln!("[ribbon] pivot.insert_slicer: 未勾选任何字段,保持对话框打开");
+        app.set_column_pick_visible(true);
+        return;
+    }
+    let Some(st) = s.slicer_dialog.take() else { return };
+    let Some(sess) = s.session.as_mut() else { return };
+    // 起始位置:透视表左上角内偏 step,盖在透视表上;后一个相对前一个向右下错开 step(与 Excel/WPS 一致)。
+    let (w, h, step) = (140.0f32, 200.0f32, 20.0f32);
+    let (x0, y0) = {
+        let ext = sess.pivot_extent_json(st.sheet)
+            .and_then(|j| serde_json::from_str::<serde_json::Value>(&j).ok());
+        let at = |k: &str| ext.as_ref().and_then(|v| v.get(k)).and_then(|x| x.as_u64()).map(|x| x as u32);
+        match (at("base_row"), at("base_col")) {
+            (Some(r), Some(c)) => {
+                let (px, py) = (sess.get_col_offset_pt(st.sheet, c), sess.get_row_offset_pt(st.sheet, r));
+                if px >= 0.0 && py >= 0.0 { (px + step, py + step) } else { (600.0f32, 40.0f32) }
+            }
+            _ => (600.0f32, 40.0f32),
+        }
+    };
+    sess.begin_edit();
+    let mut ok = true;
+    let mut ids: Vec<u64> = Vec::new();
+    let mut n = 0.0f32;
+    for (i, f) in st.fields.iter().enumerate() {
+        if !st.checked.get(i).copied().unwrap_or(false) { continue; }
+        match sess.slicer_insert(st.sheet, f, x0 + n * step, y0 + n * step, w, h) {
+            Some(id) => ids.push(id),
+            None => { ok = false; break; }
+        }
+        n += 1.0;
+    }
+    if ok { sess.commit_edit(); } else { sess.discard_edit(); }
+    eprintln!("[ribbon] pivot.insert_slicer 确定 sheet={} ids={:?} ok={}", st.sheet, ids, ok);
+    eprintln!("[ribbon] pivot.insert_slicer 清单={:?}", sess.slicer_list_json(st.sheet));
+    sync_state_inner(&app, sess, st.sheet);
+}
+
 pub fn dedup_toggle_column(ctx: &RibbonCtx, idx: usize) {
+    if ctx.state.borrow().slicer_dialog.is_some() { slicer_toggle(ctx, idx); return; }
     let Some(app) = ctx.app_weak.upgrade() else { return };
     let mut s = ctx.state.borrow_mut();
     let Some(st) = s.dedup_dialog.as_mut() else { return };
@@ -518,6 +644,7 @@ pub fn dedup_toggle_column(ctx: &RibbonCtx, idx: usize) {
 }
 
 pub fn dedup_toggle_all(ctx: &RibbonCtx) {
+    if ctx.state.borrow().slicer_dialog.is_some() { slicer_toggle_all(ctx); return; }
     let Some(app) = ctx.app_weak.upgrade() else { return };
     let mut s = ctx.state.borrow_mut();
     let Some(st) = s.dedup_dialog.as_mut() else { return };
@@ -540,11 +667,13 @@ pub fn dedup_toggle_header(ctx: &RibbonCtx) {
 }
 
 pub fn dedup_cancel(ctx: &RibbonCtx) {
+    if ctx.state.borrow().slicer_dialog.is_some() { slicer_cancel(ctx); return; }
     ctx.state.borrow_mut().dedup_dialog = None;
     eprintln!("[ribbon] calc.delete_dups 对话框取消");
 }
 
 pub fn dedup_confirm(ctx: &RibbonCtx) {
+    if ctx.state.borrow().slicer_dialog.is_some() { slicer_confirm(ctx); return; }
     let Some(app) = ctx.app_weak.upgrade() else { return };
     let mut s = ctx.state.borrow_mut();
     // 先只读校验:未勾选任何列时保持对话框打开(Slint 侧 confirmed 已把它关了,这里重新打开)
@@ -2074,6 +2203,23 @@ pub fn pivot_switch(ctx: &RibbonCtx, arg: &str) {
     }
 }
 
+/// 透视表「重复所有项目标签」开关。arg: 1=开 0=关。走 pivot_set_option 脚本(与 AI 共用),成功后刷新视图并回灌状态。
+pub fn pivot_repeat_labels(ctx: &RibbonCtx, arg: &str) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let on = match arg { "1" => true, "0" => false, _ => return };
+    let sheet = ctx.current_sheet_idx.get();
+    let mut s = ctx.state.borrow_mut();
+    let Some(sess) = s.session.as_mut() else { return };
+    if !sess.is_pivot_sheet(sheet) { return; }
+    let script = format!(r#"pivot_set_option({}, "repeat_labels", "{}")"#, sheet, on);
+    let res = crate::run_sheet_script(sess, &script);
+    eprintln!("[ribbon] pivot.repeat_labels sheet={} on={} res={:?}", sheet, on, res);
+    if res.is_ok() {
+        refresh_view(&app, sess);
+        sync_state_inner(&app, sess, sheet);
+    }
+}
+
 /// 透视表小计位置切换。arg: 1=组顶 0=组底(大纲/紧凑有效)。成功后刷新视图并回灌状态。
 pub fn pivot_subtotals_top(ctx: &RibbonCtx, arg: &str) {
     let Some(app) = ctx.app_weak.upgrade() else { return };
@@ -2109,4 +2255,191 @@ pub fn pivot_layout(ctx: &RibbonCtx, arg: &str) {
         refresh_view(&app, sess);
         sync_state_inner(&app, sess, sheet);
     }
+}
+
+/// 透视表列字段收起/展开(点 ⊞/⊟ 触发)。collapsed=true 收起。包撤销事务,成功后刷新视图并回灌状态。
+pub fn pivot_toggle_collapse(ctx: &RibbonCtx, field: &str, collapsed: bool) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let sheet = ctx.current_sheet_idx.get();
+    let mut s = ctx.state.borrow_mut();
+    let Some(sess) = s.session.as_mut() else { return };
+    if !sess.is_pivot_sheet(sheet) { return; }
+    sess.begin_edit();
+    let ok = sess.pivot_toggle_collapse(sheet, field, collapsed);
+    if ok { sess.commit_edit(); } else { sess.discard_edit(); }
+    eprintln!("[ribbon] pivot.toggle_collapse sheet={} field={} collapsed={} ok={}", sheet, field, collapsed, ok);
+    if ok {
+        refresh_view(&app, sess);
+        sync_state_inner(&app, sess, sheet);
+    }
+}
+
+/// 透视表列节点收起/展开(点节点 ⊞/⊟ 触发)。path 为节点路径,collapsed=true 收起。包撤销事务,成功后刷新视图并回灌状态。
+pub fn pivot_toggle_collapse_node(ctx: &RibbonCtx, path: &[String], collapsed: bool) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let sheet = ctx.current_sheet_idx.get();
+    let mut s = ctx.state.borrow_mut();
+    let Some(sess) = s.session.as_mut() else { return };
+    if !sess.is_pivot_sheet(sheet) { return; }
+    sess.begin_edit();
+    let ok = sess.pivot_toggle_collapse_node(sheet, path, collapsed);
+    if ok { sess.commit_edit(); } else { sess.discard_edit(); }
+    eprintln!("[ribbon] pivot.toggle_collapse_node sheet={} path={:?} collapsed={} ok={}", sheet, path, collapsed, ok);
+    if ok {
+        refresh_view(&app, sess);
+        sync_state_inner(&app, sess, sheet);
+    }
+}
+
+/// 透视表行节点收起/展开(点节点 ⊞/⊟ 触发)。path 为节点路径,collapsed=true 收起。包撤销事务,成功后刷新视图并回灌状态。
+pub fn pivot_toggle_collapse_row_node(ctx: &RibbonCtx, path: &[String], collapsed: bool) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let sheet = ctx.current_sheet_idx.get();
+    let mut s = ctx.state.borrow_mut();
+    let Some(sess) = s.session.as_mut() else { return };
+    if !sess.is_pivot_sheet(sheet) { return; }
+    sess.begin_edit();
+    let ok = sess.pivot_toggle_collapse_row_node(sheet, path, collapsed);
+    if ok { sess.commit_edit(); } else { sess.discard_edit(); }
+    eprintln!("[ribbon] pivot.toggle_collapse_row_node sheet={} path={:?} collapsed={} ok={}", sheet, path, collapsed, ok);
+    if ok {
+        refresh_view(&app, sess);
+        sync_state_inner(&app, sess, sheet);
+    }
+}
+
+// ───── v372 块3:切片器点击 ─────
+/// 点选项:单选=只选该项(点唯一已选项=清除);多选或 Ctrl=切换。结果为空/等于全集 → 传空数组(清除)。
+pub fn slicer_click(ctx: &RibbonCtx, sheet: i32, id: i32, text: &str, ctrl: bool) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(sess) = s.session.as_mut() else { return };
+    let (sheet, id) = (sheet as u32, id as u64);
+    let items: Vec<(String, bool)> = sess.slicer_items_json(sheet, id)
+        .and_then(|j| serde_json::from_str::<Vec<serde_json::Value>>(&j).ok())
+        .unwrap_or_default().iter()
+        .map(|v| (v.get("value").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                  v.get("selected").and_then(|x| x.as_bool()).unwrap_or(true)))
+        .collect();
+    let Some((val, on)) = items.iter().find(|i| i.0 == text).cloned() else { return };
+    let sel: Vec<String> = items.iter().filter(|i| i.1).map(|i| i.0.clone()).collect();
+    let multi = ctrl || super::calc_home::slicer_is_multi(id);
+    let mut target: Vec<String> = if multi {
+        if on { sel.iter().filter(|v| **v != val).cloned().collect() }
+        else { let mut t = sel.clone(); t.push(val.clone()); t }
+    } else if sel.len() == 1 && sel.len() != items.len() && sel[0] == val {
+        Vec::new()
+    } else { vec![val.clone()] };
+    if target.is_empty() || target.len() == items.len() { target = Vec::new(); }
+    sess.begin_edit();
+    let ok = sess.slicer_set_selection(sheet, id, &target);
+    if ok { sess.commit_edit(); } else { sess.discard_edit(); }
+    eprintln!("[ribbon] slicer.click sheet={} id={} 项={} ctrl={} multi={} 目标={} ok={}", sheet, id, text, ctrl, multi, target.len(), ok);
+    if !ok { return; }
+    refresh_view(&app, sess);
+    sync_state_inner(&app, sess, sheet);
+}
+
+pub fn slicer_clear(ctx: &RibbonCtx, sheet: i32, id: i32) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(sess) = s.session.as_mut() else { return };
+    let (sheet, id) = (sheet as u32, id as u64);
+    sess.begin_edit();
+    let ok = sess.slicer_set_selection(sheet, id, &[]);
+    if ok { sess.commit_edit(); } else { sess.discard_edit(); }
+    eprintln!("[ribbon] slicer.clear sheet={} id={} ok={}", sheet, id, ok);
+    if !ok { return; }
+    refresh_view(&app, sess);
+    sync_state_inner(&app, sess, sheet);
+}
+
+pub fn slicer_toggle_multi(ctx: &RibbonCtx, sheet: i32, id: i32) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(sess) = s.session.as_mut() else { return };
+    super::calc_home::slicer_flip_multi(id as u64);
+    eprintln!("[ribbon] slicer.toggle_multi id={} -> {}", id, super::calc_home::slicer_is_multi(id as u64));
+    sync_state_inner(&app, sess, sheet as u32);
+}
+
+/// 删除切片器:不动已有筛选(设计第 5 条);事务包住以便撤销。
+pub fn slicer_delete(ctx: &RibbonCtx, sheet: i32, id: i32) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(sess) = s.session.as_mut() else { return };
+    sess.begin_edit();
+    let ok = sess.slicer_delete(sheet as u32, id as u64);
+    if ok { sess.commit_edit(); } else { sess.discard_edit(); }
+    eprintln!("[ribbon] slicer.delete sheet={} id={} ok={}", sheet, id, ok);
+    if !ok { return; }
+    sync_state_inner(&app, sess, sheet as u32);
+}
+
+/// 重命名切片器标题(去换行;空 = 恢复字段名);事务包住以便撤销。
+pub fn slicer_rename(ctx: &RibbonCtx, sheet: i32, id: i32, text: &str) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(sess) = s.session.as_mut() else { return };
+    let t = text.replace(['\r', '\n'], " ");
+    let t = t.trim();
+    sess.begin_edit();
+    let ok = sess.slicer_set_caption(sheet as u32, id as u64, if t.is_empty() { None } else { Some(t) });
+    if ok { sess.commit_edit(); } else { sess.discard_edit(); }
+    eprintln!("[ribbon] slicer.rename sheet={} id={} text={:?} ok={}", sheet, id, t, ok);
+    if !ok { return; }
+    sync_state_inner(&app, sess, sheet as u32);
+}
+
+/// 设置切片器样式色:idx 0..=5 对应 Light1..Light6,0 = 默认(None);事务包住以便撤销。
+pub fn slicer_set_style_idx(ctx: &RibbonCtx, sheet: i32, id: i32, idx: i32) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(sess) = s.session.as_mut() else { return };
+    if !(0..=5).contains(&idx) { return; }
+    let name = format!("SlicerStyleLight{}", idx + 1);
+    sess.begin_edit();
+    let ok = sess.slicer_set_style(sheet as u32, id as u64, if idx == 0 { None } else { Some(name.as_str()) });
+    if ok { sess.commit_edit(); } else { sess.discard_edit(); }
+    eprintln!("[ribbon] slicer.style sheet={} id={} idx={} ok={}", sheet, id, idx, ok);
+    if !ok { return; }
+    sync_state_inner(&app, sess, sheet as u32);
+}
+
+/// 缩放结束:尺寸 += 增量(pt),夹到 [100,400] x [80,600];事务包住以便撤销。
+pub fn slicer_resized(ctx: &RibbonCtx, sheet: i32, id: i32, dw: f32, dh: f32) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(sess) = s.session.as_mut() else { return };
+    let cur = sess.slicer_list_json(sheet as u32)
+        .and_then(|j| serde_json::from_str::<Vec<serde_json::Value>>(&j).ok())
+        .and_then(|l| l.into_iter().find(|v| v.get("id").and_then(|x| x.as_u64()) == Some(id as u64)));
+    let Some(cur) = cur else { return };
+    let g = |k: &str| cur.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+    let (x, y) = (g("x"), g("y"));
+    let w = (g("w") + dw).clamp(100.0, 400.0);
+    let h = (g("h") + dh).clamp(80.0, 600.0);
+    sess.begin_edit();
+    let ok = sess.slicer_set_rect(sheet as u32, id as u64, x, y, w, h);
+    if ok { sess.commit_edit(); } else { sess.discard_edit(); }
+    eprintln!("[ribbon] slicer.resized sheet={} id={} d=({:.1},{:.1}) -> ({:.1},{:.1}) ok={}", sheet, id, dw, dh, w, h, ok);
+    sync_state_inner(&app, sess, sheet as u32);
+}
+
+/// 拖动结束:位置 += 位移(pt),夹到 >=0;事务包住以便撤销。
+pub fn slicer_moved(ctx: &RibbonCtx, sheet: i32, id: i32, dx: f32, dy: f32) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(sess) = s.session.as_mut() else { return };
+    let cur = sess.slicer_list_json(sheet as u32)
+        .and_then(|j| serde_json::from_str::<Vec<serde_json::Value>>(&j).ok())
+        .and_then(|l| l.into_iter().find(|v| v.get("id").and_then(|x| x.as_u64()) == Some(id as u64)));
+    let Some(cur) = cur else { return };
+    let g = |k: &str| cur.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+    let (x, y, w, h) = ((g("x") + dx).max(0.0), (g("y") + dy).max(0.0), g("w"), g("h"));
+    sess.begin_edit();
+    let ok = sess.slicer_set_rect(sheet as u32, id as u64, x, y, w, h);
+    if ok { sess.commit_edit(); } else { sess.discard_edit(); }
+    eprintln!("[ribbon] slicer.moved sheet={} id={} d=({:.1},{:.1}) -> ({:.1},{:.1}) ok={}", sheet, id, dx, dy, x, y, ok);
+    sync_state_inner(&app, sess, sheet as u32);
 }

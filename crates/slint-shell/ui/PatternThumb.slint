@@ -1,0 +1,17 @@
+// 8x8 图案缩略图:背景色铺底,cells 里的格画前景色。cell 为每格边长。
+export component PatternThumb inherits Rectangle {
+    in property <[int]> cells;
+    in property <length> cell: 3px;
+    in property <color> fg: #4472c4;
+    in property <color> bg: #ffffff;
+    width: 8 * root.cell;
+    height: 8 * root.cell;
+    background: root.bg;
+    for c in root.cells : Rectangle {
+        x: Math.mod(c, 8) * root.cell;
+        y: Math.floor(c / 8) * root.cell;
+        width: root.cell;
+        height: root.cell;
+        background: root.fg;
+    }
+}

@@ -55,6 +55,7 @@ pub fn handle(cmd: &str, ctx: &RibbonCtx) {
         "delete_row" => structure_edit(ctx, StructureOp::DeleteRow),
         "insert_col" => structure_edit(ctx, StructureOp::InsertCol),
         "delete_col" => structure_edit(ctx, StructureOp::DeleteCol),
+        "find_replace" => open_find("find", ctx),
         _ => eprintln!("[ribbon] calc 未接线的命令: {}", cmd),
     }
 }
@@ -235,14 +236,16 @@ enum StructureOp {
     DeleteCol,
 }
 
-/// 结构性编辑:以选区左上角为准,每次只插/删 1 行或 1 列。
-/// - 插入行/列:在选区首行上方/首列左侧插入。
-/// - 删除行/列:只删选区首行/首列(多行/多列删除记入遗留)。
-/// 已知遗留:高亮框尺寸不会随行高/列宽变化即时重算;浮动图表、
-/// 条件格式、数据验证、公式引用不随结构编辑平移(内核未处理)。
+/// 结构性编辑。
+/// - 插入行/列:在选区首行上方/首列左侧插入,每次 1 行或 1 列。
+/// - 删除行/列:按选区覆盖的行数/列数一次删除(delete_rows/delete_columns),
+///   一次脚本调用对应一步撤销;删除成功后选区收缩到选区左上角单格。
+/// 公式引用与图表数据源(source)由内核随结构编辑平移。
+/// 已知遗留:高亮框尺寸不会随行高/列宽变化即时重算;图表位置(x_pt/y_pt)
+/// 是绝对坐标,不随结构编辑移动;条件格式、数据验证是否平移未验证。
 fn structure_edit(ctx: &RibbonCtx, op: StructureOp) {
     let Some(app) = ctx.app_weak.upgrade() else { return };
-    let Some((r1, c1, _, _)) = read_selection(&app) else {
+    let Some((r1, c1, r2, c2)) = read_selection(&app) else {
         eprintln!("[ribbon] calc 结构编辑: 无选中单元格");
         return;
     };
@@ -252,9 +255,9 @@ fn structure_edit(ctx: &RibbonCtx, op: StructureOp) {
 
     let (name, script) = match op {
         StructureOp::InsertRow => ("insert_row", format!("insert_row({}, {});", sheet, r1)),
-        StructureOp::DeleteRow => ("delete_row", format!("delete_row({}, {});", sheet, r1)),
+        StructureOp::DeleteRow => ("delete_row", format!("delete_rows({}, {}, {});", sheet, r1, r2 - r1 + 1)),
         StructureOp::InsertCol => ("insert_col", format!("insert_column({}, {});", sheet, c1)),
-        StructureOp::DeleteCol => ("delete_col", format!("delete_column({}, {});", sheet, c1)),
+        StructureOp::DeleteCol => ("delete_col", format!("delete_columns({}, {}, {});", sheet, c1, c2 - c1 + 1)),
     };
     let res = sess.execute_script(&script);
     eprintln!("[ribbon] calc.{} 选区首格=({},{}) 返回: {}", name, r1, c1, res);
@@ -266,6 +269,13 @@ fn structure_edit(ctx: &RibbonCtx, op: StructureOp) {
     sync_state_at(&app, sess, sheet, r1, c1);
     // 行高/列宽/合并区都可能变化,刷新缓存并重算高亮
     reflow_selection(&app, &mut s, sheet);
+    // 删除后原选区范围已指向被顶上来的内容,收缩到左上角单格
+    if matches!(op, StructureOp::DeleteRow | StructureOp::DeleteCol) {
+        let merges = s.calc_merges.clone();
+        if let Some(sess) = s.session.as_mut() {
+            crate::calc_selection::select_anchor(&app, sess, &merges, sheet, r1, c1);
+        }
+    }
 }
 
 /// 按给定单元格刷新公式栏显示值(公式格显示公式原文,否则显示值)。
@@ -854,6 +864,7 @@ pub fn sync_state_at(app: &super::AppWindow, sess: &mut doc_core::TileCacheRust,
 pub fn sync_pivot_state(app: &super::AppWindow, sess: &doc_core::TileCacheRust, sheet: u32) {
     let is_pivot = sess.is_pivot_sheet(sheet);
     app.set_pivot_table_active(is_pivot);
+    push_slicers(app, sess, sheet, is_pivot);
     if !is_pivot { return; }
     let Some(v) = sess.pivot_config_json(sheet).and_then(|j| serde_json::from_str::<serde_json::Value>(&j).ok()) else { return };
     let b = |k: &str, cur: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(cur);
@@ -865,6 +876,7 @@ pub fn sync_pivot_state(app: &super::AppWindow, sess: &doc_core::TileCacheRust, 
         app.set_pivot_layout_mode(match m { "compact" => 1, "tabular" => 2, _ => 0 });
     }
     app.set_pivot_subtotals_top(b("subtotals_top", true));
+    app.set_pivot_repeat_labels_on(b("repeat_labels", false));
 }
 
 pub fn sync_state_inner(app: &super::AppWindow, sess: &mut doc_core::TileCacheRust, sheet: u32) {
@@ -972,4 +984,62 @@ pub fn run_ai_script(ctx: &RibbonCtx, script: &str) -> (bool, String) {
     // 图表缓存/点选框/侧边栏:脚本可能增删改了图表
     crate::refresh_float_objs(&app, &mut s, sheet);
     (true, res)
+}
+
+/// 打开查找/替换弹窗到指定页签(同 writer 的 open_find)。
+fn open_find(tab: &str, ctx: &RibbonCtx) {
+    if let Some(app) = ctx.app_weak.upgrade() {
+        app.set_find_bar_tab(tab.into());
+        app.set_find_bar_visible(true);
+    }
+}
+
+/// v372 块2:把当前 sheet 的切片器(对象 + 候选项选中态)灌进前台 calc-slicers。
+/// 非透视表 sheet 灌空。选中集由 roe 读 field_filters 给出,前台不存筛选状态。
+pub fn push_slicers(app: &super::AppWindow, sess: &doc_core::TileCacheRust, sheet: u32, is_pivot: bool) {
+    let mut views: Vec<crate::SlicerView> = Vec::new();
+    if is_pivot {
+        let list = sess.slicer_list_json(sheet)
+            .and_then(|j| serde_json::from_str::<Vec<serde_json::Value>>(&j).ok())
+            .unwrap_or_default();
+        for s in list {
+            let id = s.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
+            let num = |k: &str| s.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+            let field = s.get("field").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let caption = s.get("caption").and_then(|v| v.as_str())
+                .filter(|c| !c.is_empty()).map(String::from).unwrap_or(field);
+            let raw = sess.slicer_items_json(sheet, id)
+                .and_then(|j| serde_json::from_str::<Vec<serde_json::Value>>(&j).ok())
+                .unwrap_or_default();
+            let items: Vec<crate::SlicerItemView> = raw.iter().map(|it| crate::SlicerItemView {
+                text: it.get("value").and_then(|v| v.as_str()).unwrap_or("").into(),
+                selected: it.get("selected").and_then(|v| v.as_bool()).unwrap_or(true),
+            }).collect();
+            let all_on = items.iter().all(|i| i.selected);
+            let style_idx: i32 = s.get("style").and_then(|v| v.as_str())
+                .and_then(|t| t.strip_prefix("SlicerStyleLight"))
+                .and_then(|n| n.parse::<i32>().ok())
+                .map(|n| (n - 1).clamp(0, 5)).unwrap_or(0);
+            views.push(crate::SlicerView {
+                id: id as i32,
+                sheet: sheet as i32,
+                caption: caption.into(),
+                x: num("x"), y: num("y"), w: num("w"), h: num("h"),
+                items: slint::ModelRc::new(slint::VecModel::from(items)),
+                multi: slicer_is_multi(id),
+                can_clear: !all_on,
+                style_idx,
+            });
+        }
+    }
+    app.set_calc_slicers(slint::ModelRc::new(slint::VecModel::from(views)));
+}
+
+thread_local! {
+    /// 切片器多选开关(纯 UI 状态,不进 roe 模型;只在 UI 线程访问)
+    static SLICER_MULTI: std::cell::RefCell<std::collections::HashSet<u64>> = Default::default();
+}
+pub fn slicer_is_multi(id: u64) -> bool { SLICER_MULTI.with(|m| m.borrow().contains(&id)) }
+pub fn slicer_flip_multi(id: u64) {
+    SLICER_MULTI.with(|m| { let mut m = m.borrow_mut(); if !m.remove(&id) { m.insert(id); } });
 }

@@ -1,0 +1,55 @@
+// 预设形状调整手柄:Xy 黄色菱形,Polar 黄色圆点。
+// 必须放在画布左上角并铺满画布,坐标为画布逻辑 px = 页面 pt * scale。
+// 每个手柄自带小 TouchArea,手柄之外的点击落到下层 SelectionBox。
+export struct AdjHandle { x: float, y: float, polar: bool, idx: int }
+
+export component AdjHandles inherits Rectangle {
+    in property <bool> active: false;
+    in property <float> scale: 1.0;
+    in property <[AdjHandle]> handles;
+
+    callback drag-started(int);
+    callback drag-moved(float, float);
+    callback drag-ended();
+
+    for h in root.handles : Rectangle {
+        visible: root.active;
+        x: h.x * root.scale * 1px - 8px;
+        y: h.y * root.scale * 1px - 8px;
+        width: 16px;
+        height: 16px;
+
+        if !h.polar : Path {
+            x: 0px; y: 0px; width: parent.width; height: parent.height;
+            viewbox-x: -8; viewbox-y: -8; viewbox-width: 16; viewbox-height: 16;
+            commands: "M 0 -6 L 6 0 L 0 6 L -6 0 Z";
+            fill: #ffd33d;
+            stroke: #7f6a2d;
+            stroke-width: 1px;
+        }
+        if h.polar : Rectangle {
+            x: 3px; y: 3px; width: 10px; height: 10px;
+            border-radius: 5px;
+            background: #ffd33d;
+            border-width: 1px;
+            border-color: #7f6a2d;
+        }
+        TouchArea {
+            mouse-cursor: MouseCursor.crosshair;
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                    root.drag-started(h.idx);
+                } else if ((e.button == PointerEventButton.left && e.kind == PointerEventKind.up) || e.kind == PointerEventKind.cancel) {
+                    root.drag-ended();
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    root.drag-moved(
+                        (self.absolute-position.x + self.mouse-x - root.absolute-position.x) / 1px,
+                        (self.absolute-position.y + self.mouse-y - root.absolute-position.y) / 1px);
+                }
+            }
+        }
+    }
+}

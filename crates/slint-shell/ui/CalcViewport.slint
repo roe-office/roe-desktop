@@ -1,12 +1,19 @@
 // CalcViewport: 接收 roe_render_sheet_viewport 输出的整张 bitmap（含行号栏+列字母栏+数据区）
 component CalcViewport {
     in property <image> viewport-image;
+    // 新图到达时记下容器尺寸;重渲染前旧图保持该尺寸、固定左上角,不随容器缩放居中
+    property <length> snap-w: 0px;
+    property <length> snap-h: 0px;
+    changed viewport-image => {
+        root.snap-w = root.width;
+        root.snap-h = root.height;
+    }
     Image {
         x: 0px; y: 0px;
-        width: parent.width;
-        height: parent.height;
+        width: root.snap-w > 0px ? root.snap-w : root.width;
+        height: root.snap-h > 0px ? root.snap-h : root.height;
         source: root.viewport-image;
-        image-fit: contain;
+        image-fit: fill;
         image-rendering: pixelated;
     }
 }
