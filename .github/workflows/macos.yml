@@ -1,0 +1,136 @@
+name: Build macOS (.dmg)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '可选：把编好的 DMG 上传到已有 Release Tag（例如 v0.3.0-preview.1）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+env:
+  RUST_MIN_STACK: 134217728
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-macos-arm64:
+    name: macOS Apple Silicon (arm64)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout roe-desktop
+        uses: actions/checkout@v4
+        with:
+          path: roe-desktop
+
+      - name: Checkout roe (core)
+        uses: actions/checkout@v4
+        with:
+          repository: roe-office/roe
+          ref: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (inputs.release_tag != '' && inputs.release_tag || 'main') }}
+          path: roe
+
+      - name: Setup Rust 1.95.0
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.95.0
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: roe-desktop
+
+      - name: Build slint-shell (Release)
+        working-directory: roe-desktop
+        run: cargo build --release -p slint-shell
+
+      - name: Package .app & .dmg
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [[ -n "${{ inputs.release_tag }}" ]]; then
+            TAG="${{ inputs.release_tag }}"
+          else
+            TAG="v$(grep -m1 '^version = ' roe-desktop/crates/slint-shell/Cargo.toml | cut -d'"' -f2)"
+          fi
+          VER="${TAG#v}"
+
+          APP_DIR="ROE Office.app"
+          rm -rf "$APP_DIR" dmg_stage AppIcon.iconset
+          mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+
+          # 复制并精简二进制
+          cp roe-desktop/target/release/slint-shell "$APP_DIR/Contents/MacOS/roe-office"
+          strip -x "$APP_DIR/Contents/MacOS/roe-office" || true
+
+          # 使用 macOS 自带 sips + iconutil 从 PNG 生成高清 .icns 图标
+          ICON_PNG="roe-desktop/assets/icons/roe-desktop.png"
+          mkdir -p AppIcon.iconset
+          for sz in 16 32 128 256 512; do
+            sips -z $sz $sz "$ICON_PNG" --out "AppIcon.iconset/icon_${sz}x${sz}.png" >/dev/null
+            dbl=$((sz * 2))
+            sips -z $dbl $dbl "$ICON_PNG" --out "AppIcon.iconset/icon_${sz}x${sz}@2x.png" >/dev/null
+          done
+          iconutil -c icns AppIcon.iconset -o "$APP_DIR/Contents/Resources/AppIcon.icns"
+
+          # 写入 Info.plist（开启 Retina 高分屏）
+          cat << PLIST > "$APP_DIR/Contents/Info.plist"
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key>
+            <string>ROE Office</string>
+            <key>CFBundleDisplayName</key>
+            <string>ROE Office</string>
+            <key>CFBundleIdentifier</key>
+            <string>io.github.roe-office.roe-desktop</string>
+            <key>CFBundleVersion</key>
+            <string>${VER}</string>
+            <key>CFBundleShortVersionString</key>
+            <string>${VER}</string>
+            <key>CFBundleExecutable</key>
+            <string>roe-office</string>
+            <key>CFBundleIconFile</key>
+            <string>AppIcon</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>LSMinimumSystemVersion</key>
+            <string>11.0</string>
+            <key>NSHighResolutionCapable</key>
+            <true/>
+          </dict>
+          </plist>
+          PLIST
+
+          # Ad-hoc 签名
+          codesign --force --deep --sign - "$APP_DIR"
+
+          # 制作压缩 DMG（带 Applications 快捷方式）
+          DMG_NAME="ROE_Office-${VER}-macOS-arm64.dmg"
+          mkdir -p dmg_stage
+          cp -R "$APP_DIR" dmg_stage/
+          ln -s /Applications dmg_stage/Applications
+          hdiutil create -volname "ROE Office" -srcfolder dmg_stage -ov -format UDZO -imagekey zlib-level=9 "$DMG_NAME"
+
+          ls -lh "$DMG_NAME"
+          echo "DMG_NAME=$DMG_NAME" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: roe-office-macos-arm64
+          path: ${{ env.DMG_NAME }}
+
+      - name: Attach DMG to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$RELEASE_TAG" "$DMG_NAME" --repo "${{ github.repository }}" --clobber
