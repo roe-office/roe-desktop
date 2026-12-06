@@ -951,6 +951,13 @@ impl TileCacheRust {
         roe_api::roe_impress_set_shape_fill_json(self.handle, slide_idx, shape_id, c.as_ptr())
     }
 
+    /// Impress（v397）：形状填充设为单张图片(拉伸铺满)。
+    pub fn impress_set_shape_fill_image(&mut self, slide_idx: u32, shape_id: u32, bytes: &[u8], mime: &str) -> bool {
+        if self.handle == 0 || bytes.is_empty() { return false; }
+        let m = match std::ffi::CString::new(mime) { Ok(c) => c, Err(_) => return false };
+        roe_api::roe_impress_set_shape_fill_image(self.handle, slide_idx, shape_id, bytes.as_ptr(), bytes.len(), m.as_ptr())
+    }
+
     /// Impress 母版视图：母版/版式背景色，color 为 "#rrggbb" 或 "none"。
     pub fn impress_master_set_background(&mut self, master: u32, layout: i32, color: &str) -> bool {
         if self.handle == 0 { return false; }
@@ -995,6 +1002,28 @@ impl TileCacheRust {
         if self.handle == 0 { return false; }
         let c = match std::ffi::CString::new(name) { Ok(c) => c, Err(_) => return false };
         roe_api::roe_impress_master_rename_layout(self.handle, master, layout, c.as_ptr())
+    }
+
+    /// Impress 母版视图：母版/版式内形状的占位符文字样式类别。0=title 1=body,-1=非占位符或失败。
+    pub fn impress_master_shape_ph_kind(&mut self, master: u32, layout: i32, shape_id: u32) -> i32 {
+        if self.handle == 0 { return -1; }
+        roe_api::roe_impress_master_shape_ph_kind(self.handle, master, layout, shape_id)
+    }
+
+    /// Impress 母版视图：读母版文字样式某类别某级别当前值,JSON 含 sz/b/i/font/color/algn(缺失为 null)。
+    pub fn impress_master_style_get(&mut self, master: u32, cat: u32, lvl: u32) -> Option<serde_json::Value> {
+        if self.handle == 0 { return None; }
+        let json = unsafe { take_roe_string(roe_api::roe_impress_master_style_get(self.handle, master, cat, lvl)) }?;
+        serde_json::from_str(&json).ok()
+    }
+
+    /// Impress 母版视图：改母版文字样式的一个字段。cat 0=title 1=body 2=other;lvl 1..=9;
+    /// field: sz/b/i/font/color/algn。成功返回同步改动数,失败 -1。
+    pub fn impress_master_style_set(&mut self, master: u32, cat: u32, lvl: u32, field: &str, value: &str) -> i32 {
+        if self.handle == 0 { return -1; }
+        let f = match std::ffi::CString::new(field) { Ok(c) => c, Err(_) => return -1 };
+        let v = match std::ffi::CString::new(value) { Ok(c) => c, Err(_) => return -1 };
+        roe_api::roe_impress_master_style_set(self.handle, master, cat, lvl, f.as_ptr(), v.as_ptr())
     }
 
     /// Impress 母版视图：设置母版/版式内形状的绝对旋转角度（度）。
@@ -1044,6 +1073,28 @@ impl TileCacheRust {
         roe_api::roe_impress_duplicate_slide(self.handle, idx)
     }
 
+    /// Impress：设置第 idx 页是否隐藏。
+    pub fn impress_set_slide_hidden(&mut self, idx: u32, hidden: bool) -> bool {
+        self.handle != 0 && roe_api::roe_impress_set_slide_hidden(self.handle, idx, hidden as i32) >= 0
+    }
+
+    /// Impress：第 idx 页是否隐藏。1 隐藏,0 可见,-1 失败。
+    pub fn impress_slide_hidden(&self, idx: u32) -> i32 {
+        if self.handle == 0 { return -1; }
+        roe_api::roe_impress_slide_hidden(self.handle, idx)
+    }
+
+    /// Impress：全部隐藏页下标(底层返回 "[1,3]" 形式的 JSON 数组)。
+    pub fn impress_hidden_slides(&self) -> Vec<usize> {
+        if self.handle == 0 { return Vec::new(); }
+        let s = match unsafe { take_roe_string(roe_api::roe_impress_hidden_slides(self.handle)) } {
+            Some(s) => s,
+            None => return Vec::new(),
+        };
+        s.trim().trim_start_matches('[').trim_end_matches(']')
+            .split(',').filter_map(|x| x.trim().parse::<usize>().ok()).collect()
+    }
+
     /// Impress: insert a new slide after after_idx with the given layout. Returns new index, -1 on failure.
     pub fn impress_insert_slide_with_layout(&mut self, after_idx: u32, layout_idx: u32) -> i32 {
         if self.handle == 0 { return -1; }
@@ -1065,6 +1116,12 @@ impl TileCacheRust {
     pub fn impress_slide_layout(&self, slide_idx: u32) -> i32 {
         if self.handle == 0 { return -1; }
         roe_api::roe_impress_slide_layout(self.handle, slide_idx)
+    }
+
+    /// Impress: 刷新所有幻灯片空占位符的提示文字(取自版式)。返回改动数,失败 -1。
+    pub fn impress_refresh_hints(&mut self) -> i32 {
+        if self.handle == 0 { return -1; }
+        roe_api::roe_impress_refresh_hints(self.handle)
     }
 
     /// Impress 母版视图：母版与版式两级列表（JSON）。
@@ -2444,6 +2501,20 @@ impl TileCacheRust {
         roe_calc_set_object_fill(self.handle, sheet_idx, object_id, c.as_ptr())
     }
 
+    /// 按填充 JSON 设置图形填充(solid/gradient/pattern/texture/none)。
+    pub fn set_object_fill_json(&mut self, sheet_idx: u32, object_id: u64, json: &str) -> bool {
+        if self.handle == 0 { return false; }
+        let c = match std::ffi::CString::new(json) { Ok(c) => c, Err(_) => return false };
+        roe_calc_set_object_fill_json(self.handle, sheet_idx, object_id, c.as_ptr())
+    }
+
+    /// 图形填充设为单张图片(拉伸铺满)。
+    pub fn set_object_fill_image(&mut self, sheet_idx: u32, object_id: u64, bytes: &[u8], mime: &str) -> bool {
+        if self.handle == 0 { return false; }
+        let m = match std::ffi::CString::new(mime) { Ok(c) => c, Err(_) => return false };
+        roe_calc_set_object_fill_image(self.handle, sheet_idx, object_id, bytes.as_ptr(), bytes.len(), m.as_ptr())
+    }
+
     /// 设置图形/文本框边框。color 为 #rrggbb;空串或 none 表示无边框;width_pt 范围 (0,100]。
     pub fn set_object_stroke(&mut self, sheet_idx: u32, object_id: u64, color: &str, width_pt: f32) -> bool {
         if self.handle == 0 { return false; }
@@ -3257,6 +3328,56 @@ impl TileCacheRust {
         if code >= 0 { Ok(code as u32) } else { Err(Self::formula_last_err()) }
     }
 
+    /// v395: 复制 Writer 形状(body 下标),返回 JSON;非形状返回 None
+    pub fn writer_copy_shape(&self, body_index: u32) -> Option<String> {
+        if self.handle == 0 { return None; }
+        unsafe { take_roe_string(roe_api::roe_writer_copy_shape(self.handle, body_index)) }
+    }
+    /// v395: 粘贴 Writer 形状到 body[at](越界则追加),平移 (dx,dy) pt,带撤销。返回插入后的 body 下标
+    pub fn writer_paste_shape(&self, json: &str, at: u32, dx: f32, dy: f32) -> Result<u32, String> {
+        if self.handle == 0 { return Err("没有打开的文档".to_string()); }
+        let c = std::ffi::CString::new(json).map_err(|_| "json 含非法字符".to_string())?;
+        let code = roe_api::roe_writer_paste_shape(self.handle, c.as_ptr(), at, dx, dy);
+        if code >= 0 { Ok(code as u32) } else { Err(Self::formula_last_err()) }
+    }
+    /// v395: 复制 Calc 浮动图形,返回 JSON;图片/图表/不存在返回 None
+    pub fn calc_copy_shape(&mut self, sheet_idx: u32, object_id: u64) -> Option<String> {
+        if self.handle == 0 { return None; }
+        unsafe { take_roe_string(roe_api::roe_calc_copy_shape(self.handle, sheet_idx, object_id)) }
+    }
+    /// v395: 粘贴 Calc 浮动图形,新 id,平移 (dx,dy) pt。不带撤销,调用方自行 begin_edit/commit_edit
+    pub fn calc_paste_shape(&mut self, sheet_idx: u32, json: &str, dx: f32, dy: f32) -> Option<u64> {
+        if self.handle == 0 { return None; }
+        let c = std::ffi::CString::new(json).ok()?;
+        let id = roe_api::roe_calc_paste_shape(self.handle, sheet_idx, c.as_ptr(), dx, dy);
+        if id > 0 { Some(id as u64) } else { None }
+    }
+
+    /// v402: 复制 Writer 通用对象(整个 BodyElement),返回 JSON
+    pub fn writer_copy_element(&self, body_index: u32) -> Option<String> {
+        if self.handle == 0 { return None; }
+        unsafe { take_roe_string(roe_api::roe_writer_copy_element(self.handle, body_index)) }
+    }
+    /// v402: 粘贴 Writer 通用对象到 body[at],带撤销。返回插入后的 body 下标
+    pub fn writer_paste_element(&self, json: &str, at: u32, dx: f32, dy: f32) -> Result<u32, String> {
+        if self.handle == 0 { return Err("没有打开的文档".to_string()); }
+        let c = std::ffi::CString::new(json).map_err(|_| "json 含非法字符".to_string())?;
+        let code = roe_api::roe_writer_paste_element(self.handle, c.as_ptr(), at, dx, dy);
+        if code >= 0 { Ok(code as u32) } else { Err(Self::formula_last_err()) }
+    }
+    /// v402: 复制 Calc 任意浮动对象(图形/图片/图表/统计图),返回信封 JSON
+    pub fn calc_copy_object(&mut self, sheet_idx: u32, object_id: u64) -> Option<String> {
+        if self.handle == 0 { return None; }
+        unsafe { take_roe_string(roe_api::roe_calc_copy_object(self.handle, sheet_idx, object_id)) }
+    }
+    /// v402: 粘贴 Calc 任意浮动对象,新 id。不带撤销,调用方自行 begin_edit/commit_edit
+    pub fn calc_paste_object(&mut self, sheet_idx: u32, json: &str, dx: f32, dy: f32) -> Option<u64> {
+        if self.handle == 0 { return None; }
+        let c = std::ffi::CString::new(json).ok()?;
+        let id = roe_api::roe_calc_paste_object(self.handle, sheet_idx, c.as_ptr(), dx, dy);
+        if id > 0 { Some(id as u64) } else { None }
+    }
+
     /// v309: 在 body[after] 之后插入 rows x cols 表格，返回表格 body 下标
     pub fn writer_insert_table(&self, after: u32, rows: u32, cols: u32) -> Result<u32, String> {
         if self.handle == 0 { return Err("没有打开的文档".to_string()); }
@@ -3285,6 +3406,22 @@ impl TileCacheRust {
         let f = std::ffi::CString::new(fill).map_err(|_| "参数含非法字符".to_string())?;
         let s = std::ffi::CString::new(stroke).map_err(|_| "参数含非法字符".to_string())?;
         let code = roe_api::roe_writer_set_shape_style(self.handle, body_index, f.as_ptr(), s.as_ptr(), width);
+        if code == 0 { Ok(()) } else { Err(Self::formula_last_err()) }
+    }
+
+    /// v400: Writer 形状填充按 JSON 设置(solid/gradient/pattern/texture/none)。
+    pub fn writer_set_shape_fill_json(&self, body_index: u32, json: &str) -> Result<(), String> {
+        if self.handle == 0 { return Err("没有打开的文档".to_string()); }
+        let c = std::ffi::CString::new(json).map_err(|_| "参数含非法字符".to_string())?;
+        let code = roe_api::roe_writer_set_shape_fill_json(self.handle, body_index, c.as_ptr());
+        if code == 0 { Ok(()) } else { Err(Self::formula_last_err()) }
+    }
+
+    /// v400: Writer 形状填充设为单张图片(拉伸铺满)。
+    pub fn writer_set_shape_fill_image(&self, body_index: u32, bytes: &[u8], mime: &str) -> Result<(), String> {
+        if self.handle == 0 { return Err("没有打开的文档".to_string()); }
+        let m = std::ffi::CString::new(mime).map_err(|_| "参数含非法字符".to_string())?;
+        let code = roe_api::roe_writer_set_shape_fill_image(self.handle, body_index, bytes.as_ptr(), bytes.len(), m.as_ptr());
         if code == 0 { Ok(()) } else { Err(Self::formula_last_err()) }
     }
 

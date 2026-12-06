@@ -7,6 +7,13 @@ export component CalcRibbonShapeFormat inherits Rectangle {
     callback apply(string);
     callback request-fill-menu(length, length);
     callback request-line-menu(length, length);
+    callback request-grad-menu(length, length);
+    in property <bool> grad-menu-open: false;
+    callback request-pat-menu(length, length);
+    callback request-tex-menu(length, length);
+    callback pick-image();
+    in property <bool> pat-menu-open: false;
+    in property <bool> tex-menu-open: false;
     in property <bool> line-menu-open: false;
     in property <bool> fill-menu-open: false;
     height: 88px;
@@ -19,6 +26,30 @@ export component CalcRibbonShapeFormat inherits Rectangle {
                 label: @tr("形状填充");
                 open: root.fill-menu-open;
                 request-open(x, y) => { root.request-fill-menu(x, y); }
+            }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/color_background_accent.svg");
+                label: @tr("渐变填充");
+                open: root.grad-menu-open;
+                request-open(x, y) => { root.request-grad-menu(x, y); }
+            }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/color_background.svg");
+                label: @tr("图案填充");
+                open: root.pat-menu-open;
+                request-open(x, y) => { root.request-pat-menu(x, y); }
+            }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/texture_fill.svg");
+                label: @tr("纹理填充");
+                open: root.tex-menu-open;
+                request-open(x, y) => { root.request-tex-menu(x, y); }
+            }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/insert_image.svg");
+                label: @tr("图片填充");
+                open: false;
+                request-open(x, y) => { root.pick-image(); }
             }
         }
         RibbonGroup {

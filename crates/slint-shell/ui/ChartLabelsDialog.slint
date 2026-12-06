@@ -1,0 +1,81 @@
+// ChartLabelsDialog.slint — 图表「标题与坐标轴」对话框(取代 ChartSidebar 里的标题/轴标题/间距/重叠/孔径)
+import { DialogShell } from "DialogShell.slint";
+
+component LabelInput inherits Rectangle {
+    in-out property <string> value: "";
+    in property <string> placeholder: "";
+    in property <bool> enabled: true;
+    height: 28px;
+    border-radius: 4px; border-width: 1px;
+    border-color: inp.has-focus ? #217346 : #c0c0c0;
+    background: root.enabled ? #ffffff : #f2f2f2;
+    Text {
+        x: 6px; width: parent.width - 12px; height: parent.height;
+        vertical-alignment: center; font-size: 12px; color: #aaaaaa;
+        text: root.placeholder; visible: inp.text == "";
+    }
+    inp := TextInput {
+        x: 6px; y: 0px; width: parent.width - 12px; height: parent.height; vertical-alignment: center;
+        font-size: 12px; color: #222222; single-line: true;
+        enabled: root.enabled;
+        text <=> root.value;
+    }
+}
+
+export component ChartLabelsDialog inherits Rectangle {
+    in-out property <bool> visible-dialog: false;
+    in-out property <string> title-text: "";
+    in-out property <string> x-text: "";
+    in-out property <string> y-text: "";
+    in-out property <string> gap-text: "";
+    in-out property <string> ov-text: "";
+    in-out property <string> hole-text: "";
+    in property <bool> is-stat: false;
+    in property <string> kind-name: "";
+    in property <bool> is-stacked: false;
+    in property <string> gap-default: "";
+    in property <string> overlap-default: "";
+    in property <string> hole-default: "";
+    callback confirmed();
+    callback cancelled();
+    background: transparent;
+
+    property <bool> is-bar: !root.is-stat && (root.kind-name == "Bar" || root.kind-name == "HorizontalBar");
+    property <bool> is-col: !root.is-stat && root.kind-name == "Bar";
+    property <bool> is-donut: !root.is-stat && root.kind-name == "Doughnut";
+
+    DialogShell {
+        accent: #217346;
+        accent-hover: #185c37;
+        visible-dialog <=> root.visible-dialog;
+        title: @tr("标题与坐标轴");
+        card-width: 360px;
+        card-height: (root.is-bar || root.is-donut) ? 372px : 270px;
+        confirmed => { root.confirmed(); }
+        cancelled => { root.cancelled(); }
+
+        Text { x: 16px; y: 48px; text: @tr("图表标题(留空=无标题)"); font-size: 12px; font-weight: 600; color: #1a1a1a; }
+        LabelInput { x: 16px; y: 68px; width: 328px; value <=> root.title-text; }
+        Text { x: 16px; y: 104px; text: @tr("X 轴标题"); font-size: 12px; font-weight: 600; color: #1a1a1a; opacity: root.is-stat ? 0.45 : 1.0; }
+        LabelInput { x: 16px; y: 124px; width: 328px; value <=> root.x-text; enabled: !root.is-stat; }
+        Text { x: 16px; y: 160px; text: @tr("Y 轴标题"); font-size: 12px; font-weight: 600; color: #1a1a1a; opacity: root.is-stat ? 0.45 : 1.0; }
+        LabelInput { x: 16px; y: 180px; width: 328px; value <=> root.y-text; enabled: !root.is-stat; }
+
+        if root.is-bar || root.is-donut : Text {
+            x: 16px; y: 262px; width: 328px; wrap: word-wrap;
+            font-size: 11px; color: #888888;
+            text: root.is-donut
+                ? @tr("孔径:圆环中心空洞的大小(占半径的百分比)。留空=默认值。")
+                : @tr("间距:相邻柱组之间的空隙(占柱宽的百分比)。重叠:同一组内各柱相互重叠的比例,0=并排,100=完全重叠。留空=默认值。");
+        }
+        if root.is-bar || root.is-donut : HorizontalLayout {
+            x: 16px; y: 224px; width: 328px; height: 28px; spacing: 6px;
+            if root.is-bar : Text { text: @tr("间距%"); font-size: 11px; color: #666666; vertical-alignment: center; }
+            if root.is-bar : LabelInput { value <=> root.gap-text; placeholder: root.gap-default; }
+            if root.is-col : Text { text: @tr("重叠%"); font-size: 11px; color: #666666; vertical-alignment: center; }
+            if root.is-col : LabelInput { value <=> root.ov-text; placeholder: root.overlap-default; enabled: !root.is-stacked; }
+            if root.is-donut : Text { text: @tr("孔径%"); font-size: 11px; color: #666666; vertical-alignment: center; }
+            if root.is-donut : LabelInput { value <=> root.hole-text; placeholder: root.hole-default; }
+        }
+    }
+}

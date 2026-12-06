@@ -1,3 +1,4 @@
+import { DropArrow } from "DropArrow.slint";
 // 当前阶段：纯UI骨架，所有按钮为空壳（clicked不接任何业务逻辑）
 // ROE接口尚未定型，命令派发方式（callback设计）留到接口明确后再统一处理
 // 复杂子部件（字体名/字号下拉框、颜色选择器、数字格式下拉框）本轮用占位按钮顶位置，
@@ -13,6 +14,9 @@ export component CalcRibbonHome inherits Rectangle {
 
     // 所有按钮统一触发此回调，参数为 "calc.命令名"，由 Rust 侧 ribbon 模块分发
     callback action(string);
+    callback cut-clicked();
+    callback copy-clicked();
+    callback paste-clicked();
     in property <bool> bold-active: false;
     in property <bool> italic-active: false;
     in property <bool> underline-active: false;
@@ -57,6 +61,7 @@ export component CalcRibbonHome inherits Rectangle {
                     icon-source: @image-url("../icons/fluent/paste.svg");
                     label: @tr("粘贴");
                     tooltip: @tr("粘贴 (Ctrl+V)");
+                    clicked => { root.paste-clicked(); }
                 }
 
                 VerticalLayout {
@@ -68,6 +73,7 @@ export component CalcRibbonHome inherits Rectangle {
                         height: 20px;
                         label: @tr("剪切");
                         icon-source: @image-url("../icons/fluent/cut.svg");
+                        clicked => { root.cut-clicked(); }
                     }
                     RibbonButton {
                         show-label: true;
@@ -76,6 +82,7 @@ export component CalcRibbonHome inherits Rectangle {
                         height: 20px;
                         label: @tr("复制");
                         icon-source: @image-url("../icons/fluent/copy.svg");
+                        clicked => { root.copy-clicked(); }
                     }
                     RibbonButton {
                         show-label: true;
@@ -119,13 +126,7 @@ export component CalcRibbonHome inherits Rectangle {
                             width: parent.width - 28px;
                             overflow: elide;
                         }
-                        Text {
-                            x: parent.width - 18px;
-                            y: (parent.height - self.height) / 2;
-                            text: "▾";
-                            font-size: 10px;
-                            color: #666666;
-                        }
+                        DropArrow { x: parent.width - 16px; y: (parent.height - self.height) / 2; }
                         fontNameTouch := TouchArea {
                             clicked => { root.request-font-menu(fontNameTrigger.absolute-position.x, fontNameTrigger.absolute-position.y + fontNameTrigger.height + 2px); }
                         }
@@ -146,13 +147,7 @@ export component CalcRibbonHome inherits Rectangle {
                             width: parent.width - 28px;
                             overflow: elide;
                         }
-                        Text {
-                            x: parent.width - 18px;
-                            y: (parent.height - self.height) / 2;
-                            text: "▾";
-                            font-size: 10px;
-                            color: #666666;
-                        }
+                        DropArrow { x: parent.width - 16px; y: (parent.height - self.height) / 2; }
                         fontSizeTouch := TouchArea {
                             clicked => { root.request-size-menu(fontSizeTrigger.absolute-position.x, fontSizeTrigger.absolute-position.y + fontSizeTrigger.height + 2px); }
                         }
@@ -327,13 +322,7 @@ export component CalcRibbonHome inherits Rectangle {
                         width: parent.width - 28px;
                         overflow: elide;
                     }
-                    Text {
-                        x: parent.width - 18px;
-                        y: (parent.height - self.height) / 2;
-                        text: "▾";
-                        font-size: 10px;
-                        color: #666666;
-                    }
+                    DropArrow { x: parent.width - 16px; y: (parent.height - self.height) / 2; }
                     numFmtTouch := TouchArea {
                         clicked => { root.request-num-menu(numFmtTrigger.absolute-position.x, numFmtTrigger.absolute-position.y + numFmtTrigger.height + 2px); }
                     }

@@ -1,4 +1,5 @@
 // HeaderFooterDialog.slint — Writer「页眉和页脚」对话框（v280：页眉/页脚/页码三个 tab）
+import { CheckMark } from "ribbon/CheckMark.slint";
 import { DialogShell } from "DialogShell.slint";
 
 component TextBox inherits Rectangle {
@@ -104,7 +105,7 @@ export component HeaderFooterDialog inherits Rectangle {
             x: 16px; y: 304px; width: 16px; height: 16px;
             border-width: 1px; border-color: #2b579a;
             background: root.title-page ? #2b579a : #ffffff;
-            Text { text: root.title-page ? "✓" : ""; color: #ffffff; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+            CheckMark { visible: root.title-page; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
             TouchArea { clicked => { root.title-page = !root.title-page; } }
         }
         Text { x: 40px; y: 305px; text: @tr("首页不同（首页不显示页眉页脚）"); font-size: 12px; color: #333333; }
@@ -113,7 +114,7 @@ export component HeaderFooterDialog inherits Rectangle {
             x: 16px; y: 332px; width: 16px; height: 16px;
             border-width: 1px; border-color: #2b579a;
             background: root.even-odd ? #2b579a : #ffffff;
-            Text { text: root.even-odd ? "✓" : ""; color: #ffffff; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+            CheckMark { visible: root.even-odd; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
             TouchArea { clicked => { root.even-odd = !root.even-odd; } }
         }
         Text { x: 40px; y: 333px; text: @tr("奇偶页不同"); font-size: 12px; color: #333333; }

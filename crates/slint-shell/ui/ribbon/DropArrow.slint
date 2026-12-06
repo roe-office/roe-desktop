@@ -1,0 +1,17 @@
+// 下拉小三角:用 Path 画,不依赖字体(Windows 上 "▾" 字符可能缺字形)。
+// 默认朝下 8x5px;up: true 时朝上。
+export component DropArrow inherits Rectangle {
+    in property <color> arrow-color: #666666;
+    in property <bool> up: false;
+    in property <bool> right: false;
+    width: root.right ? 5px : 8px;
+    height: root.right ? 8px : 5px;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: root.right ? 5 : 8;
+        viewbox-height: root.right ? 8 : 5;
+        commands: root.right ? "M 0 0 L 5 4 L 0 8 Z" : (root.up ? "M 0 5 L 8 5 L 4 0 Z" : "M 0 0 L 8 0 L 4 5 Z");
+        fill: root.arrow-color;
+    }
+}

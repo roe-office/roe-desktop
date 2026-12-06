@@ -2,12 +2,17 @@ import { RibbonGroup } from "RibbonGroup.slint";
 import { RibbonButton } from "RibbonButton.slint";
 import { RibbonBigButton } from "RibbonBigButton.slint";
 import { RibbonColorMenu } from "RibbonColorMenu.slint";
+import { DropArrow } from "DropArrow.slint";
 
 export component ImpressRibbonHome inherits Rectangle {
     callback request-new-slide();
+    callback request-textbox();
+    callback request-textbox-v();
     callback cut-clicked();
     callback copy-clicked();
     callback paste-clicked();
+    callback hide-slide-clicked();
+    in property <bool> slide-hidden: false;
     callback request-reset-layout();
     callback request-master();
     callback request-layout-menu(length, length);
@@ -96,7 +101,7 @@ export component ImpressRibbonHome inherits Rectangle {
                         border-color: #c8c8c8;
                         border-width: 1px;
                         Text { text: root.font-name; font-size: 11px; color: #333333; x: 6px; y: (parent.height - self.height) / 2; width: parent.width - 28px; overflow: elide; }
-                        Text { x: parent.width - 18px; y: (parent.height - self.height) / 2; text: "▾"; font-size: 10px; color: #666666; }
+                        DropArrow { x: parent.width - 16px; y: (parent.height - self.height) / 2; }
                         iFontNameTouch := TouchArea {
                             clicked => { root.request-font-menu(iFontNameTrigger.absolute-position.x, iFontNameTrigger.absolute-position.y + iFontNameTrigger.height + 2px); }
                         }
@@ -109,7 +114,7 @@ export component ImpressRibbonHome inherits Rectangle {
                         border-color: #c8c8c8;
                         border-width: 1px;
                         Text { text: root.font-size-text; font-size: 11px; color: #333333; x: 6px; y: (parent.height - self.height) / 2; width: parent.width - 28px; overflow: elide; }
-                        Text { x: parent.width - 18px; y: (parent.height - self.height) / 2; text: "▾"; font-size: 10px; color: #666666; }
+                        DropArrow { x: parent.width - 16px; y: (parent.height - self.height) / 2; }
                         iFontSizeTouch := TouchArea {
                             clicked => { root.request-size-menu(iFontSizeTrigger.absolute-position.x, iFontSizeTrigger.absolute-position.y + iFontSizeTrigger.height + 2px); }
                         }
@@ -171,9 +176,8 @@ export component ImpressRibbonHome inherits Rectangle {
             VerticalLayout {
                 spacing: 1px;
                 alignment: center;
-                RibbonButton { label: @tr("图片");   show-label: true; min-w: 80px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/insert_image.svg"); }
-                RibbonButton { label: @tr("形状");   show-label: true; min-w: 80px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/shapes.svg"); }
-                RibbonButton { label: @tr("文本框"); show-label: true; min-w: 80px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/textbox.svg"); }
+                RibbonButton { label: @tr("文本框"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/textbox.svg"); clicked => { root.request-textbox(); } }
+                RibbonButton { label: @tr("竖排文本框"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/textbox.svg"); clicked => { root.request-textbox-v(); } }
             }
         }
 
@@ -186,7 +190,7 @@ export component ImpressRibbonHome inherits Rectangle {
                 alignment: center;
                 RibbonButton { label: @tr("大小");     show-label: true; min-w: 88px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/page_size.svg"); }
                 RibbonButton { label: @tr("幻灯片编号"); show-label: true; min-w: 88px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/page_number.svg"); }
-                RibbonButton { label: @tr("隐藏幻灯片"); show-label: true; min-w: 88px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/eye_hide.svg"); }
+                RibbonButton { label: @tr("隐藏幻灯片"); show-label: true; min-w: 88px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/eye_hide.svg"); active: root.slide-hidden; clicked => { root.hide-slide-clicked(); } }
             }
         }
 

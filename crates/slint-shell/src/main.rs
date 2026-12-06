@@ -16,6 +16,95 @@ use i_slint_backend_winit::WinitWindowAccessor;
 const PT_TO_PX: f32 = 96.0 / 72.0;
 
 /// 将 0-based 列索引转为 Excel 字母列名（0->A, 25->Z, 26->AA, ...）
+// ── v394: 放映跳过隐藏页的纯逻辑 ──
+#[derive(Debug, PartialEq, Eq)]
+enum ShowStep { Goto(usize), Ended, Stay }
+
+fn show_is_visible(hidden: &[bool], i: usize) -> bool {
+    !hidden.get(i).copied().unwrap_or(false)
+}
+
+/// 放映起始页。从头开始取第一个可见页;从当前开始则当前页即使隐藏也放。全部隐藏返回 None。
+fn show_pick_start(hidden: &[bool], from_current: bool, cur: usize) -> Option<usize> {
+    let n = hidden.len();
+    if n == 0 { return None; }
+    let first = (0..n).find(|&i| show_is_visible(hidden, i))?;
+    if from_current { Some(cur.min(n - 1)) } else { Some(first) }
+}
+
+/// 翻页:delta>0 下一可见页(无则放映结束),delta<0 上一可见页(无则停留);
+/// |delta|>=1000 为首/末可见页。
+fn show_step(hidden: &[bool], cur: usize, delta: i32) -> ShowStep {
+    let n = hidden.len();
+    if n == 0 || delta == 0 { return ShowStep::Stay; }
+    if delta.abs() >= 1000 {
+        let t = if delta > 0 { (0..n).rev().find(|&i| show_is_visible(hidden, i)) }
+                else { (0..n).find(|&i| show_is_visible(hidden, i)) };
+        return match t { Some(i) if i != cur => ShowStep::Goto(i), _ => ShowStep::Stay };
+    }
+    if delta > 0 {
+        match (cur + 1..n).find(|&i| show_is_visible(hidden, i)) {
+            Some(i) => ShowStep::Goto(i),
+            None => ShowStep::Ended,
+        }
+    } else {
+        match (0..cur.min(n)).rev().find(|&i| show_is_visible(hidden, i)) {
+            Some(i) => ShowStep::Goto(i),
+            None => ShowStep::Stay,
+        }
+    }
+}
+
+#[cfg(test)]
+mod show_tests_v394 {
+    use super::*;
+
+    #[test]
+    fn start_from_head_skips_hidden_first() {
+        assert_eq!(show_pick_start(&[true, true, false, false], false, 0), Some(2));
+        assert_eq!(show_pick_start(&[false, true], false, 1), Some(0));
+    }
+    #[test]
+    fn start_from_current_keeps_hidden_current() {
+        assert_eq!(show_pick_start(&[false, true, false], true, 1), Some(1));
+        assert_eq!(show_pick_start(&[false, false], true, 9), Some(1));
+    }
+    #[test]
+    fn all_hidden_or_empty_cannot_start() {
+        assert_eq!(show_pick_start(&[true, true], false, 0), None);
+        assert_eq!(show_pick_start(&[true, true], true, 0), None);
+        assert_eq!(show_pick_start(&[], false, 0), None);
+    }
+    #[test]
+    fn next_skips_hidden_and_ends() {
+        let h = [false, true, true, false, true];
+        assert_eq!(show_step(&h, 0, 1), ShowStep::Goto(3));
+        assert_eq!(show_step(&h, 3, 1), ShowStep::Ended, "后面全是隐藏页 => 结束");
+        assert_eq!(show_step(&[false, false], 1, 1), ShowStep::Ended);
+    }
+    #[test]
+    fn prev_skips_hidden_and_stays() {
+        let h = [true, false, true, false];
+        assert_eq!(show_step(&h, 3, -1), ShowStep::Goto(1));
+        assert_eq!(show_step(&h, 1, -1), ShowStep::Stay, "前面全是隐藏页 => 停留");
+        assert_eq!(show_step(&[false, false], 0, -1), ShowStep::Stay);
+    }
+    #[test]
+    fn home_end_pick_visible_ends() {
+        let h = [true, false, false, true];
+        assert_eq!(show_step(&h, 2, -1000), ShowStep::Goto(1));
+        assert_eq!(show_step(&h, 1, 1000), ShowStep::Goto(2));
+        assert_eq!(show_step(&h, 1, -1000), ShowStep::Stay, "已在首个可见页");
+        assert_eq!(show_step(&h, 2, 1000), ShowStep::Stay, "已在末个可见页");
+    }
+    #[test]
+    fn current_hidden_page_can_still_step_out() {
+        let h = [false, true, false];
+        assert_eq!(show_step(&h, 1, 1), ShowStep::Goto(2));
+        assert_eq!(show_step(&h, 1, -1), ShowStep::Goto(0));
+    }
+}
+
 fn col_index_to_letter(mut idx: u32) -> String {
     let mut result = String::new();
     loop {
@@ -329,10 +418,12 @@ struct AppState {
     float_store: calc_chart::ChartStore,
     float_sel: u64,
     float_sel_sheet: u32,
-    // Impress 内部剪贴板:(Shape JSON, 最近一次粘贴/复制所在页, 同页连续粘贴次数);页号 u32::MAX 表示剪切后首次原位粘贴
-    impress_clip: Option<(String, u32, u32)>,
+    // 对象剪贴板(同文档内存):带来源文档类型。Impress 的 last 页号 u32::MAX 表示剪切后首次原位粘贴;n 为连续粘贴次数(用于错位偏移)
+    obj_clip: Option<ObjClip>,
     // Impress 放映:当前放映页(0 起)
     impress_show_idx: usize,
+    // Impress 放映:放映开始时取一次的隐藏页标记(与页数等长)
+    impress_show_hidden: Vec<bool>,
     // Agent模式：会话消息列表（v81 UI骨架 -> 本次假数据/echo闭环接线新增）
     agent_messages: Vec<AgentMessage>,
     // v159样式还原：批注缓存扩展为(author, date, text)三元组，date用于
@@ -372,7 +463,7 @@ impl AppState {
             impress_slides: Vec::new(),
             chart_rects: HashMap::new(), chart_selected_id: 0,
             chart_drag_start_mouse: (0.0, 0.0), chart_drag_start_rect_pt: (0.0, 0.0, 0.0, 0.0), chart_drag_mode: String::new(), header_drag: None,
-            float_store: calc_chart::ChartStore::new(), float_sel: 0, float_sel_sheet: 0, impress_clip: None, impress_show_idx: 0,
+            float_store: calc_chart::ChartStore::new(), float_sel: 0, float_sel_sheet: 0, obj_clip: None, impress_show_idx: 0, impress_show_hidden: Vec::new(),
             agent_messages: Vec::new(),
             comment_threads: HashMap::new(),
             reply_ids: HashMap::new(),
@@ -463,16 +554,6 @@ fn refresh_sheet_tabs(app: &AppWindow, sess: &doc_core::TileCacheRust, active: u
     let model: Vec<slint::SharedString> = names.iter().map(|s| s.as_str().into()).collect();
     app.set_calc_sheet_names(slint::ModelRc::new(slint::VecModel::from(model)));
     if let Some(n) = names.get(active) { app.set_calc_active_sheet(n.as_str().into()); }
-}
-
-/// 图表类型字符串 -> 侧边栏下标(与 chart_kind_index_to_str 互逆):
-/// 0=Bar 1=HorizontalBar 2=Line 3=Pie 4=Scatter 5=Radar 6=Area 7=Doughnut
-fn chart_kind_str_to_index(k: &str) -> i32 {
-    match k {
-        "Bar" => 0, "HorizontalBar" => 1, "Line" => 2, "Pie" => 3,
-        "Scatter" => 4, "Radar" => 5, "Area" => 6, "Doughnut" => 7, "Stock" => 8,
-        _ => 2,
-    }
 }
 
 /// 图表侧边栏由选中状态推导(不单独存"开/关"状态,所以不会跨 sheet/文档传染):
@@ -610,16 +691,7 @@ fn fill_chart_design_props(app: &AppWindow, json: &str) {
     app.set_chart_hole_default(num("default_hole_size_pct").into());
 }
 
-/// 显示图表面板:当前是透视表面板时只开覆盖层(sidebar-kind 不变),否则占用 sidebar-kind。
-fn show_chart_panel(app: &AppWindow, over_pivot: bool) {
-    if over_pivot {
-        app.set_chart_overlay(true);
-    } else {
-        app.set_chart_overlay(false);
-        app.set_sidebar_kind("chart".into());
-    }
-}
-
+/// 图表选中状态同步:由选中推导 chart_selected_id 与「图表设计」页签/对话框的回填值。
 fn sync_chart_sidebar(app: &AppWindow, s: &mut AppState, sheet: u32) {
     let sel = if s.float_sel != 0
         && s.float_sel_sheet == sheet
@@ -628,52 +700,22 @@ fn sync_chart_sidebar(app: &AppWindow, s: &mut AppState, sheet: u32) {
     let plain = sel != 0 && s.float_store.is_plain(sheet, sel);
     let sel = if plain { 0 } else { sel };
     let is_stat = sel != 0 && s.float_store.is_stat(sheet, sel);
-    // chart_selected_id 供 chart-style-* 回调取 id(统计图后端只认 title/legend/grid)
     s.chart_selected_id = sel;
     app.set_calc_obj_chart(sel != 0);
     app.set_chart_is_stat(is_stat);
-    let kind = app.get_sidebar_kind().to_string();
-    if sel == 0 {
-        app.set_chart_overlay(false);
-        if kind == "chart" { app.set_sidebar_kind("none".into()); }
-        return;
-    }
-    if kind != "none" && kind != "chart" && kind != "pivot" { return; }
-    let over_pivot = kind == "pivot";
+    if sel == 0 { return; }
     let json = match s.session.as_mut() { Some(sess) => sess.get_chart_config(sheet, sel), None => None };
     let Some(json) = json else { return };
     let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else { return };
     let gs = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
-    let gb = |k: &str, d: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(d);
     app.set_chart_title_text(gs("title").into());
-    app.set_chart_show_legend(gb("show_legend", true));
-    app.set_chart_show_grid(gb("show_grid", true));
     fill_chart_design_props(app, &json);
-    app.set_chart_legend_pos(v.get("legend_pos").and_then(|x| x.as_str()).unwrap_or("").into());
-    if is_stat {
-        show_chart_panel(app, over_pivot);
-        return;
-    }
-    app.set_chart_kind_index(chart_kind_str_to_index(&gs("kind")));
-    {
-        let txt = chart_source_text(s.session.as_deref(), &v);
-        app.set_chart_source_text(txt.into());
-        app.set_chart_source_error(false);
-    }
+    if is_stat { return; }
+    let txt = chart_source_text(s.session.as_deref(), &v);
+    app.set_chart_source_text(txt.into());
+    app.set_chart_source_error(false);
     app.set_chart_x_axis_label(gs("x_axis_label").into());
     app.set_chart_y_axis_label(gs("y_axis_label").into());
-    let hex = gs("border_color");
-    let h = hex.trim().trim_start_matches('#');
-    let brush = if h.len() == 6 && h.is_ascii() {
-        let p = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).unwrap_or(0xcc);
-        slint::Color::from_rgb_u8(p(0), p(2), p(4))
-    } else {
-        slint::Color::from_rgb_u8(0xcc, 0xcc, 0xcc)
-    };
-    app.set_chart_border_color(hex.clone().into());
-    app.set_chart_border_color_brush(brush);
-    app.set_chart_border_width(v.get("border_width").and_then(|x| x.as_f64()).unwrap_or(1.0) as f32);
-    show_chart_panel(app, over_pivot);
 }
 
 /// 透视图字段按钮点击:图已选中(非图片/统计图)才可点。(vx,vy) 为视口逻辑 px(含表头)。
@@ -1130,6 +1172,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     app.set_impress_pan_y(0.0);
                 }
                 app.set_sidebar_kind("none".into());
+                app.set_pivot_dismissed(false);
                 app.set_pivot_result_sheet(-1);
                 { let mut st = state.borrow_mut(); st.float_store.clear_all(); st.float_sel = 0; st.chart_selected_id = 0; }
                 app.set_calc_obj_id(-1);
@@ -1332,7 +1375,7 @@ fn main() -> Result<(), slint::PlatformError> {
                                     app.set_calc_render_scroll_x(0.0);
                                     app.set_calc_render_scroll_y(0.0);
                                     app.set_calc_viewport_image(slint::Image::from_rgba8(pixel_buf));
-                                    app.window().request_redraw(); // transform 层不会自动重绘
+                                    app.window().request_redraw(); // transform 层不会自动重绘 (v369: 已移除本回调内 5 条热路径 eprintln! 与 __t0/__t1 计时)
                                 }
                             }
                         }
@@ -1540,6 +1583,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
         sheet_idx_switched.set(idx as u32);
         app.set_sidebar_kind("none".into());
+        app.set_pivot_dismissed(false);
         eprintln!("[CALC-SHEET] switched to sheet_idx={}", idx);
         let scale = app.window().scale_factor();
         let vw = (app.get_calc_view_width() as f32) as u32;
@@ -1639,7 +1683,6 @@ fn main() -> Result<(), slint::PlatformError> {
         let scale = app.window().scale_factor();
         let vw = (app.get_calc_view_width() as f32) as u32;
         let vh = (app.get_calc_view_height() as f32) as u32;
-        eprintln!("[CALC-VIEWPORT] called scroll=({:.1},{:.1}) vw={} vh={} scale={}", scroll_x_pt, scroll_y_pt, vw, vh, scale);
         if vw == 0 || vh == 0 { eprintln!("[CALC-VIEWPORT] skip: vw/vh=0"); return; }
         // 滚动位置变化时关闭透视筛选弹窗(须在 borrow_mut 之前,filter_cancel 内部会借用 state)
         let scrolled = last_scroll_calc.get() != (scroll_x_pt, scroll_y_pt);
@@ -1653,14 +1696,9 @@ fn main() -> Result<(), slint::PlatformError> {
         let mut s = state_calc.borrow_mut();
         if s.session.is_none() { eprintln!("[CALC-VIEWPORT] skip: no session"); return; }
         if let Some(sess) = s.session.as_mut() {
-            let __t0 = std::time::Instant::now();
             let buf = sess.render_sheet_viewport(scroll_x_pt, scroll_y_pt, vw, vh);
-            eprintln!("[CALC-VIEWPORT] render_sheet_viewport took {:?}", __t0.elapsed());
-            eprintln!("[CALC-VIEWPORT] buf.len={}", buf.len());
             if !buf.is_empty() {
                 let (phys_w, phys_h) = doc_core::calc_phys_size(vw, vh);
-                eprintln!("[CALC-VIEWPORT] creating image {}x{}", phys_w, phys_h);
-                let __t1 = std::time::Instant::now();
                 let pixel_buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
                     &buf, phys_w, phys_h,
                 );
@@ -1668,7 +1706,6 @@ fn main() -> Result<(), slint::PlatformError> {
                 app.set_calc_render_scroll_y(scroll_y_pt);
                 app.set_calc_viewport_image(slint::Image::from_rgba8(pixel_buf));
                 app.window().request_redraw(); // transform 层不会自动重绘
-                eprintln!("[CALC-VIEWPORT] pixel_buf+set_image took {:?}", __t1.elapsed());
             }
         }
     });
@@ -2095,7 +2132,26 @@ fn main() -> Result<(), slint::PlatformError> {
         let is_pivot_click = sheet_idx_click.get() as i32 == app.get_pivot_result_sheet()
             || state_click.borrow().session.as_ref()
                 .map_or(false, |sess| sess.is_pivot_sheet(sheet_idx_click.get() as u32));
-        if is_pivot_click && app.get_sidebar_kind().as_str() == "none" {
+        // v401: 只有点在透视区内才激活侧边栏;点在区外则收起并清除"已手动关闭"标记;AI 面板可见时不自动弹
+        let pv_inside_v401: bool = if is_pivot_click {
+            let sh = sheet_idx_click.get() as u32;
+            state_click.borrow().session.as_ref().and_then(|sess| {
+                let c = sess.get_col_at_offset(sh, x_pt);
+                let r = sess.get_row_at_offset(sh, y_pt);
+                if c < 0 || r < 0 { return Some(false); }
+                let v: serde_json::Value = serde_json::from_str(&sess.pivot_extent_json(sh)?).ok()?;
+                let g = |k: &str| v.get(k).and_then(|x| x.as_i64());
+                let (mut br, bc, lr, lc) = (g("base_row")?, g("base_col")?, g("last_row")?, g("last_col")?);
+                if let Some(fr) = g("filter_row_start") { if fr < br { br = fr; } }
+                let (r, c) = (r as i64, c as i64);
+                Some(r >= br && c >= bc && r <= lr && c <= lc)
+            }).unwrap_or(false)
+        } else { false };
+        if is_pivot_click && !pv_inside_v401 {
+            if app.get_sidebar_kind().as_str() == "pivot" { app.set_sidebar_kind("none".into()); }
+            app.set_pivot_dismissed(false);
+        }
+        if is_pivot_click && pv_inside_v401 && !app.get_pivot_dismissed() && app.get_sidebar_kind().as_str() == "none" {
             // 从 PivotMeta 还原侧边栏的可用字段与四个区域(外部 xlsx 打开的透视表也适用)
             let cfg_json = {
                 let sb = state_click.borrow();
@@ -2128,7 +2184,6 @@ fn main() -> Result<(), slint::PlatformError> {
             if s_chart.chart_selected_id != 0 {
                 s_chart.chart_selected_id = 0;
                 drop(s_chart);
-                if app.get_sidebar_kind().as_str() == "chart" { app.set_sidebar_kind("none".into()); }
             }
         }
 
@@ -2199,12 +2254,13 @@ fn main() -> Result<(), slint::PlatformError> {
                                 let cx_px = sess.get_col_offset_pt(sheet_idx, col as u32) * PT_TO_PX;
                                 let cy_px = sess.get_row_offset_pt(sheet_idx, row as u32) * PT_TO_PX;
                                 // 与 tile.rs 画法一致:左边距 3,边长 clamp(行高-6,5,9),垂直居中;四周放宽 2px
-                                let s_px = (ch_px - 2.0).min(16.0).max(9.0); // 与 roe-core tile.rs 的 pivot_icon_size 同一公式
-                                let bx = cx_px + 3.0 - scroll_x + header_col_w;
+                                let s_px = ((ch_px * zoom_factor - 2.0).min(16.0).max(9.0)) / zoom_factor; /* tile 像素折回逻辑像素 */ // 与 roe-core tile.rs 的 pivot_icon_size 同一公式
+                                let ind_px = b.get("indent").and_then(|x| x.as_u64()).unwrap_or(0) as f32 * s_px * 2.0; // 与 roe-core tile.rs 的 pivot_indent_px 同一公式(2倍图标边长,s_px 已折回逻辑像素) // 与 roe-core tile.rs 的 pivot_indent_px 同一公式
+                                let bx = cx_px + 3.0 / zoom_factor + ind_px - scroll_x + header_col_w;
                                 let by = cy_px + (ch_px - s_px) / 2.0 - scroll_y + header_row_h;
                                 let pad = 2.0_f32;
                                 let _ = (by, pad);
-                                if mouse_x >= cx_px - scroll_x + header_col_w && mouse_x <= bx + s_px + 4.0 {
+                                if mouse_x >= bx - 3.0 / zoom_factor && mouse_x <= bx + s_px + 4.0 {
                                     let field = b.get("field_name")?.as_str()?.to_string();
                                     let collapsed = b.get("collapsed")?.as_bool()?;
                                     let path: Vec<String> = b.get("path")
@@ -2748,12 +2804,49 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
 
+    // ── Calc 剪切（Ctrl+X）:仅图形;复制进对象剪贴板后复用删除回调(带现有刷新) ──
+    let state_cut = state.clone();
+    let app_weak_cut = app_weak.clone();
+    let sheet_idx_cut = current_sheet_idx.clone();
+    app.on_calc_cut(move || {
+        let app = match app_weak_cut.upgrade() { Some(a) => a, None => return };
+        if app.get_calc_obj_id() < 0 { return; }
+        let sheet = sheet_idx_cut.get() as u32;
+        {
+            let mut s = state_cut.borrow_mut();
+            let id = s.float_sel;
+            if id == 0 || s.float_sel_sheet != sheet { return; }
+            let json = s.session.as_mut().and_then(|sess| sess.calc_copy_object(sheet, id));
+            match json {
+                Some(j) => { s.obj_clip = Some(ObjClip::Calc { json: j, n: 0 }); }
+                None => return,
+            }
+        }
+        app.invoke_calc_obj_delete_clicked();
+        app.set_status_msg("已剪切对象".into());
+    });
+
     // ── Calc 复制/粘贴（Ctrl+C/V）───────────────────────────────────────────
     let state_copy = state.clone();
     let app_weak_copy = app_weak.clone();
     let sheet_idx_copy = current_sheet_idx.clone();
     app.on_calc_copy(move || {
         let app = match app_weak_copy.upgrade() { Some(a) => a, None => return };
+        // v395: 选中浮动对象时,复制走对象剪贴板(只支持图形;图表/图片无操作)
+        if app.get_calc_obj_id() >= 0 {
+            let sheet = sheet_idx_copy.get() as u32;
+            let mut s = state_copy.borrow_mut();
+            let id = s.float_sel;
+            if id != 0 && s.float_sel_sheet == sheet {
+                let json = s.session.as_mut().and_then(|sess| sess.calc_copy_object(sheet, id));
+                if let Some(j) = json {
+                    s.obj_clip = Some(ObjClip::Calc { json: j, n: 1 });
+                    drop(s);
+                    app.set_status_msg("已复制对象".into());
+                }
+            }
+            return;
+        }
         let start_col = app.get_calc_selected_col();
         let start_row = app.get_calc_selected_row();
         if start_col < 0 || start_row < 0 { return; }
@@ -2765,6 +2858,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let min_row = start_row.min(end_row) as u32;
         let max_row = start_row.max(end_row) as u32;
         let mut s = state_copy.borrow_mut();
+        s.obj_clip = None;
         if let Some(sess) = s.session.as_mut() {
             let sheet_idx = sheet_idx_copy.get();
             let ok = sess.calc_copy_range(sheet_idx as u32, min_row, min_col, max_row, max_col);
@@ -2899,6 +2993,46 @@ fn main() -> Result<(), slint::PlatformError> {
     let sheet_idx_paste = current_sheet_idx.clone();
     app.on_calc_paste(move || {
         let app = match app_weak_paste.upgrade() { Some(a) => a, None => return };
+        // v395: 对象剪贴板里是 Calc 图形时粘贴图形(带撤销事务),否则走原单元格粘贴
+        {
+            let sheet = sheet_idx_paste.get() as u32;
+            let clip = {
+                let s = state_paste.borrow();
+                match &s.obj_clip { Some(ObjClip::Calc { json, n }) => Some((json.clone(), *n)), _ => None }
+            };
+            if let Some((json, n)) = clip {
+                let off = 12.0f32 * n as f32;
+                let new_id = {
+                    let mut s = state_paste.borrow_mut();
+                    let r = match s.session.as_mut() {
+                        Some(sess) => {
+                            sess.begin_edit();
+                            let r = sess.calc_paste_object(sheet, &json, off, off);
+                            if r.is_some() { sess.commit_edit(); } else { sess.discard_edit(); }
+                            r
+                        }
+                        None => None,
+                    };
+                    if r.is_some() {
+                        if let Some(ObjClip::Calc { n, .. }) = s.obj_clip.as_mut() { *n += 1; }
+                    }
+                    r
+                };
+                let Some(id) = new_id else {
+                    app.set_status_msg("粘贴对象失败".into());
+                    return;
+                };
+                {
+                    let mut s = state_paste.borrow_mut();
+                    refresh_float_objs(&app, &mut s, sheet);
+                    select_float_obj(&app, &mut s, sheet, id);
+                }
+                let (sx, sy) = (app.get_calc_scroll_x(), app.get_calc_scroll_y());
+                app.invoke_calc_render_viewport(sx, sy);
+                app.set_status_msg("已粘贴对象".into());
+                return;
+            }
+        }
         let dest_col = app.get_calc_selected_col();
         let dest_row = app.get_calc_selected_row();
         if dest_col < 0 || dest_row < 0 { return; }
@@ -2982,7 +3116,10 @@ fn main() -> Result<(), slint::PlatformError> {
         app.on_writer_scroll_tick(move || {
             let app_weak_inner = app_weak_t.clone();
             let state_inner = state_t.clone();
-            timer.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(80), move || {
+            // ROE-MOD(v369): 原来每次都 start 会重新计时(防抖),连续滚动时渲染被一直推迟。
+            // 改为:已有排队的就不再重启,由它读取最新 scroll_y;间隔 80ms -> 16ms。
+            if timer.running() { return; }
+            timer.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(16), move || {
                 if let Some(app) = app_weak_inner.upgrade() {
                     let scroll_y = app.get_writer_scroll_y_pt();
                     let vw = app.get_writer_view_width() as f32;
@@ -2999,7 +3136,6 @@ fn main() -> Result<(), slint::PlatformError> {
                         if (pw * ph * 4) as usize != rgba.len() { return; }
                         let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&rgba, pw, ph);
                         app.set_writer_viewport_image(slint::Image::from_rgba8(buf));
-                        eprintln!("[WRITER-VP] OK scroll_y={:.1} {}x{}px", scroll_y, pw, ph);
 
                         {
                             let tops = sess.get_writer_page_tops();
@@ -3308,9 +3444,21 @@ fn main() -> Result<(), slint::PlatformError> {
         app.set_impress_thumbnail_images(slint::ModelRc::new(slint::VecModel::from(items)));
     }
 
+    // v394: 重取隐藏页列表写入 impress-hidden-slides(与页数等长)。撤销/重做、增删页、打开文档都要调。
+    fn refresh_impress_hidden(app: &AppWindow, state: &Rc<RefCell<AppState>>) {
+        let cnt = app.get_impress_slide_count().max(0) as usize;
+        let list: Vec<usize> = {
+            let s = state.borrow();
+            s.session.as_ref().map(|x| x.impress_hidden_slides()).unwrap_or_default()
+        };
+        let flags: Vec<bool> = (0..cnt).map(|i| list.contains(&i)).collect();
+        app.set_impress_hidden_slides(slint::ModelRc::new(slint::VecModel::from(flags)));
+    }
+
     // 全量刷新：文档打开时，依次渲染所有slide的缩略图。
     fn refresh_all_impress_thumbnails(app: &AppWindow, state: &Rc<RefCell<AppState>>) {
         let slide_count = app.get_impress_slide_count().max(0) as usize;
+        refresh_impress_hidden(app, state);
         // 先分配好长度为slide_count的占位数组，避免渲染过程中UI侧因下标越界报错
         app.set_impress_thumbnail_images(slint::ModelRc::new(slint::VecModel::from(vec![slint::Image::default(); slide_count])));
         for idx in 0..slide_count {
@@ -3458,30 +3606,7 @@ fn main() -> Result<(), slint::PlatformError> {
             };
             if ok { select_master_layout(&app, &state_ra, mi, li); }
         });
-        // v320n: 插入占位符（打开弹窗 + 应用）
-        let app_weak_po = app_weak.clone();
-        let state_po = state.clone();
-        app.on_impress_master_ph_open(move || {
-            let app = match app_weak_po.upgrade() { Some(a) => a, None => return };
-            let row = app.get_impress_master_sel();
-            let mi = app.get_impress_master_mi().row_data(row as usize).unwrap_or(0);
-            let li = app.get_impress_master_li().row_data(row as usize).unwrap_or(-1);
-            if li < 0 { return; }
-            let have: Vec<String> = {
-                let mut s = state_po.borrow_mut();
-                match s.session.as_mut() {
-                    Some(sess) => sess.impress_master_layout_placeholders(mi as u32, li as u32),
-                    None => Vec::new(),
-                }
-            };
-            let has = |k: &str| have.iter().any(|x| x == k);
-            app.set_impress_ph_has_title(has("title"));
-            app.set_impress_ph_has_body(has("body"));
-            app.set_impress_ph_has_date(has("dt"));
-            app.set_impress_ph_has_footer(has("ftr"));
-            app.set_impress_ph_has_num(has("sldNum"));
-            app.set_impress_ph_visible(true);
-        });
+        // v320n: 插入占位符(应用)
         let app_weak_pa = app_weak.clone();
         let state_pa = state.clone();
         app.on_impress_master_ph_apply(move |kind| {
@@ -3503,7 +3628,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     None => false,
                 }
             };
-            if ok { select_master_layout(&app, &state_pa, mi, li); }
+            if ok { select_master_layout(&app, &state_pa, mi, li); } else { app.set_status_msg("该版式已有此占位符,或插入失败".into()); }
         });
         let app_weak_del = app_weak.clone();
         let state_del = state.clone();
@@ -3607,7 +3732,8 @@ fn main() -> Result<(), slint::PlatformError> {
         app.on_impress_master_close(move || {
             if let Some(a) = app_weak_mc.upgrade() { a.set_impress_sel_id(-1); }
             let app = match app_weak_mc.upgrade() { Some(a) => a, None => return };
-            refresh_all_impress_thumbnails(&app, &state_mc);
+            { let mut s = state_mc.borrow_mut(); if let Some(sess) = s.session.as_mut() { let n = sess.impress_refresh_hints(); eprintln!("[MASTER-CLOSE] refresh_hints changed={}", n); } }
+           refresh_all_impress_thumbnails(&app, &state_mc);
             app.invoke_impress_render_viewport(0.0);
         });
     }
@@ -3637,12 +3763,19 @@ fn main() -> Result<(), slint::PlatformError> {
             let Some(app) = aw.upgrade() else { return };
             if app.get_impress_master_mode() { return; }
             app.invoke_impress_text_exit();
-            {
+            let picked: Option<usize> = {
                 let mut s = st.borrow_mut();
                 let n = s.impress_slides.len();
                 if n == 0 { return; }
-                s.impress_show_idx = if from_current { ((app.get_impress_current_slide() - 1).max(0) as usize).min(n - 1) } else { 0 };
-            }
+                let list = s.session.as_ref().map(|x| x.impress_hidden_slides()).unwrap_or_default();
+                let hidden: Vec<bool> = (0..n).map(|i| list.contains(&i)).collect();
+                let cur = (app.get_impress_current_slide() - 1).max(0) as usize;
+                let p = show_pick_start(&hidden, from_current, cur);
+                if let Some(i) = p { s.impress_show_idx = i; }
+                s.impress_show_hidden = hidden;
+                p
+            };
+            if picked.is_none() { app.set_status_msg("没有可放映的幻灯片".into()); return; }
             app.set_impress_show_ended(false);
             impress_show_render(&app, &st);
             app.set_impress_show_active(true);
@@ -3663,16 +3796,16 @@ fn main() -> Result<(), slint::PlatformError> {
                 if delta > 0 { app.invoke_impress_show_exit(); } else { app.set_impress_show_ended(false); }
                 return;
             }
-            let big = delta.abs() >= 1000;
-            let target = cur as i64 + delta as i64;
-            if target >= n as i64 && !big {
-                app.set_impress_show_ended(true);
-                return;
+            let mut hidden = st.borrow().impress_show_hidden.clone();
+            hidden.resize(n, false);
+            match show_step(&hidden, cur, delta) {
+                ShowStep::Ended => { app.set_impress_show_ended(true); }
+                ShowStep::Stay => {}
+                ShowStep::Goto(new_idx) => {
+                    st.borrow_mut().impress_show_idx = new_idx;
+                    impress_show_render(&app, &st);
+                }
             }
-            let new_idx = target.clamp(0, n as i64 - 1) as usize;
-            if new_idx == cur { return; }
-            st.borrow_mut().impress_show_idx = new_idx;
-            impress_show_render(&app, &st);
         });
     }
     {
@@ -3686,6 +3819,7 @@ fn main() -> Result<(), slint::PlatformError> {
             let idx = st.borrow().impress_show_idx;
             app.set_impress_current_slide(idx as i32 + 1);
             app.invoke_impress_render_viewport(0.0);
+            app.set_impress_focus_tick(app.get_impress_focus_tick() + 1);
             eprintln!("[IMPRESS-SHOW] exit idx={}", idx);
         });
     }
@@ -3695,7 +3829,13 @@ fn main() -> Result<(), slint::PlatformError> {
     let app_weak_ir = app_weak.clone();
     app.on_impress_render_viewport(move |_unused_scroll_y_pt| {
         let app = match app_weak_ir.upgrade() { Some(a) => a, None => return };
-        if app.get_impress_master_mode() { return; }
+        if app.get_impress_master_mode() {
+            // v404: 母版模式下输入/删除/退出等都经此回调刷新,改为重绘母版画布与当前行缩略图
+            let m_row = app.get_impress_master_sel();
+            show_master_canvas(&app, &state_ir, m_row);
+            refresh_master_thumb_one(&app, &state_ir, m_row);
+            return;
+        }
         let vw = app.get_impress_view_width() as f32;
         if vw <= 0.0 { return; }
         let mut s = state_ir.borrow_mut();
@@ -3905,8 +4045,8 @@ fn main() -> Result<(), slint::PlatformError> {
         app.set_impress_ghost_ch(((y1 - y0) * px_scale).round() as i32);
         eprintln!("[IMPRESS-DRAG] DOWN mode={} id={} rect=({:.1},{:.1},{:.1},{:.1}) rot={:.1} clip=({:.1},{:.1},{:.1},{:.1}) px_scale={:.2}",
             mode, id, start.x, start.y, start.w, start.h, start.rot, x0, y0, x1 - x0, y1 - y0, px_scale);
-        let click_edit: Option<(f32, f32)> = if mode == "move" && !was_editing && !app.get_impress_master_mode() && !app.get_impress_sel_line() {
-            let slide_t = (app.get_impress_current_slide() - 1).max(0) as u32;
+        let click_edit: Option<(f32, f32)> = if mode == "move" && !was_editing && !app.get_impress_sel_line() {
+            let slide_t = if app.get_impress_master_mode() { master_text_target(&app) } else { (app.get_impress_current_slide() - 1).max(0) as u32 };
             let is_text = {
                 let s = state_ds2.borrow();
                 s.session.as_ref().map(|sess| sess.impress_text_is_empty(slide_t, id as u32).is_some() || sess.impress_is_table(slide_t, id as u32).unwrap_or(false)).unwrap_or(false)
@@ -4479,6 +4619,34 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
+    // ---- v394：隐藏/取消隐藏幻灯片(撤销事务包裹)----
+    {
+        let app_weak = app_weak.clone();
+        let state = state.clone();
+        app.on_impress_slide_toggle_hidden(move |idx| {
+            let app = match app_weak.upgrade() { Some(a) => a, None => return };
+            if app.get_impress_text_edit_id() >= 0 { app.invoke_impress_text_exit(); }
+            let idx = idx.max(0) as u32;
+            let ok: bool = {
+                let mut s = state.borrow_mut();
+                let sess = match s.session.as_mut() { Some(v) => v, None => return };
+                if sess.get_doc_type() != "impress" { return; }
+                let cur = sess.impress_slide_hidden(idx);
+                if cur < 0 {
+                    false
+                } else {
+                    sess.begin_edit();
+                    let r = sess.impress_set_slide_hidden(idx, cur == 0);
+                    if r { sess.commit_edit(); } else { sess.discard_edit(); }
+                    r
+                }
+            };
+            eprintln!("[IMPRESS-SLIDE] toggle hidden {} -> ok={}", idx, ok);
+            if !ok { app.set_status_msg("设置隐藏幻灯片失败".into()); return; }
+            refresh_impress_hidden(&app, &state);
+        });
+    }
+
     // ---- v220d：键盘 Delete 删除选中形状 ----
     {
         let app_weak = app_weak.clone();
@@ -4500,7 +4668,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 };
                 match json {
                     Some(j) => {
-                        s.impress_clip = Some((j, idx, 0));
+                        s.obj_clip = Some(ObjClip::Impress { json: j, last: idx, n: 0 });
                     }
                     None => {}
                 }
@@ -4523,14 +4691,14 @@ fn main() -> Result<(), slint::PlatformError> {
                     };
                     match json {
                         Some(j) => {
-                            s.impress_clip = Some((j, idx, 0)); true
+                            s.obj_clip = Some(ObjClip::Impress { json: j, last: idx, n: 0 }); true
                         }
                         None => false,
                     }
                 };
                 if !copied { return; }
                 app.invoke_impress_shape_delete();
-                if let Some(c) = st.borrow_mut().impress_clip.as_mut() { c.1 = u32::MAX; c.2 = 0; }
+                if let Some(ObjClip::Impress { last, n, .. }) = st.borrow_mut().obj_clip.as_mut() { *last = u32::MAX; *n = 0; }
             });
         }
         {
@@ -4542,7 +4710,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 let cur = (app.get_impress_current_slide() - 1).max(0) as u32;
                 let new_id = {
                     let mut s = st.borrow_mut();
-                    let Some((json, last, n)) = s.impress_clip.clone() else { return };
+                    let Some(ObjClip::Impress { json, last, n }) = s.obj_clip.clone() else { return };
                     let (off, new_last, new_n) = if cur == last { (12.0f32 * (n + 1) as f32, cur, n + 1) } else { (0.0f32, cur, 0) };
                     let r = match s.session.as_mut() {
                         Some(sess) if sess.get_doc_type() == "impress" => {
@@ -4553,7 +4721,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         }
                         _ => -1,
                     };
-                    if r >= 0 { if let Some(c) = s.impress_clip.as_mut() { c.1 = new_last; c.2 = new_n; } }
+                    if r >= 0 { if let Some(ObjClip::Impress { last, n, .. }) = s.obj_clip.as_mut() { *last = new_last; *n = new_n; } }
                     r
                 };
                 eprintln!("[IMPRESS-SHAPE] paste -> new_id={}", new_id);
@@ -4681,6 +4849,8 @@ fn main() -> Result<(), slint::PlatformError> {
         refresh_impress_adj_handles(&app, &state_iu);
         // v220: 撤销/重做可能改变页数，同步页数与缩略图
         impress_sync_slide_count_v220(&app, &state_iu);
+        // v394: 撤销/重做可能只改隐藏位,页数不变时上面不会重载
+        refresh_impress_hidden(&app, &state_iu);
         // v320o: 只刷新当前页和前后各一页的缩略图
         {
             let cnt = app.get_impress_slide_count().max(0) as usize;
@@ -5432,6 +5602,8 @@ fn main() -> Result<(), slint::PlatformError> {
                 if !dirty {
                     sess.discard_edit();
                     deselect = was_new;
+                } else if empty && app.get_impress_master_mode() {
+                    sess.commit_edit();
                 } else if empty {
                     if was_new {
                         sess.discard_edit();
@@ -5504,12 +5676,89 @@ fn main() -> Result<(), slint::PlatformError> {
             done
         }};
     }
+    // v405k: 母版模式下的文字/段落样式命令 -> 母版 txStyles(lvl1),按选中占位符的类别(title/body)
+    fn master_style_cmd(app: &AppWindow, state: &Rc<RefCell<AppState>>, cmd: &str) {
+        let sel = app.get_impress_sel_id();
+        if sel < 0 { app.set_status_msg("请先选中母版里的占位符".into()); return; }
+        let row = app.get_impress_master_sel();
+        let mi = app.get_impress_master_mi().row_data(row as usize).unwrap_or(0).max(0) as u32;
+        let li = app.get_impress_master_li().row_data(row as usize).unwrap_or(-1);
+        let editing = app.get_impress_text_edit_id() == sel;
+        let res: Result<i32, String> = {
+            let mut s = state.borrow_mut();
+            match s.session.as_mut() {
+                None => Err(String::new()),
+                Some(sess) => (|| -> Result<i32, String> {
+                    let kind = sess.impress_master_shape_ph_kind(mi, li, sel as u32);
+                    if kind < 0 { return Err("所选对象不是占位符".to_string()); }
+                    let cat = kind as u32;
+                    let cur = sess.impress_master_style_get(mi, cat, 1);
+                    let (k, v) = cmd.split_once(':').ok_or_else(|| "非法样式命令".to_string())?;
+                    let v = v.trim();
+                    let (field, value): (&str, String) = match k {
+                        "size" => {
+                            let rel = v.starts_with('+') || v.starts_with('-');
+                            let n: f64 = v.parse().map_err(|_| "非法字号".to_string())?;
+                            let base = cur.as_ref().and_then(|j| j.get("sz")).and_then(|x| x.as_f64()).unwrap_or(18.0);
+                            let next = if rel { base + n } else { n };
+                            ("sz", format!("{}", next.clamp(1.0, 999.0)))
+                        }
+                        "bold" | "italic" => {
+                            let key = if k == "bold" { "b" } else { "i" };
+                            let on = match v {
+                                "1" => true,
+                                "0" => false,
+                                _ => cur.as_ref().and_then(|j| j.get(key)).and_then(|x| x.as_bool()) != Some(true),
+                            };
+                            (key, if on { "1".to_string() } else { "0".to_string() })
+                        }
+                        "color" => {
+                            let h = v.trim_start_matches('#');
+                            if h.len() == 6 && h.chars().all(|c| c.is_ascii_hexdigit()) {
+                                ("color", h.to_uppercase())
+                            } else {
+                                return Err("母版字体颜色暂不支持该取值".to_string());
+                            }
+                        }
+                        "align" => {
+                            let a = match v { "left" => "l", "center" => "ctr", "right" => "r", "justify" => "just",
+                                _ => return Err("母版暂不支持该对齐方式".to_string()) };
+                            ("algn", a.to_string())
+                        }
+                        "font" => ("font", v.to_string()),
+                        _ => return Err(format!("母版模式暂不支持该样式命令: {}", k)),
+                    };
+                    if !editing { sess.begin_edit(); }
+                    let r = sess.impress_master_style_set(mi, cat, 1, field, &value);
+                    if !editing { if r >= 0 { sess.commit_edit(); } else { sess.discard_edit(); } }
+                    if r < 0 { Err("母版样式设置失败".to_string()) } else { Ok(r) }
+                })(),
+            }
+        };
+        match res {
+            Ok(n) => {
+                eprintln!("[MASTER-STYLE] cmd={} synced={}", cmd, n);
+                if editing { app.set_impress_text_edit_dirty(true); }
+                show_master_canvas(app, state, row);
+                refresh_master_thumb_one(app, state, row);
+            }
+            Err(m) => { if !m.is_empty() { app.set_status_msg(m.into()); } }
+        }
+    }
+    fn master_text_target(app: &AppWindow) -> u32 {
+        let row = app.get_impress_master_sel();
+        let mi = app.get_impress_master_mi().row_data(row as usize).unwrap_or(0).max(0) as u32;
+        let li = app.get_impress_master_li().row_data(row as usize).unwrap_or(-1);
+        0x8000_0000u32 | ((mi & 0x7FFF) << 16) | (((li + 1) as u32) & 0xFFFF)
+    }
     let ite_tk2 = ite.clone();
     app.on_impress_text_click(move |x, y| {
         let app = match app_weak_tk2.upgrade() { Some(a) => a, None => return };
         let editing = app.get_impress_text_edit_id() >= 0;
         let (slide, id) = if editing {
             (app.get_impress_text_edit_slide() as u32, app.get_impress_text_edit_id())
+        } else if app.get_impress_master_mode() {
+            (master_text_target(&app), app.get_impress_sel_id())
         } else {
             ((app.get_impress_current_slide() - 1).max(0) as u32, app.get_impress_sel_id())
         };
@@ -5937,7 +6186,30 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
             let sel = app.get_impress_sel_id();
             let mut name = String::new();
             let mut size = String::new();
-            if sel >= 0 {
+            if sel >= 0 && app.get_impress_master_mode() {
+                // v405t: 母版模式下回显母版 txStyles lvl1 的字体名/字号
+                let row = app.get_impress_master_sel();
+                let mi = app.get_impress_master_mi().row_data(row as usize).unwrap_or(0).max(0) as u32;
+                let li = app.get_impress_master_li().row_data(row as usize).unwrap_or(-1);
+                if let Ok(mut s) = state_fe.try_borrow_mut() {
+                    if let Some(sess) = s.session.as_mut() {
+                        let kind = sess.impress_master_shape_ph_kind(mi, li, sel as u32);
+                        if kind >= 0 {
+                            if let Some(v) = sess.impress_master_style_get(mi, kind as u32, 1) {
+                                name = match v.get("font").and_then(|x| x.as_str()) {
+                                    Some("Carlito") => "Carlito (默认)".to_string(),
+                                    Some(n) => n.to_string(),
+                                    None => "默认".to_string(),
+                                };
+                                if let Some(sz) = v.get("sz").and_then(|x| x.as_f64()) {
+                                    size = if sz.fract() == 0.0 { format!("{}", sz as i64) } else { format!("{:.1}", sz) };
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if sel >= 0 && !app.get_impress_master_mode() {
                 let editing = app.get_impress_text_edit_id() == sel;
                 let slide = if editing { app.get_impress_text_edit_slide() as u32 } else { (app.get_impress_current_slide() - 1).max(0) as u32 };
                 let (p1, o1, p2, o2) = if editing {
@@ -5978,6 +6250,7 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
         app.on_impress_para_style(move |cmd| {
             let Some(app) = app_weak_pa.upgrade() else { return };
             let cmd = cmd.to_string();
+            if app.get_impress_master_mode() { master_style_cmd(&app, &state_pa, &cmd); return; }
             let sel = app.get_impress_sel_id();
             if sel < 0 {
                 app.set_status_msg("请先选中文本框".into());
@@ -6993,6 +7266,24 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
             if idx < 0 { return; }
             let cmd = cmd.to_string();
             let (k, v) = match cmd.split_once(':') { Some(p) => p, None => return };
+            if k == "fillj" {
+                let res = {
+                    let s = state_ss.borrow();
+                    s.session.as_ref().map(|x| x.writer_set_shape_fill_json(idx as u32, v))
+                };
+                match res {
+                    Some(Ok(())) => {
+                        {
+                            let mut s = state_ss.borrow_mut();
+                            writer_refresh_canvas(&app, &mut s);
+                        }
+                        app.set_writer_needs_render(true);
+                    }
+                    Some(Err(e)) => app.set_status_msg(format!("设置形状填充失败: {}", e).into()),
+                    None => {}
+                }
+                return;
+            }
             let (fill, stroke, w) = match k {
                 "fill" => (v, "", -1.0f32),
                 "line" => ("", v, -1.0f32),
@@ -7012,6 +7303,37 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
                     app.set_writer_needs_render(true);
                 }
                 Some(Err(e)) => app.set_status_msg(format!("设置形状样式失败: {}", e).into()),
+                None => {}
+            }
+        });
+    }
+    // v400: Writer 形状图片填充
+    {
+        let app_weak_wi = app_weak.clone();
+        let state_wi = state.clone();
+        app.on_writer_shape_image_fill(move || {
+            let Some(app) = app_weak_wi.upgrade() else { return };
+            let idx = app.get_writer_obj_sel();
+            if idx < 0 { return; }
+            let Some(path) = rfd::FileDialog::new().add_filter(ui_lang::t("图片", "Images"), &["png", "jpg", "jpeg"]).pick_file() else { return };
+            let bytes = match std::fs::read(&path) {
+                Ok(b) => b,
+                Err(e) => { app.set_status_msg(format!("读取图片失败: {}", e).into()); return; }
+            };
+            let mime = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else { "image/jpeg" };
+            let res = {
+                let s = state_wi.borrow();
+                s.session.as_ref().map(|x| x.writer_set_shape_fill_image(idx as u32, &bytes, mime))
+            };
+            match res {
+                Some(Ok(())) => {
+                    {
+                        let mut s = state_wi.borrow_mut();
+                        writer_refresh_canvas(&app, &mut s);
+                    }
+                    app.set_writer_needs_render(true);
+                }
+                Some(Err(e)) => app.set_status_msg(format!("设置图片填充失败: {}", e).into()),
                 None => {}
             }
         });
@@ -7060,6 +7382,35 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
             };
             if ok { app.invoke_impress_render_viewport(0.0); }
             else { app.set_status_msg("设置图片背景失败".into()); }
+        });
+    }
+    // v397: Impress 形状图片填充(选文件 -> 当前选中形状)
+    {
+        let app_weak_sf = app_weak.clone();
+        let state_sf = state.clone();
+        app.on_impress_shape_image_fill(move || {
+            let Some(app) = app_weak_sf.upgrade() else { return };
+            let sel = app.get_impress_sel_id();
+            if sel < 0 { return; }
+            let file = rfd::FileDialog::new().add_filter(ui_lang::t("图片", "Images"), &["png", "jpg", "jpeg"]).pick_file();
+            let Some(path) = file else { return };
+            let bytes = match std::fs::read(&path) {
+                Ok(b) => b,
+                Err(e) => { app.set_status_msg(format!("读取图片失败: {}", e).into()); return; }
+            };
+            let mime = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else { "image/jpeg" };
+            let slide = (app.get_impress_current_slide() - 1).max(0) as u32;
+            let ok = {
+                let mut s = state_sf.borrow_mut();
+                let sess = match s.session.as_mut() { Some(x) => x, None => return };
+                if sess.get_doc_type() != "impress" { return; }
+                sess.begin_edit();
+                let done = sess.impress_set_shape_fill_image(slide, sel as u32, &bytes, mime);
+                if done { sess.commit_edit(); } else { sess.discard_edit(); }
+                done
+            };
+            if ok { app.invoke_impress_render_viewport(0.0); }
+            else { app.set_status_msg("设置图片填充失败".into()); }
         });
     }
     // v318o: Impress 形状样式 / 幻灯片背景（fill:#rrggbb fill:none line:#rrggbb line:none width:n bg:#rrggbb bg:none）
@@ -7317,6 +7668,7 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
         app.on_impress_text_style(move |cmd| {
             let Some(app) = app_weak_ts.upgrade() else { return };
             let cmd = cmd.to_string();
+            if app.get_impress_master_mode() { master_style_cmd(&app, &state_ts, &cmd); return; }
             let slide = (app.get_impress_current_slide() - 1).max(0) as u32;
             let sel = app.get_impress_sel_id();
             if sel < 0 {
@@ -10231,7 +10583,13 @@ let done = match range {
         let mut s = state_chart_patch.borrow_mut();
         let id = s.chart_selected_id;
         let sheet_idx = sheet_idx_chart_patch.get() as u32;
-        if !apply_chart_style_patch(&app, &mut s, sheet_idx, id, &json) {
+        // 整本快照入撤销栈;内核拒绝则丢弃快照(与 on_chart_source_edited 同模式)
+        if let Some(sess) = s.session.as_mut() { sess.begin_edit(); }
+        let ok = apply_chart_style_patch(&app, &mut s, sheet_idx, id, &json);
+        if let Some(sess) = s.session.as_mut() {
+            if ok { sess.commit_edit(); } else { sess.discard_edit(); }
+        }
+        if !ok {
             drop(s);
             app.set_status_msg(format!("修改图表参数失败: {}", key).into());
             return;
@@ -10248,101 +10606,50 @@ let done = match range {
         }
     });
 
-    let state_chart_legend = state.clone();
-    let app_weak_chart_legend = app_weak.clone();
-    let sheet_idx_chart_legend = current_sheet_idx.clone();
-    app.on_chart_style_legend_toggled(move |v| {
-        eprintln!("[CHART-STYLE-DEBUG] legend_toggled callback fired, v={}", v);
-        let app = match app_weak_chart_legend.upgrade() { Some(a) => a, None => return };
-        let mut s = state_chart_legend.borrow_mut();
-        let id = s.chart_selected_id;
-        let sheet_idx = sheet_idx_chart_legend.get() as u32;
-        let json = format!("{{\"show_legend\":{}}}", v);
-        if !apply_chart_style_patch(&app, &mut s, sheet_idx, id, &json) {
-            drop(s);
-            app.set_status_msg("修改图例显示失败".into());
-        }
-    });
-
-    let state_chart_grid = state.clone();
-    let app_weak_chart_grid = app_weak.clone();
-    let sheet_idx_chart_grid = current_sheet_idx.clone();
-    app.on_chart_style_grid_toggled(move |v| {
-        let app = match app_weak_chart_grid.upgrade() { Some(a) => a, None => return };
-        let mut s = state_chart_grid.borrow_mut();
-        let id = s.chart_selected_id;
-        let sheet_idx = sheet_idx_chart_grid.get() as u32;
-        let json = format!("{{\"show_grid\":{}}}", v);
-        if !apply_chart_style_patch(&app, &mut s, sheet_idx, id, &json) {
-            drop(s);
-            app.set_status_msg("修改网格显示失败".into());
-        }
-    });
-
-    let state_chart_xlabel = state.clone();
-    let app_weak_chart_xlabel = app_weak.clone();
-    let sheet_idx_chart_xlabel = current_sheet_idx.clone();
-    app.on_chart_style_x_label_edited(move |text| {
-        let app = match app_weak_chart_xlabel.upgrade() { Some(a) => a, None => return };
-        let mut s = state_chart_xlabel.borrow_mut();
-        let id = s.chart_selected_id;
-        let sheet_idx = sheet_idx_chart_xlabel.get() as u32;
-        let escaped = text.replace('\\', "\\\\").replace('"', "\\\"");
-        let json = format!("{{\"x_axis_label\":\"{}\"}}", escaped);
-        if !apply_chart_style_patch(&app, &mut s, sheet_idx, id, &json) {
-            drop(s);
-            app.set_status_msg("修改X轴标题失败".into());
-        }
-    });
-
-    let state_chart_ylabel = state.clone();
-    let app_weak_chart_ylabel = app_weak.clone();
-    let sheet_idx_chart_ylabel = current_sheet_idx.clone();
-    app.on_chart_style_y_label_edited(move |text| {
-        let app = match app_weak_chart_ylabel.upgrade() { Some(a) => a, None => return };
-        let mut s = state_chart_ylabel.borrow_mut();
-        let id = s.chart_selected_id;
-        let sheet_idx = sheet_idx_chart_ylabel.get() as u32;
-        let escaped = text.replace('\\', "\\\\").replace('"', "\\\"");
-        let json = format!("{{\"y_axis_label\":\"{}\"}}", escaped);
-        if !apply_chart_style_patch(&app, &mut s, sheet_idx, id, &json) {
-            drop(s);
-            app.set_status_msg("修改Y轴标题失败".into());
-        }
-    });
-
-    // kind_index -> ChartKind字符串，与Ribbon下拉/Sidebar下拉的编码保持一致：
-    // 0=Bar 1=HorizontalBar 2=Line 3=Pie 4=Scatter 5=Radar
-    fn chart_kind_index_to_str(idx: i32) -> &'static str {
-        match idx {
-            0 => "Bar",
-            1 => "HorizontalBar",
-            2 => "Line",
-            3 => "Pie",
-            4 => "Scatter",
-            5 => "Radar",
-            6 => "Area",
-            7 => "Doughnut",
-            8 => "Stock",
-            _ => "Line",
-        }
+    // 「标题与坐标轴」弹窗确认:组装 __multi__ 补丁,复用 chart-patch(三宿主分派)
+    {
+        let aw = app_weak.clone();
+        app.on_chart_labels_confirmed(move |title, xl, yl, gap, ov, hole| {
+            let Some(app) = aw.upgrade() else { return };
+            let is_stat = app.get_chart_is_stat();
+            let kind = app.get_chart_kind_name().to_string();
+            let stacked = app.get_chart_grouping().as_str() != "Standard";
+            let mut obj = serde_json::Map::new();
+            obj.insert("title".into(), if title.trim().is_empty() {
+                serde_json::Value::Null
+            } else {
+                serde_json::Value::String(title.to_string())
+            });
+            if !is_stat {
+                obj.insert("x_axis_label".into(), serde_json::Value::String(xl.to_string()));
+                obj.insert("y_axis_label".into(), serde_json::Value::String(yl.to_string()));
+                let num = |s: &str| -> Option<serde_json::Value> {
+                    let t = s.trim();
+                    if t.is_empty() { return Some(serde_json::Value::Null); }
+                    t.parse::<f64>().ok()
+                        .and_then(serde_json::Number::from_f64)
+                        .map(serde_json::Value::Number)
+                };
+                if kind == "Bar" || kind == "HorizontalBar" {
+                    if let Some(v) = num(gap.as_str()) { obj.insert("gap_width_pct".into(), v); }
+                }
+                if kind == "Bar" && !stacked {
+                    if let Some(v) = num(ov.as_str()) { obj.insert("overlap_pct".into(), v); }
+                }
+                if kind == "Doughnut" {
+                    if let Some(v) = num(hole.as_str()) { obj.insert("hole_size_pct".into(), v); }
+                }
+            }
+            let json = serde_json::Value::Object(obj).to_string();
+            app.invoke_chart_patch("__multi__".into(), json.into());
+            // 同步旧侧边栏绑定的值(侧边栏仍在时保持一致)
+            app.set_chart_title_text(title.clone());
+            if !is_stat {
+                app.set_chart_x_axis_label(xl.clone());
+                app.set_chart_y_axis_label(yl.clone());
+            }
+        });
     }
-
-    let state_chart_kind = state.clone();
-    let app_weak_chart_kind = app_weak.clone();
-    let sheet_idx_chart_kind = current_sheet_idx.clone();
-    app.on_chart_style_kind_changed(move |idx| {
-        let app = match app_weak_chart_kind.upgrade() { Some(a) => a, None => return };
-        let mut s = state_chart_kind.borrow_mut();
-        let id = s.chart_selected_id;
-        let sheet_idx = sheet_idx_chart_kind.get() as u32;
-        let kind_str = chart_kind_index_to_str(idx);
-        let json = format!("{{\"kind\":\"{}\"}}", kind_str);
-        if !apply_chart_style_patch(&app, &mut s, sheet_idx, id, &json) {
-            drop(s);
-            app.set_status_msg("修改图表类型失败".into());
-        }
-    });
 
     let state_chart_source = state.clone();
     let app_weak_chart_source = app_weak.clone();
@@ -10400,67 +10707,6 @@ let done = match range {
         }
         app.set_chart_source_error(false);
     });
-    let state_chart_title = state.clone();
-    let app_weak_chart_title = app_weak.clone();
-    let sheet_idx_chart_title = current_sheet_idx.clone();
-    app.on_chart_style_title_edited(move |text| {
-        let app = match app_weak_chart_title.upgrade() { Some(a) => a, None => return };
-        let mut s = state_chart_title.borrow_mut();
-        let id = s.chart_selected_id;
-        let sheet_idx = sheet_idx_chart_title.get() as u32;
-        let escaped = text.replace('\\', "\\\\").replace('"', "\\\"");
-        let json = if text.is_empty() { "{\"title\":null}".to_string() } else { format!("{{\"title\":\"{}\"}}", escaped) };
-        if !apply_chart_style_patch(&app, &mut s, sheet_idx, id, &json) {
-            drop(s);
-            app.set_status_msg("修改图表标题失败".into());
-        }
-    });
-
-    // hex颜色字符串 -> slint Color，供色块预览用；解析失败时返回灰色兜底
-    fn parse_hex_to_slint_color(hex: &str) -> slint::Color {
-        let h = hex.trim().trim_start_matches('#');
-        if h.len() != 6 {
-            return slint::Color::from_rgb_u8(0xcc, 0xcc, 0xcc);
-        }
-        let r = u8::from_str_radix(&h[0..2], 16).unwrap_or(0xcc);
-        let g = u8::from_str_radix(&h[2..4], 16).unwrap_or(0xcc);
-        let b = u8::from_str_radix(&h[4..6], 16).unwrap_or(0xcc);
-        slint::Color::from_rgb_u8(r, g, b)
-    }
-
-    let state_chart_bcolor = state.clone();
-    let app_weak_chart_bcolor = app_weak.clone();
-    let sheet_idx_chart_bcolor = current_sheet_idx.clone();
-    app.on_chart_style_border_color_edited(move |text| {
-        let app = match app_weak_chart_bcolor.upgrade() { Some(a) => a, None => return };
-        let mut s = state_chart_bcolor.borrow_mut();
-        let id = s.chart_selected_id;
-        let sheet_idx = sheet_idx_chart_bcolor.get() as u32;
-        let json = format!("{{\"border_color\":\"{}\"}}", text);
-        if apply_chart_style_patch(&app, &mut s, sheet_idx, id, &json) {
-            drop(s);
-            app.set_chart_border_color_brush(parse_hex_to_slint_color(&text));
-        } else {
-            drop(s);
-            app.set_status_msg("修改边框颜色失败".into());
-        }
-    });
-
-    let state_chart_bwidth = state.clone();
-    let app_weak_chart_bwidth = app_weak.clone();
-    let sheet_idx_chart_bwidth = current_sheet_idx.clone();
-    app.on_chart_style_border_width_edited(move |v| {
-        let app = match app_weak_chart_bwidth.upgrade() { Some(a) => a, None => return };
-        let mut s = state_chart_bwidth.borrow_mut();
-        let id = s.chart_selected_id;
-        let sheet_idx = sheet_idx_chart_bwidth.get() as u32;
-        let json = format!("{{\"border_width\":{:.2}}}", v);
-        if !apply_chart_style_patch(&app, &mut s, sheet_idx, id, &json) {
-            drop(s);
-            app.set_status_msg("修改边框宽度失败".into());
-        }
-    });
-
     // ── Calc 插入图片 / 文本框:放在当前视口左上偏移 40px 处,插入后选中并刷新 ──
     {
         let st = state.clone(); let aw = app_weak.clone(); let si = current_sheet_idx.clone();
@@ -10610,14 +10856,45 @@ let done = match range {
         let state_ss = state.clone();
         let app_weak_ss = app_weak.clone();
         let sheet_idx_ss = current_sheet_idx.clone();
+        {
+            let app_weak_im = app_weak_ss.clone();
+            let state_im = state_ss.clone();
+            let sheet_idx_im = sheet_idx_ss.clone();
+            app.on_calc_shape_image_fill(move || {
+                let Some(app) = app_weak_im.upgrade() else { return };
+                let sheet = sheet_idx_im.get() as u32;
+                let id = {
+                    let s = state_im.borrow();
+                    if s.float_sel_sheet != sheet { 0 } else { s.float_sel }
+                };
+                if id == 0 { return; }
+                let file = rfd::FileDialog::new().add_filter(ui_lang::t("图片", "Images"), &["png", "jpg", "jpeg"]).pick_file();
+                let Some(path) = file else { return };
+                let bytes = match std::fs::read(&path) {
+                    Ok(b) => b,
+                    Err(e) => { app.set_status_msg(format!("读取图片失败: {}", e).into()); return; }
+                };
+                let mime = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else { "image/jpeg" };
+                let ok = {
+                    let mut s = state_im.borrow_mut();
+                    let sess = match s.session.as_mut() { Some(x) => x, None => return };
+                    sess.begin_edit();
+                    let done = sess.set_object_fill_image(sheet, id, &bytes, mime);
+                    if done { sess.commit_edit(); } else { sess.discard_edit(); }
+                    done
+                };
+                if !ok {
+                    app.set_status_msg("设置图片填充失败".into());
+                    return;
+                }
+                let (sx, sy) = (app.get_calc_scroll_x(), app.get_calc_scroll_y());
+                app.invoke_calc_render_viewport(sx, sy);
+            });
+        }
         app.on_calc_shape_style(move |cmd| {
             let app = match app_weak_ss.upgrade() { Some(a) => a, None => return };
             let cmd = cmd.to_string();
             let (k, v) = match cmd.split_once(':') { Some(p) => p, None => return };
-            if v.starts_with("grad:") {
-                app.set_status_msg("Calc 图形暂不支持渐变填充".into());
-                return;
-            }
             let sheet = sheet_idx_ss.get() as u32;
             let ok = {
                 let mut s = state_ss.borrow_mut();
@@ -10637,6 +10914,7 @@ let done = match range {
                 sess.begin_edit();
                 let done = match k {
                     "fill" => sess.set_object_fill(sheet, id, v),
+                    "fillj" => sess.set_object_fill_json(sheet, id, v),
                     "line" => sess.set_object_stroke(sheet, id, v, cur_w),
                     "width" => match v.parse::<f32>() {
                         Ok(w) => sess.set_object_stroke(sheet, id, &cur_color, w),
@@ -10677,7 +10955,6 @@ let done = match range {
             s.chart_rects.remove(&id);
         }
         app.set_calc_obj_id(-1);
-        if app.get_sidebar_kind().as_str() == "chart" { app.set_sidebar_kind("none".into()); }
         let scale = app.window().scale_factor();
         let vw = app.get_calc_view_width() as u32;
         let vh = app.get_calc_view_height() as u32;
@@ -10717,7 +10994,6 @@ let done = match range {
             s.float_sel = 0;
             drop(s);
             app.set_calc_obj_id(-1);
-            if app.get_sidebar_kind().as_str() == "chart" { app.set_sidebar_kind("none".into()); }
             // 删除后触发一次viewport重绘
             let scale = app.window().scale_factor();
             let vw = app.get_calc_view_width() as u32;
@@ -11578,4 +11854,15 @@ fn run_ai_script_writer(ctx: &ribbon::RibbonCtx, script: &str) -> (bool, String)
         app.set_writer_needs_render(true);
     }
     (true, res)
+}
+
+
+/// v395: 对象剪贴板(同文档内存),带来源文档类型,跨类型粘贴一律忽略。
+#[derive(Clone, Debug)]
+enum ObjClip {
+    /// last: 最近一次复制/粘贴所在页;n: 同页连续粘贴次数
+    Impress { json: String, last: u32, n: u32 },
+    /// n: 连续粘贴次数(错位偏移用)
+    Writer { json: String, n: u32 },
+    Calc { json: String, n: u32 },
 }

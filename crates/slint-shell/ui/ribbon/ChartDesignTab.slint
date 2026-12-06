@@ -1,9 +1,13 @@
 // 「图表设计」功能区(选中图表时出现),Calc/Impress/Writer 通用。
 // 所有参数经 patch(key, value) 传出:value 先按 JSON 解析,失败当字符串;清除用 "null"。
+import { DropArrow } from "DropArrow.slint";
 import { RibbonGroup } from "RibbonGroup.slint";
 import { RibbonCheckBox } from "RibbonCheckBox.slint";
 import { RibbonSegmentedControl } from "RibbonSegmentedControl.slint";
 import { RibbonRadio } from "RibbonRadio.slint";
+import { RibbonBigButton } from "RibbonBigButton.slint";
+
+struct KindOpt { name: string, label: string }
 
 export component ChartDesignTab inherits Rectangle {
     in property <bool> show-legend: true;
@@ -15,6 +19,30 @@ export component ChartDesignTab inherits Rectangle {
     in property <bool> show-val: false;
     in property <color> accent-color: #2b579a;
     callback patch(string, string);
+    in property <bool> show-kind: false;
+    in property <bool> show-source: false;
+    in property <bool> show-labels: false;
+    callback open-labels();
+    callback open-source();
+    callback request-kind-menu(length, length);
+    in property <bool> kind-menu-open: false;
+    property <[KindOpt]> kinds: [
+        { name: "Bar", label: @tr("柱形图") },
+        { name: "HorizontalBar", label: @tr("条形图") },
+        { name: "Line", label: @tr("折线图") },
+        { name: "Pie", label: @tr("饼图") },
+        { name: "Scatter", label: @tr("散点图") },
+        { name: "Radar", label: @tr("雷达图") },
+        { name: "Area", label: @tr("面积图") },
+        { name: "Doughnut", label: @tr("圆环图") },
+        { name: "Stock", label: @tr("股价图") },
+    ];
+    property <string> kind-label:
+        root.kind-name == "Bar" ? @tr("柱形图") : root.kind-name == "HorizontalBar" ? @tr("条形图")
+        : root.kind-name == "Line" ? @tr("折线图") : root.kind-name == "Pie" ? @tr("饼图")
+        : root.kind-name == "Scatter" ? @tr("散点图") : root.kind-name == "Radar" ? @tr("雷达图")
+        : root.kind-name == "Area" ? @tr("面积图") : root.kind-name == "Doughnut" ? @tr("圆环图")
+        : root.kind-name == "Stock" ? @tr("股价图") : @tr("图表类型");
     height: 88px;
 
     // 适用范围:图例位置对统计图仅瀑布生效;堆积仅柱/条/折线/面积
@@ -27,6 +55,54 @@ export component ChartDesignTab inherits Rectangle {
 
     HorizontalLayout {
         x: 8px; spacing: 8px; alignment: start;
+        if root.show-kind && !root.is-stat : RibbonGroup {
+            label: @tr("类型");
+            Rectangle {
+                width: 76px; height: 56px;
+                kind-btn := RibbonBigButton {
+                    width: parent.width; height: parent.height;
+                    icon-source: @image-url("../icons/fluent/data_bar_vertical_regular.svg");
+                    label: root.kind-label;
+                    tooltip: @tr("更改图表类型");
+                    clicked => { root.request-kind-menu(self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
+                }
+                Image { source: @image-url("../icons/fluent/chevron_down.svg"); colorize: #555555; width: 12px; height: 12px; x: (parent.width - self.width) / 2; y: parent.height - 12px; }
+            }
+        }
+        if root.show-labels : RibbonGroup {
+            label: @tr("图表选项");
+            RibbonBigButton {
+                width: 76px; height: 56px;
+                icon-source: @image-url("../icons/fluent/chart_title_axes.svg");
+                label: @tr("标题与坐标轴");
+                tooltip: @tr("编辑图表标题、坐标轴标题与系列选项");
+                clicked => { root.open-labels(); }
+            }
+        }
+        if root.show-source && !root.is-stat : RibbonGroup {
+            label: @tr("数据");
+            RibbonBigButton {
+                width: 60px; height: 56px;
+                icon-source: @image-url("../icons/fluent/chart_source.svg");
+                label: @tr("数据源");
+                tooltip: @tr("修改图表引用的单元格区域");
+                clicked => { root.open-source(); }
+            }
+        }
+        if root.show-labels : RibbonGroup {
+            label: @tr("样式");
+            RibbonBigButton {
+                width: 76px; height: 56px;
+                icon-source: @image-url("../icons/fluent/chart_reset.svg");
+                label: @tr("恢复默认");
+                tooltip: @tr("恢复默认样式(不重置标题/轴标题)");
+                clicked => {
+                    root.patch("__multi__", root.is-stat
+                        ? "{\"show_legend\":true,\"show_grid\":true}"
+                        : "{\"legend_pos\":null,\"gap_width_pct\":null,\"overlap_pct\":null,\"hole_size_pct\":null,\"grouping\":\"Standard\",\"show_val\":false,\"show_legend\":true,\"show_grid\":true}");
+                }
+            }
+        }
         RibbonGroup {
             label: @tr("图表元素");
             VerticalLayout {

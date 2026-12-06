@@ -13,10 +13,13 @@ export component ImpressRibbonShapeFormat inherits Rectangle {
     callback request-line-menu(length, length);
     callback request-grad-menu(length, length);
     callback request-pat-menu(length, length);
+    callback request-tex-menu(length, length);
+    callback pick-shape-image();
     in property <bool> fill-menu-open: false;
     in property <bool> line-menu-open: false;
     in property <bool> grad-menu-open: false;
     in property <bool> pat-menu-open: false;
+    in property <bool> tex-menu-open: false;
     height: 88px;
     HorizontalLayout {
         x: 4px; spacing: 0px; alignment: start;
@@ -39,6 +42,17 @@ export component ImpressRibbonShapeFormat inherits Rectangle {
                 label: @tr("图案填充");
                 open: root.pat-menu-open;
                 request-open(x, y) => { root.request-pat-menu(x, y); }
+            }
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/texture_fill.svg");
+                label: @tr("纹理填充");
+                open: root.tex-menu-open;
+                request-open(x, y) => { root.request-tex-menu(x, y); }
+            }
+            RibbonBigButton {
+                icon-source: @image-url("../icons/fluent/insert_image.svg");
+                label: @tr("图片填充");
+                clicked => { root.pick-shape-image(); }
             }
         }
         RibbonGroup {

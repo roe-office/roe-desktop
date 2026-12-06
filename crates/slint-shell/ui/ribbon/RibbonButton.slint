@@ -1,3 +1,4 @@
+import { DropArrow } from "DropArrow.slint";
 // 默认小图标模式 28x28；showLabel=true 时变成 图标+文字 横排（80x22）
 // 注意：iconSource 在QML里是运行时string路径，Slint里改为调用方传入构造好的image
 // （@image-url编译期字面量限制，调用方在外层用 @image-url("固定路径.svg") 构造好image传入）
@@ -9,12 +10,13 @@ export component RibbonButton inherits Rectangle {
     in property <string> tooltip: "";
     in property <bool> active: false;
     in property <bool> show-label: false;
+    in property <bool> dropdown: false;
     // 带文字模式的最小宽度；文字更长时按钮自动变宽
     in property <length> min-w: 80px;
 
     callback clicked();
 
-    width: root.show-label ? max(root.min-w, measure.preferred-width + 31px) : 28px;
+    width: root.show-label ? max(root.min-w, measure.preferred-width + 31px + (root.dropdown ? 14px : 0px)) : 28px;
     measure := Text {
         visible: false;
         text: root.label;
@@ -83,10 +85,17 @@ export component RibbonButton inherits Rectangle {
         }
         VerticalLayout {
             alignment: center;
-            Text {
-                text: root.label;
-                font-size: 11px;
-                color: #333333;
+            HorizontalLayout {
+                spacing: 4px;
+                Text {
+                    text: root.label;
+                    font-size: 11px;
+                    color: #333333;
+                }
+                if root.dropdown : VerticalLayout {
+                    alignment: center;
+                    DropArrow { }
+                }
             }
         }
     }

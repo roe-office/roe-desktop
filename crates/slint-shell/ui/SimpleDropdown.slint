@@ -1,3 +1,4 @@
+import { DropArrow } from "ribbon/DropArrow.slint";
 // SimpleDropdown.slint — 自绘下拉选择框(无 std-widgets 依赖)
 // 主体:26px 高的选择框,显示当前选项文本(或 placeholder)+ 右侧 ▾。
 // 展开:主体正下方悬浮选项列表,每项 24px,最多显示 8 项,超出可滚动。
@@ -43,13 +44,7 @@ export component SimpleDropdown inherits Rectangle {
             font-size: 12px;
             color: (root.selected-index >= 0 && root.enabled) ? #222222 : #999999;
         }
-        Text {
-            x: parent.width - 18px;
-            y: (parent.height - self.height) / 2;
-            text: root.open ? "▴" : "▾";
-            font-size: 10px;
-            color: #666666;
-        }
+        DropArrow { x: parent.width - 16px; y: (parent.height - self.height) / 2; up: root.open; }
         box-touch := TouchArea {
             width: parent.width; height: parent.height;
             enabled: root.enabled;

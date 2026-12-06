@@ -1612,7 +1612,99 @@ fn cell_clip(op: &str, ctx: &RibbonCtx) {
     say(ctx, &msg);
 }
 
+// ───────────── v395: Writer 形状剪贴板(同文档内存)─────────────
+/// 选中形状时的复制/剪切。仅支持形状(object_kind==2)。
+fn shape_clip_copy(cut: bool, sel: u32, ctx: &RibbonCtx) {
+    let mut s = ctx.state.borrow_mut();
+    let json = {
+        let Some(sess) = s.session.as_mut() else { return };
+        if sess.get_doc_type() != "writer" { return; }
+        if !matches!(sess.writer_object_kind(sel), 1 | 2 | 3) {
+            drop(s);
+            say(ctx, "暂不支持复制该对象");
+            return;
+        }
+        match sess.writer_copy_element(sel) {
+            Some(j) => j,
+            None => {
+                drop(s);
+                say(ctx, "复制失败");
+                return;
+            }
+        }
+    };
+    s.obj_clip = Some(crate::ObjClip::Writer { json, n: if cut { 0 } else { 1 } });
+    if !cut {
+        drop(s);
+        say(ctx, "已复制形状");
+        return;
+    }
+    let res = s.session.as_ref().map(|x| x.writer_delete_object(sel));
+    match res {
+        Some(Ok(())) => {
+            if s.writer_cursor_para > sel as i64 { s.writer_cursor_para -= 1; }
+            if s.writer_sel_anchor_para > sel as i64 { s.writer_sel_anchor_para -= 1; }
+            if let Some(app) = ctx.app_weak.upgrade() {
+                crate::writer_refresh_canvas(&app, &mut s);
+            }
+            drop(s);
+            if let Some(app) = ctx.app_weak.upgrade() {
+                app.set_writer_obj_sel(-1);
+                app.set_writer_needs_render(true);
+            }
+            say(ctx, "已剪切形状");
+        }
+        Some(Err(e)) => {
+            drop(s);
+            say(ctx, &format!("剪切形状失败: {}", e));
+        }
+        None => {}
+    }
+}
+
+/// 剪贴板里是 Writer 形状时粘贴并返回 true;否则返回 false,交给文字粘贴。
+fn shape_clip_paste(ctx: &RibbonCtx) -> bool {
+    let (json, n) = {
+        let s = ctx.state.borrow();
+        match &s.obj_clip {
+            Some(crate::ObjClip::Writer { json, n }) => (json.clone(), *n),
+            _ => return false,
+        }
+    };
+    let Some(app) = ctx.app_weak.upgrade() else { return true };
+    let sel = app.get_writer_obj_sel();
+    let mut s = ctx.state.borrow_mut();
+    let at: i64 = if sel >= 0 { sel as i64 + 1 } else { s.writer_cursor_para.max(0) };
+    let off = 12.0f32 * n as f32;
+    let res = s.session.as_ref().map(|x| x.writer_paste_element(&json, at as u32, off, off));
+    match res {
+        Some(Ok(idx)) => {
+            if s.writer_cursor_para >= idx as i64 { s.writer_cursor_para += 1; }
+            if s.writer_sel_anchor_para >= idx as i64 { s.writer_sel_anchor_para += 1; }
+            crate::writer_refresh_canvas(&app, &mut s);
+            if let Some(crate::ObjClip::Writer { n, .. }) = s.obj_clip.as_mut() { *n += 1; }
+            drop(s);
+            app.set_writer_obj_sel(idx as i32);
+            app.set_writer_needs_render(true);
+            say(ctx, "已粘贴对象");
+        }
+        Some(Err(e)) => {
+            drop(s);
+            say(ctx, &format!("粘贴形状失败: {}", e));
+        }
+        None => {}
+    }
+    true
+}
+
 fn clip_copy(cut: bool, ctx: &RibbonCtx) {
+    if let Some(app) = ctx.app_weak.upgrade() {
+        let sel = app.get_writer_obj_sel();
+        if sel >= 0 {
+            shape_clip_copy(cut, sel as u32, ctx);
+            return;
+        }
+    }
     let (st, res) = {
         let mut s = ctx.state.borrow_mut();
         let a = (s.writer_sel_anchor_para, s.writer_sel_anchor_offset);
@@ -1638,6 +1730,7 @@ fn clip_copy(cut: bool, ctx: &RibbonCtx) {
     match res {
         Err(e) => say(ctx, &format!("{}失败: {}", if cut { "剪切" } else { "复制" }, e)),
         Ok(()) => {
+            ctx.state.borrow_mut().obj_clip = None;
             if cut {
                 place_cursor(ctx, st.0, st.1);
                 say(ctx, "已剪切");
@@ -1649,6 +1742,7 @@ fn clip_copy(cut: bool, ctx: &RibbonCtx) {
 }
 
 fn clip_paste(ctx: &RibbonCtx) {
+    if shape_clip_paste(ctx) { return; }
     let outcome = {
         let mut s = ctx.state.borrow_mut();
         let a = (s.writer_sel_anchor_para, s.writer_sel_anchor_offset);

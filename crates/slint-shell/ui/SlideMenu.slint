@@ -17,6 +17,7 @@ component SItem inherits Rectangle {
 
 export component SlideMenu inherits Rectangle {
     in property <bool> open: false;
+    in property <bool> hidden-now: false;
     in property <length> px;
     in property <length> py;
     callback pick(string);
@@ -30,9 +31,9 @@ export component SlideMenu inherits Rectangle {
     }
     Rectangle {
         x: Math.max(0px, Math.min(root.px, root.width - 150px));
-        y: Math.max(0px, Math.min(root.py, root.height - 90px));
+        y: Math.max(0px, Math.min(root.py, root.height - 118px));
         width: 150px;
-        height: 88px;
+        height: 116px;
         background: #fdfdfd;
         border-width: 1px;
         border-color: #b8b8b8;
@@ -41,6 +42,7 @@ export component SlideMenu inherits Rectangle {
             SItem { label: @tr("新建幻灯片"); clicked => { root.pick("new"); } }
             SItem { label: @tr("复制幻灯片"); clicked => { root.pick("dup"); } }
             SItem { label: @tr("删除幻灯片"); clicked => { root.pick("del"); } }
+            SItem { label: root.hidden-now ? @tr("取消隐藏幻灯片") : @tr("隐藏幻灯片"); clicked => { root.pick("hide"); } }
         }
     }
 }

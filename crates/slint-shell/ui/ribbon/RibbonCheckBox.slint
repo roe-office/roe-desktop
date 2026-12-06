@@ -1,3 +1,4 @@
+import { CheckMark } from "CheckMark.slint";
 // 通用复选框(Ribbon 用):16px 圆角方框,选中时底色填 accent-color + 白色 ✓。
 // 样式参照 CheckBox16.slint;选中色由 accent-color 传入(Writer 蓝默认,Calc 传 #217346,Impress 传 #c43e1b)。
 // 自持 checked 状态,点击时翻转并发出 toggled(bool);调用方可通过设置 checked 回灌外部状态。
@@ -23,13 +24,10 @@ export component RibbonCheckBox inherits Rectangle {
         border-color: !root.enabled ? #cccccc : (root.checked ? root.accent-color : #a0a0a0);
         background: root.checked ? (root.enabled ? root.accent-color : #bbbbbb) : #ffffff;
 
-        Text {
+        CheckMark {
             visible: root.checked;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            text: "✓";
-            font-size: 12px;
-            color: #ffffff;
         }
     }
 

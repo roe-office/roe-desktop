@@ -1,4 +1,5 @@
 // AgentView.slint — Agent 对话模式主视图
+import { DropArrow } from "ribbon/DropArrow.slint";
 import { AiStatusPill, AiProfileList } from "AiStatusBar.slint";
 // 三段式布局：左中侧栏(可折叠) + 对话区(消息流+输入) + 顶部/底部由外层app.slint的
 // TitleBar/StatusBar包裹，本组件只负责中间内容区
@@ -486,11 +487,15 @@ export component AgentView inherits Rectangle {
                                 height: parent.height;
                                 spacing: 8px;
                                 alignment: start;
-                                Text {
-                                    text: root.projects-expanded ? "▾" : "▸";
-                                    color: #6b7280;
-                                    font-size: 11px;
-                                    vertical-alignment: center;
+                                Rectangle {
+                                    width: 10px;
+                                    height: parent.height;
+                                    DropArrow {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        right: !root.projects-expanded;
+                                        arrow-color: #6b7280;
+                                    }
                                 }
                                 Text {
                                     text: "Projects";
@@ -770,11 +775,9 @@ export component AgentView inherits Rectangle {
                         VerticalLayout {
                             alignment: center;
                             spacing: 8px;
-                            Text {
-                                text: "✦";
-                                color: #A9ABD6;
-                                font-size: 32px;
-                                horizontal-alignment: center;
+                            HorizontalLayout {
+                                alignment: center;
+                                Image { source: @image-url("icons/lucide/sparkle.svg"); colorize: #A9ABD6; width: 32px; height: 32px; }
                             }
                             Text {
                                 text: @tr("开始一段对话，让 AI 帮你操作文档");

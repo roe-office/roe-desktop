@@ -1,3 +1,4 @@
+import { DropArrow } from "ribbon/DropArrow.slint";
 // AiPanel.slint — AI助手面板(两个 tab:Rhai 脚本 / AI 直连;Ribbon 式下划线 tab)
 
 export struct AiMsg { kind: int, text: string }  // kind: 0提示 1成功 2失败 3脚本 4用户消息 5AI回复
@@ -248,13 +249,7 @@ export component AiPanel inherits Rectangle {
                     font-size: 11px;
                     color: root.ready ? #1f2937 : #b91c1c;
                 }
-                Text {
-                    x: parent.width - 18px;
-                    y: (parent.height - self.height) / 2;
-                    text: "▾";
-                    font-size: 11px;
-                    color: #6b7280;
-                }
+                DropArrow { arrow-color: #6b7280; x: parent.width - 18px; y: (parent.height - self.height) / 2; }
                 TouchArea { clicked => { root.dd-open = !root.dd-open; } }
             }
 
@@ -373,7 +368,18 @@ export component AiPanel inherits Rectangle {
                 height: 32px;
                 border-radius: 6px;
                 background: (root.sending || !root.ready) ? #9ca3af : #7c3aed;
-                Text { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; text: root.sending ? @tr("思考中…") : @tr("✦  发送"); color: #ffffff; font-size: 12px; font-weight: 500; }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 5px;
+                    if !root.sending : VerticalLayout {
+                        alignment: center;
+                        Image { source: @image-url("icons/lucide/sparkle.svg"); colorize: #ffffff; width: 13px; height: 13px; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Text { text: root.sending ? @tr("思考中…") : @tr("发送"); color: #ffffff; font-size: 12px; font-weight: 500; }
+                    }
+                }
                 TouchArea {
                     clicked => {
                         if (root.ready && !root.sending && root.user-input != "") {

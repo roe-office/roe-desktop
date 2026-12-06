@@ -1,0 +1,57 @@
+// ChartKindMenu.slint — 图表类型下拉菜单。结构同 RibbonFillMenu:
+// 由 app.slint 以 z:150、height:0 的外层包裹,x/y 取负的 absolute-position;
+// 点外部关闭由 app.slint 的 popup-close-timer 负责(鼠标离开浮层 500ms 后收起)。
+export component ChartKindMenu inherits Rectangle {
+    in property <length> px;
+    in property <length> py;
+    in property <string> current: "";
+    callback dismiss();
+    callback hover-changed(bool);
+    callback pick(string);
+
+    property <[{ name: string, label: string }]> items: [
+        { name: "Bar", label: @tr("柱形图") },
+        { name: "HorizontalBar", label: @tr("条形图") },
+        { name: "Line", label: @tr("折线图") },
+        { name: "Pie", label: @tr("饼图") },
+        { name: "Scatter", label: @tr("散点图") },
+        { name: "Radar", label: @tr("雷达图") },
+        { name: "Area", label: @tr("面积图") },
+        { name: "Doughnut", label: @tr("圆环图") },
+        { name: "Stock", label: @tr("股价图") },
+    ];
+    property <length> panel-h: 16px + 9 * 26px + 8 * 2px;
+
+    Rectangle {
+        x: Math.max(0px, Math.min(root.px, root.width - 130px));
+        y: Math.max(0px, Math.min(root.py, root.height - root.panel-h));
+        width: 130px;
+        height: root.panel-h;
+        background: #fdfdfd;
+        border-width: 1px;
+        border-color: #b8b8b8;
+        border-radius: 3px;
+        TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } }
+
+        VerticalLayout {
+            padding: 8px;
+            spacing: 2px;
+            for it in root.items : Rectangle {
+                height: 26px;
+                border-radius: 2px;
+                background: ta.has-hover ? #e8f0fc : (it.name == root.current ? #e2efe8 : transparent);
+                Text {
+                    x: 8px;
+                    text: it.label;
+                    font-size: 12px;
+                    color: #222222;
+                    vertical-alignment: center;
+                }
+                ta := TouchArea {
+                    changed has-hover => { root.hover-changed(self.has-hover); }
+                    clicked => { root.pick(it.name); }
+                }
+            }
+        }
+    }
+}

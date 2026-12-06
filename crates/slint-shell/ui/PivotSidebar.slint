@@ -1,4 +1,5 @@
 // PivotSidebar.slint — 数据透视表字段面板
+import { CheckMark } from "ribbon/CheckMark.slint";
 import { PivotZone } from "PivotZone.slint";
 
 export component PivotSidebar inherits Rectangle {
@@ -35,9 +36,9 @@ export component PivotSidebar inherits Rectangle {
         if (is-top-half && is-left-half) {
             return "filter";
         } else if (is-top-half && !is-left-half) {
-            return "row";
-        } else if (!is-top-half && is-left-half) {
             return "col";
+        } else if (!is-top-half && is-left-half) {
+            return "row";
         } else {
             return "value";
         }
@@ -148,9 +149,9 @@ export component PivotSidebar inherits Rectangle {
                             border-width: 1px;
                             border-color: checkbox-touch.has-hover ? #217346 : #cccccc;
                             background: (root.field-checked.length > idx && root.field-checked[idx]) ? #217346 : #ffffff;
-                            Text {
+                            CheckMark {
                                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
-                                text: "✓"; font-size: 10px; color: #ffffff;
+                                width: 9px; height: 7px;
                                 visible: root.field-checked.length > idx && root.field-checked[idx];
                             }
                             checkbox-touch := TouchArea {
@@ -237,7 +238,7 @@ export component PivotSidebar inherits Rectangle {
                 }
             }
             PivotZone {
-                x: (parent.width / 2) + 2px; y: 4px; width: (parent.width / 2) - 6px; height: (parent.height / 2) - 6px;
+                x: 4px; y: (parent.height / 2) + 2px; width: (parent.width / 2) - 6px; height: (parent.height / 2) - 6px;
                 label: @tr("行"); accent-color: #217346; fields: root.row-fields;
                 remove-requested(name) => { root.remove-field(name); }
                 field-drag-out-started(name, x, y) => {
@@ -255,7 +256,7 @@ export component PivotSidebar inherits Rectangle {
                 }
             }
             PivotZone {
-                x: 4px; y: (parent.height / 2) + 2px; width: (parent.width / 2) - 6px; height: (parent.height / 2) - 6px;
+                x: (parent.width / 2) + 2px; y: 4px; width: (parent.width / 2) - 6px; height: (parent.height / 2) - 6px;
                 label: @tr("列"); accent-color: #2e75b6; fields: root.col-fields;
                 remove-requested(name) => { root.remove-field(name); }
                 field-drag-out-started(name, x, y) => {

@@ -1,3 +1,4 @@
+import { DropArrow } from "DropArrow.slint";
 // 当前阶段：纯UI骨架，所有按钮为空壳（clicked不接任何业务逻辑）
 // ROE接口尚未定型，命令派发方式（callback设计）留到接口明确后再统一处理
 // 复杂子部件（字体名/字号下拉框、颜色选择器、样式画廊展开面板）本轮用占位顶位置，
@@ -117,13 +118,7 @@ export component WriterRibbonHome inherits Rectangle {
                                 width: parent.width - 28px;
                                 overflow: elide;
                             }
-                            Text {
-                                x: parent.width - 18px;
-                                y: (parent.height - self.height) / 2;
-                                text: "▾";
-                                font-size: 10px;
-                                color: #666666;
-                            }
+                            DropArrow { x: parent.width - 16px; y: (parent.height - self.height) / 2; }
                             wFontNameTouch := TouchArea {
                                 clicked => { root.request-font-menu(wFontNameTrigger.absolute-position.x, wFontNameTrigger.absolute-position.y + wFontNameTrigger.height + 2px); }
                             }
@@ -146,13 +141,7 @@ export component WriterRibbonHome inherits Rectangle {
                                 width: parent.width - 28px;
                                 overflow: elide;
                             }
-                            Text {
-                                x: parent.width - 18px;
-                                y: (parent.height - self.height) / 2;
-                                text: "▾";
-                                font-size: 10px;
-                                color: #666666;
-                            }
+                            DropArrow { x: parent.width - 16px; y: (parent.height - self.height) / 2; }
                             wFontSizeTouch := TouchArea {
                                 clicked => { root.request-size-menu(wFontSizeTrigger.absolute-position.x, wFontSizeTrigger.absolute-position.y + wFontSizeTrigger.height + 2px); }
                             }

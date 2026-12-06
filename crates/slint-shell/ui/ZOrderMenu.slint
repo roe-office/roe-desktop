@@ -2,23 +2,27 @@
 // 打开时底层有一层全屏透明遮罩，点菜单外任意位置关闭。
 component ZItem inherits Rectangle {
     in property <string> label;
+    in property <bool> usable: true;
     callback clicked();
     height: 28px;
-    background: ta.has-hover ? #dbe8fb : transparent;
+    background: (ta.has-hover && root.usable) ? #dbe8fb : transparent;
     Text {
         x: 12px;
         y: (parent.height - self.height) / 2;
         text: root.label;
-        color: #202020;
+        color: root.usable ? #202020 : #a0a0a0;
         font-size: 13px;
     }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea { clicked => { if (root.usable) { root.clicked(); } } }
 }
 
 export component ZOrderMenu inherits Rectangle {
     in property <bool> open: false;
     in property <float> px;
     in property <float> py;
+    in property <bool> can-copy: false;
+    in property <bool> can-paste: false;
+    in property <bool> can-order: false;
     callback pick(string);
     callback dismiss();
 
@@ -30,18 +34,22 @@ export component ZOrderMenu inherits Rectangle {
     }
     if root.open : Rectangle {
         x: Math.max(0px, Math.min(root.px * 1px, root.width - 150px));
-        y: Math.max(0px, Math.min(root.py * 1px, root.height - 120px));
+        y: Math.max(0px, Math.min(root.py * 1px, root.height - 210px));
         width: 150px;
-        height: 114px;
+        height: 204px;
         background: #fdfdfd;
         border-width: 1px;
         border-color: #b8b8b8;
         VerticalLayout {
             padding: 1px;
-            ZItem { label: @tr("置于顶层"); clicked => { root.pick("front"); } }
-            ZItem { label: @tr("上移一层"); clicked => { root.pick("forward"); } }
-            ZItem { label: @tr("下移一层"); clicked => { root.pick("backward"); } }
-            ZItem { label: @tr("置于底层"); clicked => { root.pick("back"); } }
+            ZItem { label: @tr("剪切"); usable: root.can-copy; clicked => { root.pick("cut"); } }
+            ZItem { label: @tr("复制"); usable: root.can-copy; clicked => { root.pick("copy"); } }
+            ZItem { label: @tr("粘贴"); usable: root.can-paste; clicked => { root.pick("paste"); } }
+            Rectangle { height: 5px; Rectangle { x: 6px; y: 2px; width: parent.width - 12px; height: 1px; background: #d0d0d0; } }
+            ZItem { label: @tr("置于顶层"); usable: root.can-order; clicked => { root.pick("front"); } }
+            ZItem { label: @tr("上移一层"); usable: root.can-order; clicked => { root.pick("forward"); } }
+            ZItem { label: @tr("下移一层"); usable: root.can-order; clicked => { root.pick("backward"); } }
+            ZItem { label: @tr("置于底层"); usable: root.can-order; clicked => { root.pick("back"); } }
         }
     }
 }

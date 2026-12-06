@@ -1,3 +1,4 @@
+import { DropArrow } from "ribbon/DropArrow.slint";
 // SettingsPage.slint — 设置页(左侧导航 + 右侧内容)。本版只有界面与本地编辑状态,持久化在 main.rs 接。
 // provider: 0 Claude  1 Gemini  2 GPT  3 DeepSeek  4 其他
 
@@ -187,10 +188,7 @@ export component SettingsPage inherits Rectangle {
                         text: root.langs[root.language-index];
                         font-size: 12px; color: #1f2937;
                     }
-                    Text {
-                        x: parent.width - 20px; y: (parent.height - self.height) / 2;
-                        text: "▾"; font-size: 12px; color: #6b7280;
-                    }
+                    DropArrow { arrow-color: #6b7280; x: parent.width - 22px; y: (parent.height - self.height) / 2; }
                     TouchArea { clicked => { root.lang-open = !root.lang-open; } }
                 }
                 Text { x: 32px; y: 138px; text: @tr("切换后立即生效。"); font-size: 11px; color: #9ca3af; }

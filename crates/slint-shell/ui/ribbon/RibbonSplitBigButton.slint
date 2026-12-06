@@ -1,3 +1,4 @@
+import { DropArrow } from "DropArrow.slint";
 // 大按钮 + 下拉箭头的复合按钮（Split Button）。
 // 点击主体区域触发 clicked()（默认动作，例如插入默认类型图表）；
 // 点击右下角小箭头展开类型列表，视觉上贴着按钮正下方"长出来"，选中后触发 item-selected(index)。
@@ -59,13 +60,7 @@ export component RibbonSplitBigButton inherits Rectangle {
     }
 
     // 右下角小箭头标记，不独占布局行，仅作为角标叠放
-    Text {
-        text: "▾";
-        font-size: 8px;
-        color: #777777;
-        x: parent.width - self.width - 3px;
-        y: parent.height - self.height - 2px;
-    }
+    DropArrow { arrow-color: #777777; x: parent.width - self.width - 3px; y: parent.height - self.height - 3px; }
 
     mainTouch := TouchArea {
         // 排除右下角箭头标记区域，避免点箭头也触发默认插入

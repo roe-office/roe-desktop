@@ -1,3 +1,4 @@
+import { DropArrow } from "ribbon/DropArrow.slint";
 // AiStatusBar.slint — AI 接线状态共用组件(Agent 页使用;AiPanel 后续可迁移)
 
 // 红绿灯药丸:绿=已接线(显示当前配置名,点击展开列表);红=未接线(点击去设置)
@@ -33,11 +34,9 @@ export component AiStatusPill inherits Rectangle {
             color: root.ready ? #374151 : #dc2626;
             font-size: 12px;
         }
-        if root.ready : Text {
-            vertical-alignment: center;
-            text: "▾";
-            color: #9ca3af;
-            font-size: 10px;
+        if root.ready : Rectangle {
+            width: 8px;
+            DropArrow { arrow-color: #9ca3af; y: (parent.height - self.height) / 2; }
         }
     }
     TouchArea {

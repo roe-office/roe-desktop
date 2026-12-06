@@ -1,0 +1,18 @@
+// 自绘对勾:用 Path 画,不依赖字体(Windows 上 "✓" 字符可能缺字形)。
+export component CheckMark inherits Rectangle {
+    in property <color> check-color: #ffffff;
+    in property <length> stroke: 1.6px;
+    width: 10px;
+    height: 8px;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 10;
+        viewbox-height: 8;
+        commands: "M 1 4 L 4 7 L 9 1";
+        stroke: root.check-color;
+        stroke-width: root.stroke;
+        fill: transparent;
+        stroke-line-cap: round;
+    }
+}

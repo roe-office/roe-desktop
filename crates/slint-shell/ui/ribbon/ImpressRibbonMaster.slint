@@ -3,6 +3,8 @@ import { RibbonBigButton } from "RibbonBigButton.slint";
 import { RibbonGroup } from "RibbonGroup.slint";
 import { RibbonButton } from "RibbonButton.slint";
 import { RibbonPopoverButton } from "RibbonPopoverButton.slint";
+import { RibbonColorMenu } from "RibbonColorMenu.slint";
+import { DropArrow } from "DropArrow.slint";
 
 export component ImpressRibbonMaster inherits Rectangle {
     height: 88px;
@@ -18,8 +20,15 @@ export component ImpressRibbonMaster inherits Rectangle {
     callback duplicate-layout();
     callback delete-layout();
     callback rename-layout();
-    callback insert-placeholder();
     in property <bool> can-delete: false;
+    callback text-style(string);
+    callback para-style(string);
+    callback request-color-menu(string, length, length);
+    callback request-font-menu(length, length);
+    callback request-size-menu(length, length);
+    in property <string> font-name: "";
+    in property <string> font-size-text: "";
+    in property <bool> has-sel: false;
 
     HorizontalLayout {
         x: 4px;
@@ -72,7 +81,82 @@ export component ImpressRibbonMaster inherits Rectangle {
                 spacing: 1px; alignment: center;
                 RibbonButton { label: @tr("复制版式"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/style_guide.svg"); clicked => { root.duplicate-layout(); } }
                 RibbonButton { label: @tr("删除版式"); show-label: true; min-w: 96px; height: 20px; has-icon: true; opacity: root.can-delete ? 1.0 : 0.35; icon-source: @image-url("../icons/fluent/undo.svg"); clicked => { if (root.can-delete) { root.delete-layout(); } } }
-                RibbonButton { clicked => { root.insert-placeholder(); } label: @tr("插入占位符"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/style_guide.svg"); }
+            }
+        }
+        RibbonGroup {
+            label: @tr("字体");
+            HorizontalLayout {
+                y: 4px;
+                spacing: 8px;
+                alignment: start;
+                VerticalLayout {
+                    spacing: 4px;
+                    alignment: start;
+                    HorizontalLayout {
+                        spacing: 1px;
+                        opacity: root.has-sel ? 1.0 : 0.35;
+                        mFontNameTrigger := Rectangle {
+                            width: 116px;
+                            height: 24px;
+                            border-radius: 3px;
+                            background: mFontNameTouch.has-hover ? #f0f0f0 : white;
+                            border-color: #c8c8c8;
+                            border-width: 1px;
+                            Text { text: root.font-name; font-size: 11px; color: #333333; x: 6px; y: (parent.height - self.height) / 2; width: parent.width - 28px; overflow: elide; }
+                            DropArrow { x: parent.width - 16px; y: (parent.height - self.height) / 2; }
+                            mFontNameTouch := TouchArea {
+                                clicked => { if (root.has-sel) { root.request-font-menu(mFontNameTrigger.absolute-position.x, mFontNameTrigger.absolute-position.y + mFontNameTrigger.height + 2px); } }
+                            }
+                        }
+                        mFontSizeTrigger := Rectangle {
+                            width: 44px;
+                            height: 24px;
+                            border-radius: 3px;
+                            background: mFontSizeTouch.has-hover ? #f0f0f0 : white;
+                            border-color: #c8c8c8;
+                            border-width: 1px;
+                            Text { text: root.font-size-text; font-size: 11px; color: #333333; x: 6px; y: (parent.height - self.height) / 2; width: parent.width - 28px; overflow: elide; }
+                            DropArrow { x: parent.width - 16px; y: (parent.height - self.height) / 2; }
+                            mFontSizeTouch := TouchArea {
+                                clicked => { if (root.has-sel) { root.request-size-menu(mFontSizeTrigger.absolute-position.x, mFontSizeTrigger.absolute-position.y + mFontSizeTrigger.height + 2px); } }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 1px;
+                        alignment: start;
+                        opacity: root.has-sel ? 1.0 : 0.35;
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/bold.svg"); clicked => { root.text-style("bold:toggle"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/italic.svg"); clicked => { root.text-style("italic:toggle"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/font_increase.svg"); clicked => { root.text-style("size:+2"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/font_decrease.svg"); clicked => { root.text-style("size:-2"); } }
+                        RibbonColorMenu { icon-source: @image-url("../icons/fluent/text_color.svg"); tooltip: @tr("字体颜色"); bar-color: #ff0000; request-open => { root.request-color-menu("i_fg", self.absolute-position.x, self.absolute-position.y + self.height + 2px); } }
+                    }
+                }
+                VerticalLayout {
+                    spacing: 4px;
+                    alignment: start;
+                    opacity: root.has-sel ? 1.0 : 0.35;
+                    HorizontalLayout {
+                        spacing: 1px;
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/align_left.svg"); clicked => { root.para-style("align:left"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/align_center.svg"); clicked => { root.para-style("align:center"); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 1px;
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/align_right.svg"); clicked => { root.para-style("align:right"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/align_justify.svg"); clicked => { root.para-style("align:justify"); } }
+                    }
+                }
+            }
+        }
+        RibbonGroup {
+            label: @tr("占位符");
+            RibbonPopoverButton {
+                icon-source: @image-url("../icons/fluent/style_guide.svg");
+                label: @tr("插入占位符");
+                open: root.open-menu == "php";
+                request-open(x, y) => { root.request-menu("php", x, y); }
             }
         }
         RibbonGroup {

@@ -1,3 +1,4 @@
+import { DropArrow } from "DropArrow.slint";
 // Ribbon 弹层触发按钮:图标 + 文字 + ▾。只负责外观,点击发 request-open(x, y)(按钮左下角的窗口绝对坐标),
 // 弹层本体由 app.slint 顶层渲染(避免被 Flickable/Ribbon 裁剪)。
 export component RibbonPopoverButton inherits Rectangle {
@@ -20,12 +21,13 @@ export component RibbonPopoverButton inherits Rectangle {
         y: 6px;
     }
     lbl := Text {
-        text: root.label + " ▾";
+        text: root.label;
         font-size: 11px;
         color: #333333;
-        x: (parent.width - self.width) / 2;
+        x: (parent.width - self.width - 12px) / 2;
         y: 40px;
     }
+    DropArrow { x: lbl.x + lbl.width + 4px; y: lbl.y + (lbl.height - self.height) / 2; }
     ta := TouchArea {
         enabled: root.enabled;
         clicked => {

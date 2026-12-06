@@ -1,3 +1,4 @@
+import { DropArrow } from "ribbon/DropArrow.slint";
 // DfChainDialog.slint — DF 链式查询:运行预览(不注册)→ 保存为 chain_N
 // 代码一行一条语句;状态全在 Rust。
 
@@ -13,7 +14,7 @@ component DfDrop inherits Rectangle {
     border-radius: 3px; border-color: #c8c8c8; border-width: 1px;
     background: drop-touch.has-hover ? #e8e8e8 : #f3f3f3;
     Text { x: 6px; y: (parent.height - self.height) / 2; text: root.labels[root.index]; font-size: 12px; color: #333333; }
-    Text { x: parent.width - 14px; y: (parent.height - self.height) / 2; text: "▾"; font-size: 10px; color: #666666; }
+    DropArrow { x: parent.width - 16px; y: (parent.height - self.height) / 2; }
     drop-touch := TouchArea { clicked => { root.open-me(); } }
 }
 

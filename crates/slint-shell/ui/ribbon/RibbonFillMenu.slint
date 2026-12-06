@@ -21,6 +21,7 @@ export component RibbonFillMenu inherits Rectangle {
     in property <bool> show-patterns: false;
     in property <bool> show-colors: true;
     in property <bool> show-textures: false;
+    in property <string> texture-prefix: "bgj";
     callback more-textures();
     in property <string> grad-prefix: "fill";
     in property <[{ name: string, img: image }]> textures: [{ name: "denim", img: @image-url("../textures/denim.png") }, { name: "oak", img: @image-url("../textures/oak.png") }, { name: "canvas", img: @image-url("../textures/canvas.png") }, { name: "parchment", img: @image-url("../textures/parchment.png") }, { name: "white_marble", img: @image-url("../textures/white_marble.png") }, { name: "sand", img: @image-url("../textures/sand.png") }, { name: "cork", img: @image-url("../textures/cork.png") }, { name: "granite", img: @image-url("../textures/granite.png") }];
@@ -98,7 +99,7 @@ export component RibbonFillMenu inherits Rectangle {
                     border-width: txTa.has-hover ? 2px : 1px;
                     border-color: txTa.has-hover ? root.accent-color : #b0b0b0;
                     Image { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; source: tx.img; image-fit: cover; }
-                    txTa := TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } clicked => { root.picked("bgj:{\"type\":\"texture\",\"name\":\"" + tx.name + "\"}"); } }
+                    txTa := TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } clicked => { root.picked(root.texture-prefix + ":{\"type\":\"texture\",\"name\":\"" + tx.name + "\"}"); } }
                 }
             }
             if root.show-textures : Rectangle {

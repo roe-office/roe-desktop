@@ -1,3 +1,4 @@
+import { DropArrow } from "ribbon/DropArrow.slint";
 import { Button } from "std-widgets.slint";
 import { WriterRibbonHome } from "ribbon/WriterRibbonHome.slint";
 import { WriterRibbonInsert } from "ribbon/WriterRibbonInsert.slint";
@@ -29,7 +30,6 @@ import { ImpressTextureDialog } from "ImpressTextureDialog.slint";
 import { ImpressColorDialog } from "ImpressColorDialog.slint";
 import { SheetRenameDialog } from "SheetRenameDialog.slint";
 import { CalcTextDialog } from "CalcTextDialog.slint";
-import { ImpressPlaceholderDialog } from "ImpressPlaceholderDialog.slint";
 import { DfOverviewDialog } from "DfOverviewDialog.slint";
 import { SqlDialog } from "SqlDialog.slint";
 import { DfChainDialog } from "DfChainDialog.slint";
@@ -41,7 +41,9 @@ import { CfIconSetDialog } from "CfIconSetDialog.slint";
 import { DataValidationErrorDialog } from "DataValidationErrorDialog.slint";
 import { FilterDialog } from "FilterDialog.slint";
 import { PivotSidebar } from "PivotSidebar.slint";
-import { ChartSidebar } from "ChartSidebar.slint";
+import { ChartLabelsDialog } from "ChartLabelsDialog.slint";
+import { ChartSourceDialog } from "ChartSourceDialog.slint";
+import { ChartKindMenu } from "ChartKindMenu.slint";
 import { SidebarHost } from "SidebarHost.slint";
 import { CalcRibbonFormula } from "ribbon/CalcRibbonFormula.slint";
 import { CalcRibbonData } from "ribbon/CalcRibbonData.slint";
@@ -408,7 +410,7 @@ component TitleBar inherits Rectangle {
             HorizontalLayout {
                 alignment: center;
                 spacing: 4px;
-                Text { text: "✦"; color: white; font-size: 12px; vertical-alignment: center; }
+                Image { source: @image-url("icons/lucide/sparkle.svg"); colorize: white; width: 14px; height: 14px; y: (parent.height - self.height) / 2; }
                 Text { text: "AI"; color: white; font-size: 12px; font-weight: 600; vertical-alignment: center; }
             }
         }
@@ -910,14 +912,6 @@ export component AppWindow inherits Window {
     callback impress-master-delete-layout();
     in-out property <bool> impress-master-can-delete: false;
     in-out property <bool> impress-rename-visible: false;
-    in-out property <bool> impress-ph-visible: false;
-    in-out property <bool> impress-ph-has-title: false;
-    in-out property <bool> impress-ph-has-body: false;
-    in-out property <bool> impress-ph-has-date: false;
-    in-out property <bool> impress-ph-has-footer: false;
-    in-out property <bool> impress-ph-has-num: false;
-    in-out property <string> impress-ph-kind: "";
-    callback impress-master-ph-open();
     callback impress-master-ph-apply(string);
     in-out property <string> impress-rename-text: "";
     callback impress-master-rename-open();
@@ -935,6 +929,7 @@ export component AppWindow inherits Window {
     in-out property <bool> impress-pattern-visible: false;
     in-out property <bool> impress-texture-visible: false;
     in-out property <string> impress-texture-name: "denim";
+    in-out property <string> impress-texture-target: "bg";
     in-out property <string> impress-pattern-target: "shape";
     in-out property <string> impress-pattern-preset: "pct50";
     in-out property <string> impress-pattern-fg-hex: "#4472C4";
@@ -958,6 +953,7 @@ export component AppWindow inherits Window {
     in-out property <bool> pivot-subtotals-top: true;     // 大纲/紧凑小计位置 true=组顶
     in-out property <int> pivot-layout-mode: 0;           // 布局形态 0=大纲 1=紧凑 2=表格
     in-out property <bool> pivot-sidebar-visible: false;  // 右侧透视表字段面板（独立于viewport，与SQL/AI面板共用同一套机制）
+    in-out property <bool> pivot-dismissed: false;  // v401: 用户手动关了透视侧边栏,选区离开透视区前不再自动弹
     in-out property <string> sidebar-kind: "none";   // v226: none | pivot | chart（后续: formula | image | shape | ai）
     in-out property <int> pivot-result-sheet: -1;    // v226: 透视结果所在 sheet 索引，-1=无
     in-out property <string> formula-latex: "";       // v227: 公式面板
@@ -1070,8 +1066,10 @@ export component AppWindow inherits Window {
     callback writer-obj-rotate(float);
     callback writer-obj-sel-changed(int);
     callback writer-shape-style(string);
+    callback writer-shape-image-fill();
     callback impress-style(string);
     callback impress-bg-image();
+    callback impress-shape-image-fill();
     in-out property <bool> impress-table-menu-open: false;
     in-out property <length> impress-table-menu-x: 0px;
     in-out property <length> impress-table-menu-y: 0px;
@@ -1220,11 +1218,26 @@ export component AppWindow inherits Window {
     in-out property <bool> calc-shape-menu-open: false;
     in-out property <bool> shape-fill-menu-open: false;
     in-out property <bool> shape-line-menu-open: false;
+    in-out property <bool> shape-grad-menu-open: false;
+    in-out property <length> shape-grad-menu-x: 0px;
+    in-out property <length> shape-grad-menu-y: 0px;
+    in-out property <bool> shape-pat-menu-open: false;
+    in-out property <length> shape-pat-menu-x: 0px;
+    in-out property <length> shape-pat-menu-y: 0px;
+    in-out property <bool> shape-tex-menu-open: false;
+    in-out property <length> shape-tex-menu-x: 0px;
+    in-out property <length> shape-tex-menu-y: 0px;
     in-out property <bool> writer-fill-menu-open: false;
     in-out property <length> writer-fill-menu-x: 0px;
     in-out property <length> writer-fill-menu-y: 0px;
     in-out property <bool> writer-line-menu-open: false;
     in-out property <bool> writer-grad-menu-open: false;
+    in-out property <bool> writer-pat-menu-open: false;
+    in-out property <length> writer-pat-menu-x: 0px;
+    in-out property <length> writer-pat-menu-y: 0px;
+    in-out property <bool> writer-tex-menu-open: false;
+    in-out property <length> writer-tex-menu-x: 0px;
+    in-out property <length> writer-tex-menu-y: 0px;
     in-out property <length> writer-grad-menu-x: 0px;
     in-out property <length> writer-grad-menu-y: 0px;
     in-out property <bool> impress-fill-menu-open: false;
@@ -1245,12 +1258,18 @@ export component AppWindow inherits Window {
     in-out property <bool> impress-bgt-menu-open: false;
     in-out property <length> impress-bgt-menu-x: 0px;
     in-out property <length> impress-bgt-menu-y: 0px;
+    in-out property <bool> impress-php-menu-open: false;
+    in-out property <length> impress-php-menu-x: 0px;
+    in-out property <length> impress-php-menu-y: 0px;
     in-out property <bool> impress-grad-menu-open: false;
     in-out property <length> impress-grad-menu-x: 0px;
     in-out property <length> impress-grad-menu-y: 0px;
     in-out property <bool> impress-pat-menu-open: false;
     in-out property <length> impress-pat-menu-x: 0px;
     in-out property <length> impress-pat-menu-y: 0px;
+    in-out property <bool> impress-tex-menu-open: false;
+    in-out property <length> impress-tex-menu-x: 0px;
+    in-out property <length> impress-tex-menu-y: 0px;
     in-out property <length> writer-line-menu-x: 0px;
     in-out property <length> writer-line-menu-y: 0px;
     in-out property <length> shape-line-menu-x: 0px;
@@ -1296,12 +1315,17 @@ export component AppWindow inherits Window {
     callback impress-show-start(bool);
     callback impress-show-goto(int);
     callback impress-show-exit();
+    // 退出放映后把键盘焦点交回 impress-focus:Rust 递增,impress-focus 内 changed 触发 focus()
+    in-out property <int> impress-focus-tick: 0;
     in-out property <bool> impress-slide-menu-open: false;
     in-out property <length> impress-slide-menu-x: 0px;
     in-out property <length> impress-slide-menu-y: 0px;
     in-out property <int> impress-slide-menu-idx: 0;
     callback impress-slide-delete(int);
     callback impress-slide-duplicate(int);
+    callback impress-slide-toggle-hidden(int);
+    // 与 impress-slide-count 等长,下标对应 slide_idx(0 起),隐藏页为 true;由 main.rs refresh_impress_hidden 填充。
+    in-out property <[bool]> impress-hidden-slides: [];
     callback impress-draw-committed(string, float, float, float, float);
     callback impress-snap-hover(float, float);
     callback impress-text-exit();
@@ -1411,6 +1435,7 @@ export component AppWindow inherits Window {
     callback calc-range-drag(float, float);        // 拖拽中，传鼠标坐标，Rust端更新选区范围
     callback calc-copy();                          // Ctrl+C：复制当前选区
     callback calc-paste();                         // Ctrl+V：粘贴到当前选中格
+    callback calc-cut();                           // Ctrl+X：剪切选中的浮动图形
     callback calc-delete-cell();                   // Delete/Backspace：清空选中格内容（非编辑态）
     callback calc-undo-redo(bool);                 // Ctrl+Z / Ctrl+Shift+Z:Calc撤销/重做(true=redo)
     public function calc-clear-edit-buffer() { cell-edit.text = ""; }
@@ -1528,6 +1553,7 @@ export component AppWindow inherits Window {
     in-out property <bool> calc-obj-chart: false;   // 选中的是图表(显示"图表设计"页签)
     in-out property <bool> calc-obj-shape: false;   // 选中的是图形/文本框(显示"形状格式"页签)
     callback calc-shape-style(string);
+    callback calc-shape-image-fill();
     in-out property <bool> calc-text-visible: false;
     in-out property <string> calc-text-value: "";
     callback calc-obj-text-open();
@@ -1551,23 +1577,11 @@ export component AppWindow inherits Window {
     // 提前排除这块区域，命中则直接return，把事件让给句柄自己的TouchArea。
     in-out property <bool> chart-panel-visible: false;
     in-out property <bool> chart-is-stat: false;   // 统计图:类型/轴标题置灰
-    in-out property <int> chart-kind-index: 2; // 0=Bar 1=HBar 2=Line 3=Pie 4=Scatter 5=Radar
     in-out property <string> chart-title-text: "";
     in-out property <bool> chart-show-legend: true;
     in-out property <bool> chart-show-grid: true;
     in-out property <string> chart-x-axis-label: "";
     in-out property <string> chart-y-axis-label: "";
-    in-out property <string> chart-border-color: "#cccccc";
-    in-out property <color> chart-border-color-brush: #cccccc;  // Rust端解析hex字符串后同步设置，供色块预览
-    in-out property <float> chart-border-width: 1.0;
-    callback chart-style-kind-changed(int);
-    callback chart-style-title-edited(string);
-    callback chart-style-legend-toggled(bool);
-    callback chart-style-grid-toggled(bool);
-    callback chart-style-x-label-edited(string);
-    callback chart-style-y-label-edited(string);
-    callback chart-style-border-color-edited(string);
-    callback chart-style-border-width-edited(float);
     in-out property <string> chart-legend-pos: "";
     in-out property <string> chart-kind-name: "";
     in-out property <string> chart-grouping: "Standard";
@@ -1580,9 +1594,32 @@ export component AppWindow inherits Window {
     in-out property <string> chart-hole-default: "";
     callback chart-patch(string, string);
     in-out property <string> chart-source-text: "";
-    in-out property <bool> chart-overlay: false;   // 透视表面板打开时,图表面板覆盖在其上
     in-out property <bool> chart-source-error: false;
     callback chart-source-edited(string);
+    in-out property <bool> chart-lbl-visible: false;
+    in-out property <string> chart-lbl-title: "";
+    in-out property <string> chart-lbl-x: "";
+    in-out property <string> chart-lbl-y: "";
+    in-out property <string> chart-lbl-gap: "";
+    in-out property <string> chart-lbl-ov: "";
+    in-out property <string> chart-lbl-hole: "";
+    in-out property <bool> chart-src-visible: false;
+    in-out property <string> chart-src-text: "";
+    in-out property <bool> chart-kind-menu-open: false;
+    property <string> chart-kind-pending: "";
+    // 选类型后先让菜单消失,延后一帧再执行(图表重渲染会阻塞界面重绘)
+    chart-kind-timer := Timer {
+        interval: 30ms;
+        running: root.chart-kind-pending != "";
+        triggered => {
+            let k = root.chart-kind-pending;
+            root.chart-kind-pending = "";
+            root.chart-patch("kind", k);
+        }
+    }
+    in-out property <length> chart-kind-menu-x: 0px;
+    in-out property <length> chart-kind-menu-y: 0px;
+    callback chart-labels-confirmed(string, string, string, string, string, string);
     callback chart-panel-delete-clicked();
     callback calc-obj-delete-clicked();
     callback chart-panel-closed();
@@ -2330,6 +2367,39 @@ export component AppWindow inherits Window {
                         fill-menu-open: root.writer-fill-menu-open;
                         line-menu-open: root.writer-line-menu-open;
                         grad-menu-open: root.writer-grad-menu-open;
+                        pat-menu-open: root.writer-pat-menu-open;
+                        tex-menu-open: root.writer-tex-menu-open;
+                        pick-image() => { root.writer-shape-image-fill(); }
+                        request-pat-menu(x, y) => {
+                            if (root.writer-pat-menu-open) {
+                                root.writer-pat-menu-open = false;
+                            } else {
+                                root.writer-pat-menu-x = x;
+                                root.writer-pat-menu-y = y;
+                                root.popup-hover-count = 0;
+                                root.popup-armed = false;
+                                root.writer-pat-menu-open = true;
+                                root.writer-tex-menu-open = false;
+                                root.writer-fill-menu-open = false;
+                                root.writer-line-menu-open = false;
+                                root.writer-grad-menu-open = false;
+                            }
+                        }
+                        request-tex-menu(x, y) => {
+                            if (root.writer-tex-menu-open) {
+                                root.writer-tex-menu-open = false;
+                            } else {
+                                root.writer-tex-menu-x = x;
+                                root.writer-tex-menu-y = y;
+                                root.popup-hover-count = 0;
+                                root.popup-armed = false;
+                                root.writer-tex-menu-open = true;
+                                root.writer-pat-menu-open = false;
+                                root.writer-fill-menu-open = false;
+                                root.writer-line-menu-open = false;
+                                root.writer-grad-menu-open = false;
+                            }
+                        }
                         request-grad-menu(x, y) => {
                             if (root.writer-grad-menu-open) {
                                 root.writer-grad-menu-open = false;
@@ -2392,6 +2462,9 @@ export component AppWindow inherits Window {
                         underline-active: root.calc-underline-active;
                         wrap-active: root.calc-wrap-active;
                         align-h: root.calc-align-h;
+                        copy-clicked() => { root.calc-copy(); }
+                        cut-clicked() => { root.calc-cut(); }
+                        paste-clicked() => { root.calc-paste(); }
                         align-v: root.calc-align-v;
                         action(cmd) => { root.ribbon-action(cmd); }
                         request-color-menu(kind, x, y) => {
@@ -2604,6 +2677,53 @@ export component AppWindow inherits Window {
                         width: parent.width;
                         fill-menu-open: root.shape-fill-menu-open;
                         line-menu-open: root.shape-line-menu-open;
+                        grad-menu-open: root.shape-grad-menu-open;
+                        pat-menu-open: root.shape-pat-menu-open;
+                        tex-menu-open: root.shape-tex-menu-open;
+                        pick-image() => { root.calc-shape-image-fill(); }
+                        request-pat-menu(x, y) => {
+                            if (root.shape-pat-menu-open) {
+                                root.shape-pat-menu-open = false;
+                            } else {
+                                root.shape-pat-menu-x = x;
+                                root.shape-pat-menu-y = y;
+                                root.popup-hover-count = 0;
+                                root.popup-armed = false;
+                                root.shape-pat-menu-open = true;
+                                root.shape-fill-menu-open = false;
+                                root.shape-line-menu-open = false;
+                                root.shape-grad-menu-open = false;
+                                root.shape-tex-menu-open = false;
+                            }
+                        }
+                        request-tex-menu(x, y) => {
+                            if (root.shape-tex-menu-open) {
+                                root.shape-tex-menu-open = false;
+                            } else {
+                                root.shape-tex-menu-x = x;
+                                root.shape-tex-menu-y = y;
+                                root.popup-hover-count = 0;
+                                root.popup-armed = false;
+                                root.shape-tex-menu-open = true;
+                                root.shape-fill-menu-open = false;
+                                root.shape-line-menu-open = false;
+                                root.shape-grad-menu-open = false;
+                                root.shape-pat-menu-open = false;
+                            }
+                        }
+                        request-grad-menu(x, y) => {
+                            if (root.shape-grad-menu-open) {
+                                root.shape-grad-menu-open = false;
+                            } else {
+                                root.shape-grad-menu-x = x;
+                                root.shape-grad-menu-y = y;
+                                root.popup-hover-count = 0;
+                                root.popup-armed = false;
+                                root.shape-grad-menu-open = true;
+                                root.shape-fill-menu-open = false;
+                                root.shape-line-menu-open = false;
+                            }
+                        }
                         apply(s) => { root.calc-shape-style(s); }
                         request-fill-menu(x, y) => {
                             if (root.shape-fill-menu-open) {
@@ -2615,6 +2735,7 @@ export component AppWindow inherits Window {
                                 root.popup-armed = false;
                                 root.shape-fill-menu-open = true;
                                 root.shape-line-menu-open = false;
+                                root.shape-grad-menu-open = false;
                             }
                         }
                         request-line-menu(x, y) => {
@@ -2627,11 +2748,40 @@ export component AppWindow inherits Window {
                                 root.popup-armed = false;
                                 root.shape-line-menu-open = true;
                                 root.shape-fill-menu-open = false;
+                                root.shape-grad-menu-open = false;
                             }
                         }
                     }
                     if root.active-calc-tab == "chart": ChartDesignTab {
                         accent-color: #217346;
+                        show-kind: true;
+                        kind-menu-open: root.chart-kind-menu-open;
+                        request-kind-menu(x, y) => {
+                            if (root.chart-kind-menu-open) {
+                                root.chart-kind-menu-open = false;
+                            } else {
+                                root.chart-kind-menu-x = x;
+                                root.chart-kind-menu-y = y;
+                                root.popup-hover-count = 0;
+                                root.popup-armed = false;
+                                root.chart-kind-menu-open = true;
+                            }
+                        }
+                        show-labels: true;
+                        show-source: true;
+                        open-labels => {
+                            root.chart-lbl-title = root.chart-title-text;
+                            root.chart-lbl-x = root.chart-x-axis-label;
+                            root.chart-lbl-y = root.chart-y-axis-label;
+                            root.chart-lbl-gap = root.chart-gap-width;
+                            root.chart-lbl-ov = root.chart-overlap;
+                            root.chart-lbl-hole = root.chart-hole-size;
+                            root.chart-lbl-visible = true;
+                        }
+                        open-source => {
+                            root.chart-src-text = root.chart-source-text;
+                            root.chart-src-visible = true;
+                        }
                         width: parent.width;
                         show-legend: root.chart-show-legend;
                         show-grid: root.chart-show-grid;
@@ -2673,9 +2823,21 @@ export component AppWindow inherits Window {
                     border-color: #d0d0d0;
 
                     if root.active-impress-tab == "home": ImpressRibbonHome {
+                        request-textbox() => {
+                            root.impress-shape-menu-open = false;
+                            root.impress-draw-line = false;
+                            root.impress-draw-kind = "textbox";
+                        }
+                        request-textbox-v() => {
+                            root.impress-shape-menu-open = false;
+                            root.impress-draw-line = false;
+                            root.impress-draw-kind = "textboxV";
+                        }
                         copy-clicked() => { if (root.impress-sel-id >= 0 && root.impress-text-edit-id < 0) { root.impress-shape-copy(); } }
                         cut-clicked() => { if (root.impress-sel-id >= 0 && root.impress-text-edit-id < 0) { root.impress-shape-cut(); } }
                         paste-clicked() => { if (root.impress-text-edit-id < 0) { root.impress-shape-paste(); } }
+                        slide-hidden: root.impress-hidden-slides[root.impress-current-slide - 1];
+                        hide-slide-clicked() => { root.impress-slide-toggle-hidden(root.impress-current-slide - 1); }
                         text-style(c) => { root.impress-text-style(c); }
                         para-style(c) => { root.impress-para-style(c); }
                         request-list-menu(kind, x, y) => {
@@ -2761,9 +2923,9 @@ export component AppWindow inherits Window {
                     }
                     if root.active-impress-tab == "animation": ImpressRibbonAnimation { width: parent.width; }
                     if root.active-impress-tab == "transition": ImpressRibbonTransition { width: parent.width; }
-                    if root.active-impress-tab == "slideshow": ImpressRibbonSlideShow { width: parent.width; play-from-start() => { root.impress-show-start(false); } play-from-current() => { root.impress-show-start(true); } }
+                    if root.active-impress-tab == "slideshow": ImpressRibbonSlideShow { width: parent.width; play-from-start() => { root.impress-show-start(false); } play-from-current() => { root.impress-show-start(true); } slide-hidden: root.impress-hidden-slides[root.impress-current-slide - 1]; hide-slide-clicked() => { root.impress-slide-toggle-hidden(root.impress-current-slide - 1); } }
                     if root.active-impress-tab == "design": ImpressRibbonDesign { width: parent.width; open-menu: root.impress-bgc-menu-open ? "bgc" : root.impress-bgg-menu-open ? "bgg" : root.impress-bgp-menu-open ? "bgp" : root.impress-bgt-menu-open ? "bgt" : ""; apply(s) => { root.impress-style(s); } pick-image() => { root.impress-bg-image(); } request-menu(k, x, y) => { root.popup-hover-count = 0; root.popup-armed = false; if ((k == "bgc" && root.impress-bgc-menu-open) || (k == "bgg" && root.impress-bgg-menu-open) || (k == "bgp" && root.impress-bgp-menu-open) || (k == "bgt" && root.impress-bgt-menu-open)) { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; } else { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; if (k == "bgc") { root.impress-bgc-menu-x = x; root.impress-bgc-menu-y = y; root.impress-bgc-menu-open = true; } if (k == "bgg") { root.impress-bgg-menu-x = x; root.impress-bgg-menu-y = y; root.impress-bgg-menu-open = true; } if (k == "bgp") { root.impress-bgp-menu-x = x; root.impress-bgp-menu-y = y; root.impress-bgp-menu-open = true; } if (k == "bgt") { root.impress-bgt-menu-x = x; root.impress-bgt-menu-y = y; root.impress-bgt-menu-open = true; } } } }
-                    if root.active-impress-tab == "shape": ImpressRibbonShapeFormat { width: parent.width; fill-menu-open: root.impress-fill-menu-open; line-menu-open: root.impress-line-menu-open; grad-menu-open: root.impress-grad-menu-open; pat-menu-open: root.impress-pat-menu-open; request-fill-menu(x, y) => { if (root.impress-fill-menu-open) { root.impress-fill-menu-open = false; } else { root.impress-fill-menu-x = x; root.impress-fill-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-fill-menu-open = true; root.impress-line-menu-open = false; root.impress-grad-menu-open = false; root.impress-pat-menu-open = false; } } request-line-menu(x, y) => { if (root.impress-line-menu-open) { root.impress-line-menu-open = false; } else { root.impress-line-menu-x = x; root.impress-line-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-line-menu-open = true; root.impress-fill-menu-open = false; root.impress-grad-menu-open = false; root.impress-pat-menu-open = false; } } request-grad-menu(x, y) => { if (root.impress-grad-menu-open) { root.impress-grad-menu-open = false; } else { root.impress-grad-menu-x = x; root.impress-grad-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-grad-menu-open = true; root.impress-fill-menu-open = false; root.impress-line-menu-open = false; root.impress-pat-menu-open = false; } } request-pat-menu(x, y) => { if (root.impress-pat-menu-open) { root.impress-pat-menu-open = false; } else { root.impress-pat-menu-x = x; root.impress-pat-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-pat-menu-open = true; root.impress-fill-menu-open = false; root.impress-line-menu-open = false; root.impress-grad-menu-open = false; } } zorder(op) => { root.impress-zorder(op); } apply(s) => { root.impress-style(s); } open-gradient() => { root.impress-grad-target = "shape"; root.impress-grad-visible = true; } open-color(t) => { root.impress-color-target = t; root.impress-color-visible = true; } }
+                    if root.active-impress-tab == "shape": ImpressRibbonShapeFormat { width: parent.width; pick-shape-image() => { root.impress-shape-image-fill(); } tex-menu-open: root.impress-tex-menu-open; fill-menu-open: root.impress-fill-menu-open; line-menu-open: root.impress-line-menu-open; grad-menu-open: root.impress-grad-menu-open; pat-menu-open: root.impress-pat-menu-open; request-fill-menu(x, y) => { if (root.impress-fill-menu-open) { root.impress-fill-menu-open = false; } else { root.impress-tex-menu-open = false; root.impress-fill-menu-x = x; root.impress-fill-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-fill-menu-open = true; root.impress-line-menu-open = false; root.impress-grad-menu-open = false; root.impress-pat-menu-open = false; } } request-line-menu(x, y) => { if (root.impress-line-menu-open) { root.impress-line-menu-open = false; } else { root.impress-tex-menu-open = false; root.impress-line-menu-x = x; root.impress-line-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-line-menu-open = true; root.impress-fill-menu-open = false; root.impress-grad-menu-open = false; root.impress-pat-menu-open = false; } } request-grad-menu(x, y) => { if (root.impress-grad-menu-open) { root.impress-grad-menu-open = false; } else { root.impress-tex-menu-open = false; root.impress-grad-menu-x = x; root.impress-grad-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-grad-menu-open = true; root.impress-fill-menu-open = false; root.impress-line-menu-open = false; root.impress-pat-menu-open = false; } } request-tex-menu(x, y) => { if (root.impress-tex-menu-open) { root.impress-tex-menu-open = false; } else { root.impress-tex-menu-x = x; root.impress-tex-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-tex-menu-open = true; root.impress-fill-menu-open = false; root.impress-line-menu-open = false; root.impress-grad-menu-open = false; root.impress-pat-menu-open = false; } } request-pat-menu(x, y) => { if (root.impress-pat-menu-open) { root.impress-pat-menu-open = false; } else { root.impress-tex-menu-open = false; root.impress-pat-menu-x = x; root.impress-pat-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-pat-menu-open = true; root.impress-fill-menu-open = false; root.impress-line-menu-open = false; root.impress-grad-menu-open = false; } } zorder(op) => { root.impress-zorder(op); } apply(s) => { root.impress-style(s); } open-gradient() => { root.impress-grad-target = "shape"; root.impress-grad-visible = true; } open-color(t) => { root.impress-color-target = t; root.impress-color-visible = true; } }
                     if root.active-impress-tab == "chart": ChartDesignTab {
                         accent-color: #c43e1b;
                         width: parent.width;
@@ -2778,7 +2940,7 @@ export component AppWindow inherits Window {
                     }
                     if root.active-impress-tab == "review": ImpressRibbonReview { width: parent.width; }
                     if root.active-impress-tab == "view": ImpressRibbonView { width: parent.width; request-master() => { root.impress-master-mode = true; root.active-impress-tab = "master"; root.impress-master-enter(); } }
-                    if root.active-impress-tab == "master": ImpressRibbonMaster { width: parent.width; can-delete: root.impress-master-can-delete; rename-layout => { root.impress-master-rename-open(); } insert-placeholder => { root.impress-master-ph-open(); } duplicate-layout() => { root.impress-master-duplicate-layout(); } delete-layout() => { root.impress-master-delete-layout(); } insert-image() => { root.impress-insert-image-clicked(); } bg-image() => { root.impress-bg-image(); } open-menu: root.impress-bgc-menu-open ? "bgc" : root.impress-bgg-menu-open ? "bgg" : root.impress-bgp-menu-open ? "bgp" : root.impress-bgt-menu-open ? "bgt" : ""; request-menu(k, x, y) => { root.popup-hover-count = 0; root.popup-armed = false; if ((k == "bgc" && root.impress-bgc-menu-open) || (k == "bgg" && root.impress-bgg-menu-open) || (k == "bgp" && root.impress-bgp-menu-open) || (k == "bgt" && root.impress-bgt-menu-open)) { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; } else { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; if (k == "bgc") { root.impress-bgc-menu-x = x; root.impress-bgc-menu-y = y; root.impress-bgc-menu-open = true; } if (k == "bgg") { root.impress-bgg-menu-x = x; root.impress-bgg-menu-y = y; root.impress-bgg-menu-open = true; } if (k == "bgp") { root.impress-bgp-menu-x = x; root.impress-bgp-menu-y = y; root.impress-bgp-menu-open = true; } if (k == "bgt") { root.impress-bgt-menu-x = x; root.impress-bgt-menu-y = y; root.impress-bgt-menu-open = true; } } } apply(s) => { root.impress-style(s); } open-gradient() => { root.impress-grad-target = "bg"; root.impress-grad-visible = true; } open-color(t) => { root.impress-color-target = t; root.impress-color-visible = true; } close() => { root.impress-master-mode = false; root.active-impress-tab = "home"; root.impress-master-close(); } }
+                    if root.active-impress-tab == "master": ImpressRibbonMaster { width: parent.width; can-delete: root.impress-master-can-delete; has-sel: root.impress-sel-id >= 0; font-name: root.impress-font-name; font-size-text: root.impress-font-size-text; request-font-menu(x, y) => { root.ribbon-action("writer.font_list"); root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; root.color-menu-kind = ""; root.size-menu-open = false; root.font-menu-open = !root.font-menu-open; root.popup-hover-count = 0; root.popup-armed = false; root.font-menu-x = x; root.font-menu-y = y; } request-size-menu(x, y) => { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; root.color-menu-kind = ""; root.font-menu-open = false; root.size-menu-open = !root.size-menu-open; root.popup-hover-count = 0; root.popup-armed = false; root.size-menu-x = x; root.size-menu-y = y; } text-style(c) => { root.impress-text-style(c); } para-style(c) => { root.impress-para-style(c); } request-color-menu(kind, x, y) => { root.color-menu-kind = root.color-menu-kind == kind ? "" : kind; root.font-menu-open = false; root.size-menu-open = false; root.num-menu-open = false; root.border-menu-open = false; root.cf-menu-open = false; root.style-menu-open = false; root.tstyle-menu-open = false; root.fn-menu-open = false; root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; root.popup-hover-count = 0; root.popup-armed = false; root.color-menu-x = x; root.color-menu-y = y; } rename-layout => { root.impress-master-rename-open(); } duplicate-layout() => { root.impress-master-duplicate-layout(); } delete-layout() => { root.impress-master-delete-layout(); } insert-image() => { root.impress-insert-image-clicked(); } bg-image() => { root.impress-bg-image(); } open-menu: root.impress-php-menu-open ? "php" : root.impress-bgc-menu-open ? "bgc" : root.impress-bgg-menu-open ? "bgg" : root.impress-bgp-menu-open ? "bgp" : root.impress-bgt-menu-open ? "bgt" : ""; request-menu(k, x, y) => { root.popup-hover-count = 0; root.popup-armed = false; if ((k == "bgc" && root.impress-bgc-menu-open) || (k == "bgg" && root.impress-bgg-menu-open) || (k == "bgp" && root.impress-bgp-menu-open) || (k == "bgt" && root.impress-bgt-menu-open) || (k == "php" && root.impress-php-menu-open)) { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; } else { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; if (k == "bgc") { root.impress-bgc-menu-x = x; root.impress-bgc-menu-y = y; root.impress-bgc-menu-open = true; } if (k == "bgg") { root.impress-bgg-menu-x = x; root.impress-bgg-menu-y = y; root.impress-bgg-menu-open = true; } if (k == "bgp") { root.impress-bgp-menu-x = x; root.impress-bgp-menu-y = y; root.impress-bgp-menu-open = true; } if (k == "bgt") { root.impress-bgt-menu-x = x; root.impress-bgt-menu-y = y; root.impress-bgt-menu-open = true; } if (k == "php") { root.impress-php-menu-x = x; root.impress-php-menu-y = y; root.impress-php-menu-open = true; } } } apply(s) => { root.impress-style(s); } open-gradient() => { root.impress-grad-target = "bg"; root.impress-grad-visible = true; } open-color(t) => { root.impress-color-target = t; root.impress-color-visible = true; } close() => { root.impress-master-mode = false; root.active-impress-tab = "home"; root.impress-master-close(); } }
                 }
             }
         }
@@ -2796,7 +2958,7 @@ export component AppWindow inherits Window {
         popup-close-timer := Timer {
             // 未进入过浮层：2s 宽限（点开后一直没动也会收起）；进入过浮层后离开：500ms
             interval: root.popup-armed ? 500ms : 2s;
-            running: (root.color-menu-kind != "" || root.font-menu-open || root.size-menu-open || root.num-menu-open || root.border-menu-open || root.cf-menu-open || root.df-menu-open || root.stat-menu-open || root.style-menu-open || root.tstyle-menu-open || root.fn-menu-open || root.list-menu-kind != "" || root.wstyle-menu-open || root.shape-fill-menu-open || root.shape-line-menu-open || root.writer-fill-menu-open || root.writer-line-menu-open || root.impress-fill-menu-open || root.impress-line-menu-open || root.impress-grad-menu-open || root.impress-pat-menu-open || root.impress-bgc-menu-open || root.impress-bgg-menu-open || root.impress-bgp-menu-open || root.impress-bgt-menu-open || root.impress-shape-menu-open || root.calc-shape-menu-open || root.writer-shape-menu-open || root.writer-grad-menu-open)
+            running: (root.color-menu-kind != "" || root.font-menu-open || root.size-menu-open || root.num-menu-open || root.border-menu-open || root.cf-menu-open || root.df-menu-open || root.stat-menu-open || root.style-menu-open || root.tstyle-menu-open || root.fn-menu-open || root.list-menu-kind != "" || root.wstyle-menu-open || root.shape-fill-menu-open || root.shape-line-menu-open || root.shape-grad-menu-open || root.shape-pat-menu-open || root.shape-tex-menu-open || root.writer-fill-menu-open || root.writer-line-menu-open || root.writer-pat-menu-open || root.writer-tex-menu-open || root.impress-fill-menu-open || root.impress-line-menu-open || root.impress-grad-menu-open || root.impress-pat-menu-open || root.impress-tex-menu-open || root.impress-bgc-menu-open || root.impress-bgg-menu-open || root.impress-bgp-menu-open || root.impress-bgt-menu-open || root.impress-php-menu-open || root.impress-shape-menu-open || root.calc-shape-menu-open || root.writer-shape-menu-open || root.writer-grad-menu-open || root.chart-kind-menu-open)
                 && root.popup-hover-count <= 0;
             triggered => {
                 root.color-menu-kind = "";
@@ -2815,17 +2977,25 @@ export component AppWindow inherits Window {
                 root.stat-menu-open = false;
                 root.shape-fill-menu-open = false;
                 root.shape-line-menu-open = false;
+                root.shape-grad-menu-open = false;
+                root.shape-pat-menu-open = false;
+                root.shape-tex-menu-open = false;
+                root.chart-kind-menu-open = false;
                 root.writer-fill-menu-open = false;
                 root.writer-line-menu-open = false;
                 root.writer-grad-menu-open = false;
+                root.writer-pat-menu-open = false;
+                root.writer-tex-menu-open = false;
                 root.impress-fill-menu-open = false;
                 root.impress-line-menu-open = false;
                 root.impress-grad-menu-open = false;
                 root.impress-pat-menu-open = false;
+                root.impress-tex-menu-open = false;
                 root.impress-bgc-menu-open = false;
                 root.impress-bgg-menu-open = false;
                 root.impress-bgp-menu-open = false;
                 root.impress-bgt-menu-open = false;
+                root.impress-php-menu-open = false;
                 root.impress-shape-menu-open = false;
                 root.calc-shape-menu-open = false;
                 root.writer-shape-menu-open = false;
@@ -3064,6 +3234,28 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        if root.chart-kind-menu-open : Rectangle {
+            z: 150;
+            height: 0px;
+            width: 100%;
+            ChartKindMenu {
+                x: -parent.absolute-position.x;
+                y: -parent.absolute-position.y;
+                width: root.width;
+                height: root.height;
+                px: root.chart-kind-menu-x;
+                py: root.chart-kind-menu-y;
+                current: root.chart-kind-name;
+                dismiss => { root.chart-kind-menu-open = false; }
+                hover-changed(h) => { root.popup-hover-changed(h); }
+                pick(name) => {
+                    root.chart-kind-menu-open = false;
+                    root.popup-hover-count = 0;
+                    root.popup-armed = false;
+                    root.chart-kind-pending = name;
+                }
+            }
+        }
         if root.calc-shape-menu-open : Rectangle {
             z: 150;
             height: 0px;
@@ -3102,6 +3294,73 @@ export component AppWindow inherits Window {
                 hover-changed(h) => { root.popup-hover-changed(h); }
                 picked(s) => {
                     root.shape-fill-menu-open = false;
+                    root.calc-shape-style(s);
+                }
+            }
+        }
+        if root.shape-grad-menu-open : Rectangle {
+            z: 150;
+            height: 0px;
+            width: 100%;
+            RibbonFillMenu {
+                x: -parent.absolute-position.x;
+                y: -parent.absolute-position.y;
+                width: root.width;
+                height: root.height;
+                px: root.shape-grad-menu-x;
+                py: root.shape-grad-menu-y;
+                show-colors: false;
+                show-other: false;
+                show-gradients: true;
+                accent-color: #217346;
+                hover-changed(h) => { root.popup-hover-changed(h); }
+                picked(s) => {
+                    root.shape-grad-menu-open = false;
+                    root.calc-shape-style(s);
+                }
+            }
+        }
+        if root.shape-pat-menu-open : Rectangle {
+            z: 150;
+            height: 0px;
+            width: 100%;
+            RibbonFillMenu {
+                x: -parent.absolute-position.x;
+                y: -parent.absolute-position.y;
+                width: root.width;
+                height: root.height;
+                px: root.shape-pat-menu-x;
+                py: root.shape-pat-menu-y;
+                show-colors: false;
+                show-other: false;
+                show-patterns: true;
+                accent-color: #217346;
+                hover-changed(h) => { root.popup-hover-changed(h); }
+                pattern-picked(name) => {
+                    root.shape-pat-menu-open = false;
+                    root.calc-shape-style("fillj:{\"type\":\"pattern\",\"preset\":\"" + name + "\"}");
+                }
+            }
+        }
+        if root.shape-tex-menu-open : Rectangle {
+            z: 150;
+            height: 0px;
+            width: 100%;
+            RibbonFillMenu {
+                x: -parent.absolute-position.x;
+                y: -parent.absolute-position.y;
+                width: root.width;
+                height: root.height;
+                px: root.shape-tex-menu-x;
+                py: root.shape-tex-menu-y;
+                show-colors: false;
+                show-other: false;
+                show-textures: true;
+                texture-prefix: "fillj";
+                accent-color: #217346;
+                hover-changed(h) => { root.popup-hover-changed(h); }
+                picked(s) => {
+                    root.shape-tex-menu-open = false;
                     root.calc-shape-style(s);
                 }
             }
@@ -3224,6 +3483,34 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        if root.impress-tex-menu-open : Rectangle {
+            z: 150;
+            height: 0px;
+            width: 100%;
+            RibbonFillMenu {
+                x: -parent.absolute-position.x;
+                y: -parent.absolute-position.y;
+                width: root.width;
+                height: root.height;
+                px: root.impress-tex-menu-x;
+                py: root.impress-tex-menu-y;
+                show-colors: false;
+                show-other: false;
+                show-textures: true;
+                texture-prefix: "fillj";
+                accent-color: #c43e1b;
+                hover-changed(h) => { root.popup-hover-changed(h); }
+                more-textures() => {
+                    root.impress-tex-menu-open = false;
+                    root.impress-texture-target = "shape";
+                    root.impress-texture-visible = true;
+                }
+                picked(s) => {
+                    root.impress-tex-menu-open = false;
+                    root.impress-style(s);
+                }
+            }
+        }
         if root.impress-bgc-menu-open : Rectangle {
             z: 150;
             height: 0px;
@@ -3305,7 +3592,54 @@ export component AppWindow inherits Window {
                 show-other: false;
                 show-textures: true;
                 picked(s) => { root.impress-bgt-menu-open = false; root.impress-style(s); }
-                more-textures() => { root.impress-bgt-menu-open = false; root.impress-texture-visible = true; }
+                more-textures() => { root.impress-bgt-menu-open = false; root.impress-texture-target = "bg"; root.impress-texture-visible = true; }
+            }
+        }
+        if root.impress-php-menu-open : Rectangle {
+            z: 150;
+            height: 0px;
+            width: 100%;
+            Rectangle {
+                x: root.impress-php-menu-x - parent.absolute-position.x;
+                y: root.impress-php-menu-y - parent.absolute-position.y;
+                width: 150px;
+                height: 9 * 28px + 8px;
+                background: #ffffff;
+                border-width: 1px;
+                border-color: #d0d0d0;
+                border-radius: 4px;
+                for item[i] in [
+                    { key: "title", label: @tr("标题") },
+                    { key: "body", label: @tr("正文") },
+                    { key: "date", label: @tr("日期") },
+                    { key: "footer", label: @tr("页脚") },
+                    { key: "slide_number", label: @tr("页码") },
+                    { key: "content", label: @tr("内容") },
+                    { key: "picture", label: @tr("图片") },
+                    { key: "chart", label: @tr("图表") },
+                    { key: "table", label: @tr("表格") },
+                ] : Rectangle {
+                    x: 4px;
+                    y: 4px + i * 28px;
+                    width: parent.width - 8px;
+                    height: 28px;
+                    border-radius: 3px;
+                    background: php-ta.has-hover ? #e8e8e8 : transparent;
+                    Text {
+                        x: 10px;
+                        text: item.label;
+                        font-size: 12px;
+                        color: #222222;
+                        vertical-alignment: center;
+                    }
+                    php-ta := TouchArea {
+                        changed has-hover => { root.popup-hover-changed(php-ta.has-hover); }
+                        clicked => {
+                            root.impress-php-menu-open = false;
+                            root.impress-master-ph-apply(item.key);
+                        }
+                    }
+                }
             }
         }
         if root.impress-line-menu-open : Rectangle {
@@ -3379,6 +3713,49 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        if root.writer-pat-menu-open : Rectangle {
+            z: 150;
+            height: 0px;
+            width: 100%;
+            RibbonFillMenu {
+                x: -parent.absolute-position.x;
+                y: -parent.absolute-position.y;
+                width: root.width;
+                height: root.height;
+                px: root.writer-pat-menu-x;
+                py: root.writer-pat-menu-y;
+                show-colors: false;
+                show-other: false;
+                show-patterns: true;
+                hover-changed(h) => { root.popup-hover-changed(h); }
+                pattern-picked(name) => {
+                    root.writer-pat-menu-open = false;
+                    root.writer-shape-style("fillj:{\"type\":\"pattern\",\"preset\":\"" + name + "\"}");
+                }
+            }
+        }
+        if root.writer-tex-menu-open : Rectangle {
+            z: 150;
+            height: 0px;
+            width: 100%;
+            RibbonFillMenu {
+                x: -parent.absolute-position.x;
+                y: -parent.absolute-position.y;
+                width: root.width;
+                height: root.height;
+                px: root.writer-tex-menu-x;
+                py: root.writer-tex-menu-y;
+                show-colors: false;
+                show-other: false;
+                show-textures: true;
+                texture-prefix: "fillj";
+                hover-changed(h) => { root.popup-hover-changed(h); }
+                picked(s) => {
+                    root.writer-tex-menu-open = false;
+                    root.writer-shape-style(s);
+                }
+            }
+        }
         if root.writer-line-menu-open : Rectangle {
             z: 150;
             height: 0px;
@@ -3435,12 +3812,14 @@ export component AppWindow inherits Window {
                 height: root.height;
                 px: root.impress-slide-menu-x;
                 py: root.impress-slide-menu-y;
+                hidden-now: root.impress-hidden-slides[root.impress-slide-menu-idx];
                 dismiss => { root.impress-slide-menu-open = false; }
                 pick(op) => {
                     root.impress-slide-menu-open = false;
                     if (op == "new") { root.impress-slide-new(); }
                     else if (op == "dup") { root.impress-slide-duplicate(root.impress-slide-menu-idx); }
                     else if (op == "del") { root.impress-slide-delete(root.impress-slide-menu-idx); }
+                    else if (op == "hide") { root.impress-slide-toggle-hidden(root.impress-slide-menu-idx); }
                 }
             }
         }
@@ -4919,6 +5298,11 @@ export component AppWindow inherits Window {
                             }
                         }
                         scroll-event(e) => {
+                            // ROE-MOD(v369): Writer 普通滚轮自己算位移,倍数 2.5 可调(Slint 默认步长太小)
+                            if (!e.modifiers.control && !e.modifiers.shift && e.delta-y != 0) {
+                                writer-flick.viewport-y = min(0px, max(-(writer-flick.viewport-height - writer-flick.height), writer-flick.viewport-y + e.delta-y * 2.5));
+                                return accept;
+                            }
                             if (e.modifiers.control && e.delta-y != 0) {
                                 root.writer-wheel-zoom(e.delta-y / 1px, self.mouse-y / 1px / root.writer-scale);
                                 return accept;
@@ -5505,6 +5889,10 @@ export component AppWindow inherits Window {
                                                 root.calc-paste();
                                                 return accept;
                                             }
+                                            if e.text == "x" || e.text == "X" {
+                                                root.calc-cut();
+                                                return accept;
+                                            }
                                         }
                                         if e.text == Key.Delete || e.text == Key.Backspace {
                                             if root.slicer-selected-id >= 0 {
@@ -5833,15 +6221,7 @@ export component AppWindow inherits Window {
                         border-color: #808080;
                         border-width: 1px;
                         z: 58;
-                        Text {
-                            text: "▾";
-                            font-size: 10px;
-                            color: #404040;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                            width: parent.width;
-                            height: parent.height;
-                        }
+                        DropArrow { arrow-color: #404040; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
                         dv-list-btn-touch := TouchArea {
                             width: parent.width;
                             height: parent.height;
@@ -6121,48 +6501,10 @@ export component AppWindow inherits Window {
                         border-radius: 4px;
                         background: pivot-close-ta.has-hover ? #e8e8e8 : transparent;
                         Text { text: "✕"; font-size: 12px; color: #555555; horizontal-alignment: center; vertical-alignment: center; }
-                        pivot-close-ta := TouchArea { clicked => { root.sidebar-kind = "none"; } }
+                        pivot-close-ta := TouchArea { clicked => { root.sidebar-kind = "none"; root.pivot-dismissed = true; } }
                     }
                 }
 
-            if root.sidebar-kind == "chart" || (root.chart-overlay && root.sidebar-kind == "pivot") : SidebarHost {
-                x: parent.width - self.width - 4px;
-                y: 4px;
-                height: parent.height - 8px;
-
-                ChartSidebar {
-                    x: 0px; y: 0px;
-                    width: parent.width;
-                    height: parent.height;
-                    is-stat: root.chart-is-stat;
-                    chart-kind-index: root.chart-kind-index;
-                    title-text: root.chart-title-text;
-                    show-legend: root.chart-show-legend;
-                    show-grid: root.chart-show-grid;
-                    x-axis-label: root.chart-x-axis-label;
-                    y-axis-label: root.chart-y-axis-label;
-                    kind-name: root.chart-kind-name;
-                    gap-width: root.chart-gap-width;
-                    overlap: root.chart-overlap;
-                    hole-size: root.chart-hole-size;
-                    gap-default: root.chart-gap-default;
-                    overlap-default: root.chart-overlap-default;
-                    grouping: root.chart-grouping;
-                    hole-default: root.chart-hole-default;
-                    patch(k, v) => { root.chart-patch(k, v); }
-                    source-visible: !root.chart-is-stat;
-                    source-text: root.chart-source-text;
-                    source-error: root.chart-source-error;
-                    source-edited(v) => { root.chart-source-edited(v); }
-                    kind-changed(v) => { root.chart-kind-index = v; root.chart-style-kind-changed(v); }
-                    title-edited(v) => { root.chart-title-text = v; root.chart-style-title-edited(v); }
-                    legend-toggled(v) => { root.chart-show-legend = v; root.chart-style-legend-toggled(v); }
-                    grid-toggled(v) => { root.chart-show-grid = v; root.chart-style-grid-toggled(v); }
-                    x-label-edited(v) => { root.chart-x-axis-label = v; root.chart-style-x-label-edited(v); }
-                    y-label-edited(v) => { root.chart-y-axis-label = v; root.chart-style-y-label-edited(v); }
-                    closed => { root.chart-overlay = false; if root.sidebar-kind == "chart" { root.sidebar-kind = "none"; } }
-                }
-            }
             }
             Rectangle {
                 visible: root.doc-type == "impress";
@@ -6292,6 +6634,28 @@ export component AppWindow inherits Window {
                                     image-fit: contain;
                                     image-rendering: pixelated;
                                 }
+                                // v394: 隐藏页:整体淡化 + 右下角"隐藏"小标
+                                if slide-idx < root.impress-hidden-slides.length && root.impress-hidden-slides[slide-idx] : Rectangle {
+                                    x: 0px; y: 0px;
+                                    width: parent.width;
+                                    height: parent.height;
+                                    background: #ffffffb0;
+                                    Rectangle {
+                                        x: parent.width - self.width - 4px;
+                                        y: parent.height - self.height - 4px;
+                                        width: hide-tag.width + 8px;
+                                        height: hide-tag.height + 4px;
+                                        background: #555555d0;
+                                        border-radius: 3px;
+                                        hide-tag := Text {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            text: @tr("隐藏");
+                                            color: #ffffff;
+                                            font-size: 10px;
+                                        }
+                                    }
+                                }
                                 // 页码角标：左上角小圆角矩形叠加在缩略图上，始终显示（不论图是否已渲染出来）
                                 Rectangle {
                                     x: 4px; y: 4px;
@@ -6384,6 +6748,8 @@ impress-pan := Rectangle {
                         // Impress 键盘焦点接收者（不可见）：Ctrl+Z / Ctrl+Shift+Z
                         impress-focus := FocusScope {
                             x: 0px; y: 0px; width: parent.width; height: parent.height;
+                            property <int> focus-tick: root.impress-focus-tick;
+                            changed focus-tick => { self.focus(); }
                             init => { self.focus(); }
                             key-pressed(e) => {
                                 if (e.text == Key.Escape && root.impress-text-edit-id >= 0) {
@@ -6498,11 +6864,9 @@ accept
                             right-clicked(x, y, hit) => {
                                 impress-focus.focus();
                                 if (!hit) { root.impress-canvas-clicked(x / root.impress-scale, y / root.impress-scale); }
-                                if (root.impress-sel-id >= 0) {
-                                    root.impress-menu-x = x;
-                                    root.impress-menu-y = y;
-                                    root.impress-menu-open = true;
-                                }
+                                root.impress-menu-x = x;
+                                root.impress-menu-y = y;
+                                root.impress-menu-open = true;
                             }
                             drag-ended => { root.impress-text-selecting = false; root.impress-drag-ended(); }
                         }
@@ -6549,11 +6913,9 @@ accept
                             right-clicked(x, y, hit) => {
                                 impress-focus.focus();
                                 if (!hit) { root.impress-canvas-clicked(x / root.impress-scale, y / root.impress-scale); }
-                                if (root.impress-sel-id >= 0) {
-                                    root.impress-menu-x = x;
-                                    root.impress-menu-y = y;
-                                    root.impress-menu-open = true;
-                                }
+                                root.impress-menu-x = x;
+                                root.impress-menu-y = y;
+                                root.impress-menu-open = true;
                             }
                             drag-ended => { root.impress-line-drag-ended(); }
                         }
@@ -6563,7 +6925,7 @@ accept
                             y: (parent.height - root.impress-canvas-height-pt * root.impress-scale * 1px) / 2;
                             width: root.impress-canvas-width-pt * root.impress-scale * 1px;
                             height: root.impress-canvas-height-pt * root.impress-scale * 1px;
-                            active: root.impress-text-edit-id >= 0 && root.impress-current-slide - 1 == root.impress-text-edit-slide;
+                            active: root.impress-text-edit-id >= 0 && (root.impress-master-mode || root.impress-current-slide - 1 == root.impress-text-edit-slide);
                             obj-x: root.impress-sel-x * root.impress-scale;
                             obj-y: root.impress-sel-y * root.impress-scale;
                             obj-w: root.impress-sel-w * root.impress-scale;
@@ -6576,7 +6938,7 @@ accept
                             y: (parent.height - root.impress-canvas-height-pt * root.impress-scale * 1px) / 2;
                             width: root.impress-canvas-width-pt * root.impress-scale * 1px;
                             height: root.impress-canvas-height-pt * root.impress-scale * 1px;
-                            active: root.impress-text-edit-id >= 0 && root.impress-text-caret-ok && root.impress-current-slide - 1 == root.impress-text-edit-slide;
+                            active: root.impress-text-edit-id >= 0 && root.impress-text-caret-ok && (root.impress-master-mode || root.impress-current-slide - 1 == root.impress-text-edit-slide);
                             cur-x: root.impress-text-caret-x * root.impress-scale;
                             cur-y: root.impress-text-caret-y * root.impress-scale;
                             cur-h: root.impress-text-caret-h * root.impress-scale;
@@ -6648,11 +7010,17 @@ accept
                             open: root.impress-menu-open;
                             px: root.impress-menu-x;
                             py: root.impress-menu-y;
+                            can-copy: root.impress-sel-id >= 0 && root.impress-text-edit-id < 0;
+                            can-paste: root.impress-text-edit-id < 0;
+                            can-order: root.impress-sel-id >= 0;
                             dismiss => { root.impress-menu-open = false; }
                             pick(op) => {
                                 root.impress-menu-open = false;
                                 impress-focus.focus();
-                                root.impress-zorder(op);
+                                if (op == "cut") { root.impress-shape-cut(); }
+                                else if (op == "copy") { root.impress-shape-copy(); }
+                                else if (op == "paste") { root.impress-shape-paste(); }
+                                else { root.impress-zorder(op); }
  }
  }
  } // 闭合 impress-pan 平移容器
@@ -7077,7 +7445,7 @@ accept
     }
     // AiPanel 浮层:右侧固定,顶边对齐 Ribbon 下沿(标题栏36 + tab栏 + 功能区88),启动页不显示
     AiPanel {
-        visible: root.ai-panel-visible && !root.show-start-page && root.sidebar-kind != "pivot" && root.sidebar-kind != "chart";
+        visible: root.ai-panel-visible && !root.show-start-page && root.sidebar-kind != "pivot";
         x: parent.width - self.width;
         y: 36px + root.tabbar-height() + 88px;
         height: parent.height - self.y;
@@ -7307,6 +7675,38 @@ accept
         closed => { root.chain-visible = false; }
     }
 
+    ChartLabelsDialog {
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+        visible-dialog <=> root.chart-lbl-visible;
+        title-text <=> root.chart-lbl-title;
+        x-text <=> root.chart-lbl-x;
+        y-text <=> root.chart-lbl-y;
+        gap-text <=> root.chart-lbl-gap;
+        ov-text <=> root.chart-lbl-ov;
+        hole-text <=> root.chart-lbl-hole;
+        is-stat: root.chart-is-stat;
+        kind-name: root.chart-kind-name;
+        is-stacked: root.chart-grouping != "Standard";
+        gap-default: root.chart-gap-default;
+        overlap-default: root.chart-overlap-default;
+        hole-default: root.chart-hole-default;
+        confirmed => {
+            root.chart-lbl-visible = false;
+            root.chart-labels-confirmed(root.chart-lbl-title, root.chart-lbl-x, root.chart-lbl-y, root.chart-lbl-gap, root.chart-lbl-ov, root.chart-lbl-hole);
+        }
+        cancelled => { root.chart-lbl-visible = false; }
+    }
+    ChartSourceDialog {
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+        visible-dialog <=> root.chart-src-visible;
+        source-text <=> root.chart-src-text;
+        source-error: root.chart-source-error;
+        confirmed => {
+            root.chart-src-visible = false;
+            root.chart-source-edited(root.chart-src-text);
+        }
+        cancelled => { root.chart-src-visible = false; }
+    }
     ChartDataDialog {
         x: 0px; y: 0px; width: parent.width; height: parent.height;
         visible-dialog <=> root.chart-dlg-visible;
@@ -7362,18 +7762,6 @@ accept
             root.ribbon-action("writer.comment_apply");
         }
         cancelled => { root.cm-dlg-visible = false; root.cm-dlg-edit-id = -1; root.cm-dlg-reply-to = -1; root.cm-dlg-title = "新建批注"; }
-    }
-    ImpressPlaceholderDialog {
-        x: 0px; y: 0px; width: parent.width; height: parent.height;
-        visible-dialog <=> root.impress-ph-visible;
-        has-title: root.impress-ph-has-title;
-        has-body: root.impress-ph-has-body;
-        has-date: root.impress-ph-has-date;
-        has-footer: root.impress-ph-has-footer;
-        has-num: root.impress-ph-has-num;
-        kind <=> root.impress-ph-kind;
-        confirmed => { root.impress-ph-visible = false; if (root.impress-ph-kind != "") { root.impress-master-ph-apply(root.impress-ph-kind); } }
-        cancelled => { root.impress-ph-visible = false; }
     }
     CalcTextDialog {
         x: 0px; y: 0px; width: parent.width; height: parent.height;
@@ -7469,7 +7857,7 @@ accept
         name <=> root.impress-texture-name;
         confirmed => {
             root.impress-texture-visible = false;
-            root.impress-style("bgj:{\"type\":\"texture\",\"name\":\"" + root.impress-texture-name + "\"}");
+            root.impress-style((root.impress-texture-target == "shape" ? "fillj" : "bgj") + ":{\"type\":\"texture\",\"name\":\"" + root.impress-texture-name + "\"}");
         }
         cancelled => { root.impress-texture-visible = false; }
     }

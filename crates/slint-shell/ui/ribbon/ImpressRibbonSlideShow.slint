@@ -5,6 +5,8 @@ import { RibbonBigButton } from "RibbonBigButton.slint";
 export component ImpressRibbonSlideShow inherits Rectangle {
     callback play-from-start();
     callback play-from-current();
+    callback hide-slide-clicked();
+    in property <bool> slide-hidden: false;
     height: 88px;
     background: white;
 
@@ -43,7 +45,7 @@ export component ImpressRibbonSlideShow inherits Rectangle {
                 spacing: 1px; alignment: center;
                 RibbonButton { label: @tr("放映设置");   show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/settings.svg"); }
                 RibbonButton { label: @tr("排练计时");   show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/timer.svg"); }
-                RibbonButton { label: @tr("隐藏幻灯片"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/eye_hide.svg"); }
+                RibbonButton { label: @tr("隐藏幻灯片"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/eye_hide.svg"); active: root.slide-hidden; clicked => { root.hide-slide-clicked(); } }
             }
         }
     }
