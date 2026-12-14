@@ -917,6 +917,19 @@ impl TileCacheRust {
         roe_api::roe_impress_set_slide_background(self.handle, slide_idx, c.as_ptr())
     }
 
+    /// Impress 母版视图：在母版/版式里插入预设形状，返回新形状 id，失败 -1。
+    pub fn impress_master_insert_shape(&mut self, master: u32, layout: i32, geometry: &str, x: f32, y: f32, w: f32, h: f32) -> i32 {
+        if self.handle == 0 { return -1; }
+        let c = match std::ffi::CString::new(geometry) { Ok(c) => c, Err(_) => return -1 };
+        roe_api::roe_impress_master_insert_shape(self.handle, master, layout, c.as_ptr(), x, y, w, h)
+    }
+
+    /// Impress 母版视图：在母版/版式里插入文本框，返回新形状 id，失败 -1。
+    pub fn impress_master_insert_textbox(&mut self, master: u32, layout: i32, x: f32, y: f32, w: f32, h: f32, vertical: bool) -> i32 {
+        if self.handle == 0 { return -1; }
+        roe_api::roe_impress_master_insert_textbox(self.handle, master, layout, x, y, w, h, vertical)
+    }
+
     /// Impress 母版视图：在母版/版式里插入图片，返回新形状 id，失败 -1。
     pub fn impress_master_insert_image(&mut self, master: u32, layout: i32, bytes: &[u8], x: f32, y: f32, w: f32, h: f32) -> i32 {
         if self.handle == 0 || bytes.is_empty() { return -1; }
@@ -949,6 +962,35 @@ impl TileCacheRust {
         if self.handle == 0 { return false; }
         let c = match std::ffi::CString::new(json) { Ok(c) => c, Err(_) => return false };
         roe_api::roe_impress_set_shape_fill_json(self.handle, slide_idx, shape_id, c.as_ptr())
+    }
+
+    /// Impress 母版/版式(layout<0 为母版本身):改形状填充/边框/线宽(fill/stroke 语义同 impress_set_shape_style)。
+    pub fn impress_master_set_shape_style(&mut self, master: u32, layout: i32, shape_id: u32, fill: &str, stroke: &str, width: f32) -> bool {
+        if self.handle == 0 { return false; }
+        let f = match std::ffi::CString::new(fill) { Ok(c) => c, Err(_) => return false };
+        let st = match std::ffi::CString::new(stroke) { Ok(c) => c, Err(_) => return false };
+        roe_api::roe_impress_master_set_shape_style(self.handle, master, layout, shape_id, f.as_ptr(), st.as_ptr(), width)
+    }
+
+    /// Impress 母版/版式:调整形状叠放次序(op: front/forward/backward/back)。
+    pub fn impress_master_shape_order(&mut self, master: u32, layout: i32, shape_id: u32, op: &str) -> bool {
+        if self.handle == 0 { return false; }
+        let o = match std::ffi::CString::new(op) { Ok(c) => c, Err(_) => return false };
+        roe_api::roe_impress_master_shape_order(self.handle, master, layout, shape_id, o.as_ptr())
+    }
+
+    /// Impress 母版/版式:形状填充设为单张图片。
+    pub fn impress_master_set_shape_fill_image(&mut self, master: u32, layout: i32, shape_id: u32, bytes: &[u8], mime: &str) -> bool {
+        if self.handle == 0 { return false; }
+        let m = match std::ffi::CString::new(mime) { Ok(c) => c, Err(_) => return false };
+        roe_api::roe_impress_master_set_shape_fill_image(self.handle, master, layout, shape_id, bytes.as_ptr(), bytes.len(), m.as_ptr())
+    }
+
+    /// Impress 母版/版式:按填充 JSON 设置形状填充。
+    pub fn impress_master_set_shape_fill_json(&mut self, master: u32, layout: i32, shape_id: u32, json: &str) -> bool {
+        if self.handle == 0 { return false; }
+        let c = match std::ffi::CString::new(json) { Ok(c) => c, Err(_) => return false };
+        roe_api::roe_impress_master_set_shape_fill_json(self.handle, master, layout, shape_id, c.as_ptr())
     }
 
     /// Impress（v397）：形状填充设为单张图片(拉伸铺满)。
@@ -984,6 +1026,20 @@ impl TileCacheRust {
     /// Impress 母版视图：删除母版/版式内的形状。
     pub fn impress_master_delete_shape(&mut self, master: u32, layout: i32, shape_id: u32) -> bool {
         self.handle != 0 && roe_api::roe_impress_master_delete_shape(self.handle, master, layout, shape_id)
+    }
+
+    /// Impress 母版视图：复制母版/版式内的形状，返回整个 Shape 的 JSON（与幻灯片版格式相同）。
+    pub fn impress_master_copy_shape(&mut self, master: u32, layout: i32, shape_id: u32) -> Option<String> {
+        if self.handle == 0 { return None; }
+        unsafe { take_roe_string(roe_api::roe_impress_master_copy_shape(self.handle, master, layout, shape_id)) }
+    }
+
+    /// Impress 母版视图：粘贴形状 JSON 到母版/版式，平移 (dx, dy) pt，返回新 shape_id，失败 -1。
+    /// 不包撤销事务，调用方自行 begin_edit/commit_edit。
+    pub fn impress_master_paste_shape(&mut self, master: u32, layout: i32, json: &str, dx: f32, dy: f32) -> i32 {
+        if self.handle == 0 { return -1; }
+        let Ok(c) = std::ffi::CString::new(json) else { return -1; };
+        roe_api::roe_impress_master_paste_shape(self.handle, master, layout, c.as_ptr(), dx, dy)
     }
 
     /// Impress 母版视图：删除版式（有幻灯片在用则失败）。
@@ -2178,21 +2234,14 @@ impl TileCacheRust {
 
     /// 通用实现:逐格"读整格→改一个字段→写回",整区一个脚本、一条 undo。
     fn calc_apply_format_field(&mut self, sheet: u32, r1: u32, c1: u32, r2: u32, c2: u32, field: &str, value: serde_json::Value) -> bool {
-        let mut script = String::new();
-        for r in r1..=r2 {
-            for c in c1..=c2 {
-                let mut fmt = self.calc_get_cell_format(sheet, r, c);
-                if let Some(obj) = fmt.as_object_mut() {
-                    obj.insert(field.to_string(), value.clone());
-                }
-                let json = fmt.to_string();
-                // Rhai 字符串字面量转义：反斜杠与双引号
-                let escaped = json.replace('\\', "\\\\").replace('"', "\\\"");
-                script.push_str(&format!("set_cell_format({}, {}, {}, \"{}\");\n", sheet, r, c, escaped));
-            }
-        }
+        // 范围由内核一次完成(只改 field 一个字段,保留其余格式),一条脚本一条 undo
+        let escaped = value.to_string().replace('\\', "\\\\").replace('"', "\\\"");
+        let script = format!(
+            "set_range_format_field({}, {}, {}, {}, {}, \"{}\", \"{}\");",
+            sheet, r1, c1, r2, c2, field, escaped
+        );
         let result = self.execute_script(&script);
-        result.contains("\"ok\":true")
+        result.contains("\"ok\":true") && !result.contains("err:")
     }
 
     /// 读取指定 sheet 的全部表格(get_tables 的 JSON 数组项)。读不到返回空 Vec。

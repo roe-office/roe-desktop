@@ -1423,6 +1423,7 @@ fn place_cursor(ctx: &RibbonCtx, p: i64, o: i64) {
             let mut s2 = ctx.state.borrow_mut();
             crate::writer_refresh_canvas(&app, &mut s2);
         }
+        crate::writer_ensure_cursor_visible(&app);
     }
     refresh_selection(ctx);
 }

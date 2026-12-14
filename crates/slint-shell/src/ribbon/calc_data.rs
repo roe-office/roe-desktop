@@ -90,6 +90,10 @@ pub fn handle(cmd: &str, ctx: &RibbonCtx) -> bool {
             insert_function(ctx, &c[3..]);
             true
         }
+        "sort_custom" => {
+            sort_custom_open(ctx);
+            true
+        }
         "filter_toggle" | "filter_clear" | "filter_reapply" => {
             filter_cmd(cmd, ctx);
             true
@@ -132,7 +136,20 @@ fn insert_function(ctx: &RibbonCtx, name: &str) {
 /// - 选区与任一合并区相交:拒绝(内核 sort_range 不处理合并区);
 /// - 键列 = 锚点所在列;
 /// - 整个选区都参与排序(表头判断记入遗留)。
+/// 扩展提示对话框确定:按用户选择重新执行排序(不再询问)。
+pub fn sort_expand_confirm(ctx: &RibbonCtx) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let asc = app.get_sortx_asc();
+    let extend = app.get_sortx_extend();
+    sort_selection_impl(ctx, asc, extend, false);
+}
+
 fn sort_selection(ctx: &RibbonCtx, ascending: bool) {
+    sort_selection_impl(ctx, ascending, false, true);
+}
+
+/// extend=true:多行多列选区按探测到的连续数据区扩展;ask=true:需要扩展时先弹二选一对话框。
+fn sort_selection_impl(ctx: &RibbonCtx, ascending: bool, extend: bool, ask: bool) {
     let Some(app) = ctx.app_weak.upgrade() else { return };
     let Some((r1, c1, r2, c2)) = read_selection(&app) else {
         eprintln!("[ribbon] calc.sort: 无选中单元格");
@@ -147,7 +164,22 @@ fn sort_selection(ctx: &RibbonCtx, ascending: bool) {
     // 单格 / 单列 / 单行选区:扩展到连续数据区(与删除重复值一致)。
     // 多行多列选区视为用户明确框定,不扩展、也不判断表头。
     let expanded = r1 == r2 || c1 == c2;
-    let (r1, c1, r2, c2) = if expanded {
+    let sel_c1 = c1;
+    // 多行多列选区旁边还有数据:先弹"扩展/仅当前选区"二选一(默认扩展)
+    if !expanded && !extend && ask {
+        if let Some((er1, ec1, er2, ec2)) = expand_to_region(sess, sheet, r1, c1, "calc.sort") {
+            if (er1, ec1, er2, ec2) != (r1, c1, r2, c2)
+                && er1 <= r1 && ec1 <= c1 && er2 >= r2 && ec2 >= c2
+            {
+                eprintln!("[ribbon] calc.sort: 选区旁有数据,弹出扩展提示");
+                app.set_sortx_asc(ascending);
+                app.set_sortx_extend(true);
+                app.set_sortx_visible(true);
+                return;
+            }
+        }
+    }
+    let (r1, c1, r2, c2) = if expanded || extend {
         match expand_to_region(sess, sheet, r1, c1, "calc.sort") {
             Some((er1, ec1, er2, ec2)) => {
                 eprintln!(
@@ -169,8 +201,8 @@ fn sort_selection(ctx: &RibbonCtx, ascending: bool) {
         return;
     }
 
-    // 仅在"自动扩展"时判断表头:是表头则排序范围从第二行起,表头保持不动。
-    let r1 = if expanded {
+    // 所有选区都判断表头:是表头则排序范围从第二行起,表头保持不动。
+    let r1 = {  // 多行多列选区也判断表头(与 Excel 一致)
         let raw = sess.query_script(&format!(
             "detect_header_row({}, {}, {}, {}, {})",
             sheet, r1, c1, r2, c2
@@ -189,8 +221,6 @@ fn sort_selection(ctx: &RibbonCtx, ascending: bool) {
                 r1
             }
         }
-    } else {
-        r1
     };
     if r1 >= r2 {
         eprintln!("[ribbon] calc.sort: 跳过表头后只剩一行,无需排序");
@@ -208,11 +238,11 @@ fn sort_selection(ctx: &RibbonCtx, ascending: bool) {
 
     // 键列 = 锚点列相对(扩展后)选区起始列的偏移
     let anchor_col = app.get_calc_selected_col();
-    let key_col: i64 = if anchor_col >= c1 as i32 && anchor_col <= c2 as i32 {
+    let key_col: i64 = if !expanded {
+        if extend { sel_c1.saturating_sub(c1) as i64 } else { 0 }  // 多列选区一律按最左列排序
+    } else if anchor_col >= c1 as i32 && anchor_col <= c2 as i32 {
         (anchor_col - c1 as i32) as i64
-    } else {
-        0
-    };
+    } else { 0 };
 
     // sheet 名动态查询(2026-09-22修复:此前写死"Sheet1",UI目前虽无重命名sheet
     // 入口、sheet_idx<->名字稳定绑定,但写死表名遇到非默认sheet名会直接排错表/
@@ -1759,16 +1789,27 @@ fn push_filter(app: &crate::AppWindow, st: &FilterDialogState) {
 
 /// 数据页"筛选"入口(临时入口:对选中单元格所在列打开对话框)。
 pub(crate) fn filter_open(ctx: &RibbonCtx) {
+    filter_open_at(ctx, None);
+}
+
+/// at=Some((行,列)):表头按钮点击,按被点的那一列筛选;None:沿用当前选区所在列。
+pub(crate) fn filter_open_at(ctx: &RibbonCtx, at: Option<(u32, u32)>) {
     let Some(app) = ctx.app_weak.upgrade() else { return };
-    let Some((r1, c1, _r2, _c2)) = read_selection(&app) else {
-        eprintln!("[ribbon] calc.filter: 无选中单元格");
-        return;
+    let (r1, col) = match at {
+        Some((r, c)) => (r, c),
+        None => {
+            let Some((r1, c1, _r2, _c2)) = read_selection(&app) else {
+                eprintln!("[ribbon] calc.filter: 无选中单元格");
+                return;
+            };
+            (r1, c1)
+        }
     };
     let sheet = ctx.current_sheet_idx.get();
-    let col = c1;
     let mut s = ctx.state.borrow_mut();
     let Some(sess) = s.session.as_mut() else { return };
 
+    let __t0 = std::time::Instant::now();
     // 1) 现有 auto_filter(点击列在其范围内才沿用)
     let af = unwrap_json(&sess.query_script(&format!("get_auto_filter({})", sheet)))
         .filter(|v| v.is_object());
@@ -1778,6 +1819,7 @@ pub(crate) fn filter_open(ctx: &RibbonCtx) {
         let ec = a.get("end_col")?.as_u64()? as u32;
         Some((hr, hc, ec))
     }).filter(|&(_, hc, ec)| hc <= col && col <= ec);
+    eprintln!("[PERF-FILTER] get_auto_filter 完成 {:?}", __t0.elapsed());
 
     let mut filters: std::collections::HashMap<u32, Vec<String>> = std::collections::HashMap::new();
     let (hr, hc, ec, er);
@@ -1810,9 +1852,11 @@ pub(crate) fn filter_open(ctx: &RibbonCtx) {
         hr = er1; hc = ec1; ec = ec2; er = er2;
     }
     let col_off = col - hc;
+    eprintln!("[PERF-FILTER] 区域探测完成 {:?}", __t0.elapsed());
 
     // 2) 唯一值
     let raw = sess.query_script(&format!("get_column_unique_values({}, {}, {}, {})", sheet, hr, col, er));
+    eprintln!("[PERF-FILTER] 唯一值查询完成 {:?} 返回{}字节", __t0.elapsed(), raw.len());
     let Some(uv) = unwrap_json(&raw) else {
         eprintln!("[ribbon] calc.filter: 唯一值返回无法解析: {}", raw);
         return;
@@ -1859,6 +1903,7 @@ pub(crate) fn filter_open(ctx: &RibbonCtx) {
     push_filter(&app, &st);
     s.filter_dialog = Some(st);
     app.set_filter_visible(true);
+    eprintln!("[PERF-FILTER] 对话框推送完成 {:?}", __t0.elapsed());
 }
 
 /// 透视表字段筛选入口:sheet=透视结果表索引,source_idx=数据源 sheet 索引
@@ -2020,6 +2065,16 @@ pub fn filter_sort(ctx: &RibbonCtx, ascending: bool) {
     let key_col = st.col_off as i64;
 
     let Some(sess) = s.session.as_mut() else { return };
+    // 排序前重新探测连续数据区:列范围取并集,保证相邻有内容的列整行跟着移动
+    let (c1, c2, r2, key_col) = {
+        let (mut nc1, mut nc2, mut nr2) = (c1, c2, r2);
+        if let Some((_, ec1, er2, ec2)) = expand_to_region(sess, sheet, r1 - 1, c1, "calc.filter_sort") {
+            nc1 = nc1.min(ec1);
+            nc2 = nc2.max(ec2);
+            nr2 = nr2.max(er2);
+        }
+        (nc1, nc2, nr2, (c1 + key_col as u32 - nc1) as i64)
+    };
     let sheet_name = sess.get_sheet_name(sheet);
     let script = format!(
         "sort_range({}, `{{\"sheet\":\"{}\",\"start\":[{},{}],\"end\":[{},{}]}}`, {}, {});",
@@ -2156,6 +2211,11 @@ fn filter_cmd(cmd: &str, ctx: &RibbonCtx) {
         eprintln!("[ribbon] {} 内核返回失败,未刷新", tag);
         return;
     }
+    // 开启筛选:滚动回左上角,保证表头和第一行可见(refresh_view 读这两个属性重绘)
+    if cmd == "filter_toggle" && !cur_was_some {
+        app.set_calc_scroll_x(0.0);
+        app.set_calc_scroll_y(0.0);
+    }
     refresh_view(&app, sess);
     sync_state_inner(&app, sess, sheet);
     // Ribbon 筛选大按钮高亮:filter_toggle 切换开关状态;filter_clear/filter_reapply 之后筛选仍存在,保持高亮
@@ -2165,8 +2225,8 @@ fn filter_cmd(cmd: &str, ctx: &RibbonCtx) {
         _ => app.get_calc_filter_active(),
     };
     app.set_calc_filter_active(now_active);
-    if rows_changed {
-        // 行的显示变了:选区落到表头格,并按新行高重算高亮
+    if rows_changed || (cmd == "filter_toggle" && !cur_was_some) {
+        // 行的显示变了(或刚开启筛选:选区落到表头格):选区落到表头格,并按新行高重算高亮
         crate::calc_selection::select_anchor(&app, sess, &merges, sheet, hr, hc);
         reflow_selection(&app, &mut s, sheet);
     }
@@ -2442,4 +2502,215 @@ pub fn slicer_moved(ctx: &RibbonCtx, sheet: i32, id: i32, dx: f32, dy: f32) {
     if ok { sess.commit_edit(); } else { sess.discard_edit(); }
     eprintln!("[ribbon] slicer.moved sheet={} id={} d=({:.1},{:.1}) -> ({:.1},{:.1}) ok={}", sheet, id, dx, dy, x, y, ok);
     sync_state_inner(&app, sess, sheet as u32);
+}
+
+
+// ══════════ 自定义排序对话框(多级条件) ══════════
+
+/// 自定义排序对话框的瞬时状态(存在 AppState.sort_custom_dialog)。
+pub struct SortCustomState {
+    pub sheet: u32,
+    pub r1: u32,
+    pub c1: u32,
+    pub r2: u32,
+    pub c2: u32,
+    /// 区域首行各列文字(是否当表头由 has_header 决定)
+    pub header_texts: Vec<String>,
+    pub has_header: bool,
+    /// 每级条件:(相对 c1 的列偏移, 是否降序),下标 0 = 主要关键字
+    pub levels: Vec<(usize, bool)>,
+}
+
+fn sortc_names(st: &SortCustomState) -> Vec<String> {
+    let n = (st.c2 - st.c1 + 1) as usize;
+    (0..n)
+        .map(|i| {
+            let fallback = format!("列 {}", crate::col_index_to_letter(st.c1 + i as u32));
+            if st.has_header {
+                match st.header_texts.get(i) {
+                    Some(t) if !t.is_empty() => t.clone(),
+                    _ => fallback,
+                }
+            } else {
+                fallback
+            }
+        })
+        .collect()
+}
+
+fn push_sortc(app: &crate::AppWindow, st: &SortCustomState) {
+    let names: Vec<slint::SharedString> = sortc_names(st).into_iter().map(|x| x.into()).collect();
+    let lc: Vec<i32> = st.levels.iter().map(|l| l.0 as i32).collect();
+    let ld: Vec<bool> = st.levels.iter().map(|l| l.1).collect();
+    app.set_sortc_cols(slint::ModelRc::new(slint::VecModel::from(names)));
+    app.set_sortc_level_cols(slint::ModelRc::new(slint::VecModel::from(lc)));
+    app.set_sortc_level_desc(slint::ModelRc::new(slint::VecModel::from(ld)));
+    app.set_sortc_has_header(st.has_header);
+}
+
+/// "自定义排序"入口:单格/单列/单行选区扩展到连续数据区;多行多列选区按选区本身。
+pub fn sort_custom_open(ctx: &RibbonCtx) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let Some((sr1, sc1, sr2, sc2)) = read_selection(&app) else {
+        eprintln!("[ribbon] calc.sort_custom: 无选中单元格");
+        return;
+    };
+    let sheet = ctx.current_sheet_idx.get();
+    let anchor_col = app.get_calc_selected_col();
+    let mut s = ctx.state.borrow_mut();
+    let merges = s.calc_merges.clone();
+    let Some(sess) = s.session.as_mut() else { return };
+
+    let expanded = sr1 == sr2 || sc1 == sc2;
+    let (r1, c1, r2, c2) = if expanded {
+        match expand_to_region(sess, sheet, sr1, sc1, "calc.sort_custom") {
+            Some(r) => r,
+            None => {
+                eprintln!("[ribbon] calc.sort_custom: 未探测到连续数据区,忽略");
+                return;
+            }
+        }
+    } else {
+        (sr1, sc1, sr2, sc2)
+    };
+    if r2 <= r1 {
+        eprintln!("[ribbon] calc.sort_custom: 数据区只有一行,无需排序");
+        return;
+    }
+    if merges
+        .iter()
+        .any(|&(mr1, mc1, mr2, mc2)| mr1 <= r2 && mr2 >= r1 && mc1 <= c2 && mc2 >= c1)
+    {
+        eprintln!("[ribbon] calc.sort_custom: 选区与合并单元格相交,已拒绝");
+        return;
+    }
+    let has_header = {
+        let raw = sess.query_script(&format!(
+            "detect_header_row({}, {}, {}, {}, {})",
+            sheet, r1, c1, r2, c2
+        ));
+        parse_header(&raw).unwrap_or(false)
+    };
+    let header_texts = {
+        let raw = sess.query_script(&format!("get_row_texts({}, {}, {}, {})", sheet, r1, c1, c2));
+        parse_row_texts(&raw).unwrap_or_default()
+    };
+    let key0 = if expanded && anchor_col >= c1 as i32 && anchor_col <= c2 as i32 {
+        (anchor_col - c1 as i32) as usize
+    } else {
+        0
+    };
+    let st = SortCustomState {
+        sheet, r1, c1, r2, c2,
+        header_texts,
+        has_header,
+        levels: vec![(key0, false)],
+    };
+    eprintln!(
+        "[ribbon] calc.sort_custom 打开 ({},{})-({},{}) has_header={}",
+        r1, c1, r2, c2, has_header
+    );
+    push_sortc(&app, &st);
+    s.sort_custom_dialog = Some(st);
+    app.set_sortc_visible(true);
+}
+
+pub fn sortc_col_changed(ctx: &RibbonCtx, level: usize, idx: usize) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(st) = s.sort_custom_dialog.as_mut() else { return };
+    let ncols = (st.c2 - st.c1 + 1) as usize;
+    if level >= st.levels.len() || idx >= ncols {
+        return;
+    }
+    st.levels[level].0 = idx;
+    push_sortc(&app, st);
+}
+
+pub fn sortc_toggle_desc(ctx: &RibbonCtx, level: usize) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(st) = s.sort_custom_dialog.as_mut() else { return };
+    if level >= st.levels.len() {
+        return;
+    }
+    st.levels[level].1 = !st.levels[level].1;
+    push_sortc(&app, st);
+}
+
+pub fn sortc_add(ctx: &RibbonCtx) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(st) = s.sort_custom_dialog.as_mut() else { return };
+    let ncols = (st.c2 - st.c1 + 1) as usize;
+    if st.levels.len() >= 5 || st.levels.len() >= ncols {
+        return;
+    }
+    let unused = (0..ncols).find(|c| !st.levels.iter().any(|l| l.0 == *c)).unwrap_or(0);
+    st.levels.push((unused, false));
+    push_sortc(&app, st);
+}
+
+pub fn sortc_remove(ctx: &RibbonCtx, level: usize) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(st) = s.sort_custom_dialog.as_mut() else { return };
+    if level == 0 || level >= st.levels.len() {
+        return;
+    }
+    st.levels.remove(level);
+    push_sortc(&app, st);
+}
+
+pub fn sortc_toggle_header(ctx: &RibbonCtx) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(st) = s.sort_custom_dialog.as_mut() else { return };
+    st.has_header = !st.has_header;
+    push_sortc(&app, st);
+}
+
+pub fn sortc_cancel(ctx: &RibbonCtx) {
+    ctx.state.borrow_mut().sort_custom_dialog = None;
+}
+
+/// 确定:按"最次要 → 最主要"依次调用 sort_range(内核排序稳定,等价多级排序),整体包在一个编辑事务里。
+pub fn sortc_confirm(ctx: &RibbonCtx) {
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    let mut s = ctx.state.borrow_mut();
+    let Some(st) = s.sort_custom_dialog.take() else { return };
+    let Some(sess) = s.session.as_mut() else { return };
+    let sheet = st.sheet;
+    let start = if st.has_header { st.r1 + 1 } else { st.r1 };
+    if start >= st.r2 {
+        eprintln!("[ribbon] calc.sort_custom: 跳过表头后只剩一行,无需排序");
+        return;
+    }
+    let sheet_name = sess.get_sheet_name(sheet);
+    sess.begin_edit();
+    let mut ok = true;
+    for &(key_col, desc) in st.levels.iter().rev() {
+        let script = format!(
+            "sort_range({}, `{{\"sheet\":\"{}\",\"start\":[{},{}],\"end\":[{},{}]}}`, {}, {});",
+            sheet, sheet_name, start, st.c1, st.r2, st.c2, key_col, !desc
+        );
+        let res = sess.execute_script(&script);
+        eprintln!(
+            "[ribbon] calc.sort_custom ({},{})-({},{}) key_col={} asc={} 返回: {}",
+            start, st.c1, st.r2, st.c2, key_col, !desc, res
+        );
+        if !res.contains("\"ok\":true") {
+            ok = false;
+            break;
+        }
+    }
+    if ok {
+        sess.commit_edit();
+    } else {
+        sess.discard_edit();
+        return;
+    }
+    refresh_view(&app, sess);
+    sync_state_inner(&app, sess, sheet);
+    reflow_selection(&app, &mut s, sheet);
 }

@@ -176,8 +176,8 @@ export component ImpressRibbonHome inherits Rectangle {
             VerticalLayout {
                 spacing: 1px;
                 alignment: center;
-                RibbonButton { label: @tr("文本框"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/textbox.svg"); clicked => { root.request-textbox(); } }
-                RibbonButton { label: @tr("竖排文本框"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/textbox.svg"); clicked => { root.request-textbox-v(); } }
+                RibbonButton { label: @tr("文本框"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/text_direction_horizontal.svg"); clicked => { root.request-textbox(); } }
+                RibbonButton { label: @tr("竖排文本框"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/text_direction_vertical.svg"); clicked => { root.request-textbox-v(); } }
             }
         }
 

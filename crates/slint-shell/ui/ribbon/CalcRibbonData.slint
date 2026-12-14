@@ -159,12 +159,13 @@ export component CalcRibbonData inherits Rectangle {
 
                     RibbonBigButton {
                         icon-source: @image-url("../icons/fluent/arrow_sort.svg");
-                        label: @tr("排序");
+                        label: @tr("自定义排序");
                         tooltip: @tr("自定义排序");
+                        clicked => { root.action("calc.sort_custom"); }
                     }
 
                     filter-trigger := RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/data_funnel.svg");
+                        icon-source: @image-url("../icons/lucide/funnel.svg");
                         label: @tr("筛选");
                         tooltip: @tr("自动筛选(开/关)");
                         active: root.filter-active;
@@ -315,7 +316,7 @@ export component CalcRibbonData inherits Rectangle {
                     }
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/data_bar_horizontal_regular.svg");
+                        icon-source: @image-url("../icons/lucide/diagram-flow-vertical.svg");
                         label: @tr("分类汇总");
                         tooltip: @tr("按分类汇总数据");
                         clicked => { root.action("calc.subtotal"); }

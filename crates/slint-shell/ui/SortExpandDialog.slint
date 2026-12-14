@@ -1,0 +1,52 @@
+// SortExpandDialog.slint — Calc 升序/降序:选区旁边还有数据时的"扩展/仅当前选区"二选一(默认扩展)
+// 注意:@children 里的 parent 指向 DialogShell 本身,宽度一律用固定常量。
+import { DialogShell } from "DialogShell.slint";
+
+export component SortExpandDialog inherits Rectangle {
+    in-out property <bool> visible-dialog: false;
+    in-out property <bool> extend: true;
+    callback confirmed();
+    callback cancelled();
+    background: transparent;
+
+    DialogShell {
+        visible-dialog <=> root.visible-dialog;
+        title: @tr("排序提醒");
+        card-width: 380px;
+        card-height: 220px;
+        confirmed => { root.confirmed(); }
+        cancelled => { root.cancelled(); }
+
+        Text {
+            x: 16px; y: 50px; width: 348px; height: 40px;
+            wrap: word-wrap;
+            text: @tr("选定区域旁边还有数据。若不扩展,相邻列不会随之移动,会导致整行数据错位。");
+            font-size: 12px; color: #333333;
+        }
+        for name[i] in [@tr("扩展选定区域"), @tr("以当前选定区域排序")]: row := Rectangle {
+            x: 16px;
+            y: 100px + i * 32px;
+            width: 348px;
+            height: 28px;
+            border-radius: 4px;
+            background: sel-touch.has-hover ? #f4f8f6 : transparent;
+            property <bool> picked: (i == 0) == root.extend;
+            Rectangle {
+                x: 6px; y: 7px; width: 14px; height: 14px;
+                border-radius: 7px; border-width: 1px;
+                border-color: row.picked ? #217346 : #8a8a8a;
+                background: #ffffff;
+                Rectangle {
+                    x: 3px; y: 3px; width: 8px; height: 8px;
+                    border-radius: 4px; background: #217346;
+                    visible: row.picked;
+                }
+            }
+            Text {
+                x: 30px; y: (parent.height - self.height) / 2;
+                text: name; font-size: 12px; color: #222222;
+            }
+            sel-touch := TouchArea { clicked => { root.extend = (i == 0); } }
+        }
+    }
+}

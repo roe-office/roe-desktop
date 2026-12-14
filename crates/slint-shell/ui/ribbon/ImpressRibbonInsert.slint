@@ -37,12 +37,12 @@ export component ImpressRibbonInsert inherits Rectangle {
             HorizontalLayout {
                 y: 2px; spacing: 4px; alignment: start;
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/textbox.svg");
+                    icon-source: @image-url("../icons/fluent/text_direction_horizontal.svg");
                     label: @tr("文本框");
                     clicked => { root.request-textbox(); }
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/text_direction_rotate_90.svg");
+                    icon-source: @image-url("../icons/fluent/text_direction_vertical.svg");
                     label: @tr("竖排文本框");
                     clicked => { root.request-textbox-v(); }
                 }

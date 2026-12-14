@@ -35,6 +35,8 @@ pub enum AgentAction {
 pub enum AgentUiEvent {
     /// 流式文本增量。
     TextDelta(String),
+    /// 模型思考流增量(仅部分模型会发;完整 Reasoning 块本期不转发)。
+    ReasoningDelta(String),
     /// 思考状态切换。
     ThinkingStatus(bool),
     /// 工具调用产生了待确认的脚本，触发 Confirm 挂起。
@@ -48,4 +50,18 @@ pub enum AgentUiEvent {
     ConfigError(String),
     /// save_document 成功后由 hook 发出,携带虚拟路径(如 /exports/xxx.pptx),UI 显示提示行。
     FileSaved(String),
+    /// 工具调用开始(由 ToolStepHook 在工具真正执行前发出)。step_id 为 rig 的 internal_call_id。
+    ToolStepStarted {
+        step_id: String,
+        tool_name: String,
+        summary: String,
+    },
+    /// 工具调用结束,携带成败与耗时(毫秒)。
+    ToolStepFinished {
+        step_id: String,
+        tool_name: String,
+        ok: bool,
+        elapsed_ms: u64,
+        summary: String,
+    },
 }

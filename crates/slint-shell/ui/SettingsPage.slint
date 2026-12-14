@@ -2,27 +2,32 @@ import { DropArrow } from "ribbon/DropArrow.slint";
 // SettingsPage.slint — 设置页(左侧导航 + 右侧内容)。本版只有界面与本地编辑状态,持久化在 main.rs 接。
 // provider: 0 Claude  1 Gemini  2 GPT  3 DeepSeek  4 其他
 
-export struct AiProfile { name: string, provider: int, endpoint: string, key: string, model: string }
+export struct AiProfile { name: string, provider: int, endpoint: string, key: string, model: string, vision: bool }
 
 component SField inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder;
     in property <bool> password: false;
+    in property <bool> error: false;
+    property <bool> reveal: false;
+    callback committed();
     height: 30px;
     background: #ffffff;
-    border-color: ti.has-focus ? #7c3aed : #d1d5db;
+    border-color: root.error ? #dc2626 : (ti.has-focus ? #7c3aed : #d1d5db);
     border-width: 1px;
     border-radius: 5px;
     clip: true;
     ti := TextInput {
         x: 8px;
         y: (parent.height - 18px) / 2;
-        width: parent.width - 16px;
+        width: parent.width - (root.password ? 40px : 16px);
         height: 18px;
         text <=> root.text;
         font-size: 12px;
         color: #1f2937;
-        input-type: root.password ? InputType.password : InputType.text;
+        input-type: (root.password && !root.reveal) ? InputType.password : InputType.text;
+        accepted => { root.committed(); }
+        changed has-focus => { if (!self.has-focus) { root.committed(); } }
     }
     Text {
         x: 8px;
@@ -31,6 +36,21 @@ component SField inherits Rectangle {
         text: root.placeholder;
         color: #9ca3af;
         font-size: 12px;
+    }
+    if root.password : Rectangle {
+        x: parent.width - 28px;
+        y: (parent.height - 22px) / 2;
+        width: 22px; height: 22px;
+        border-radius: 4px;
+        background: eye-ta.has-hover ? #e5e7eb : transparent;
+        Path {
+            x: 3px; y: 3px; width: 16px; height: 16px;
+            viewbox-width: 16; viewbox-height: 16;
+            stroke: root.reveal ? #6d28d9 : #6b7280;
+            stroke-width: 1.4px;
+            commands: "M 1.5 8 C 1.5 8 3.9 4 8 4 C 12.1 4 14.5 8 14.5 8 C 14.5 8 12.1 12 8 12 C 3.9 12 1.5 8 1.5 8 Z M 8 6.2 A 1.8 1.8 0 1 0 8 9.8 A 1.8 1.8 0 1 0 8 6.2";
+        }
+        eye-ta := TouchArea { clicked => { root.reveal = !root.reveal; } }
     }
 }
 
@@ -79,7 +99,13 @@ export component SettingsPage inherits Rectangle {
     in property <[AiProfile]> profiles: [];
     in property <int> active-profile: -1;
     in property <string> save-status: "";
+    in property <bool> save-ok: false;
     in-out property <string> hf-cache-dir: "";
+    in-out property <bool> ig-enabled: false;
+    in-out property <string> ig-kind: "dashscope";
+    in-out property <string> ig-endpoint: "";
+    in-out property <string> ig-key: "";
+    in-out property <string> ig-model: "";
     in-out property <int> language-index: 0;
     in-out property <int> theme-index: 0;
     in-out property <int> nav: 0;
@@ -88,17 +114,29 @@ export component SettingsPage inherits Rectangle {
     property <[color]> theme-colors: [#217346, #2b579a, #c43e1c, #7c3aed, #0f766e];
     property <bool> lang-open: false;
     property <int> sel: -1;
+    property <int> confirm-del: -1;
+    property <int> n-before: 0;
     property <string> edit-name: "";
     property <int> edit-provider: 0;
     property <string> edit-endpoint: "https://api.anthropic.com";
     property <string> edit-key: "";
     property <string> edit-model: "";
+    // 识图勾选:能力合格(由 Rust 的 vision_capable 判断)且用户没主动取消
+    property <bool> edit-vision-off: false;
+    property <bool> edit-capable: root.vision-capable(root.edit-provider, root.edit-model);
+    property <bool> vision-on: root.edit-capable && !root.edit-vision-off;
+    property <bool> reuse-open: false;
+    property <string> ig-note-extra: "";
+    property <string> ig-saved-sig: "";
 
     callback back-clicked();
     // idx: -1=新建(约定:新建后 Rust 把新项追加到列表末尾),否则覆盖
-    callback save-profile(int, string, string, string, string, int);
+    callback save-profile(int, string, string, string, string, int, bool);
     callback activate-profile(int);
     callback delete-profile(int);
+    callback save-image-gen(bool, string, string, string, string);
+    // 识图能力规则只在 Rust 的 AiConfig::vision_capable 里维护一份
+    pure callback vision-capable(int, string) -> bool;
     callback language-changed(int);
 
     background: #ffffff;
@@ -109,21 +147,58 @@ export component SettingsPage inherits Rectangle {
         p == 2 ? "https://api.openai.com/v1" :
         p == 3 ? "https://api.deepseek.com" : ""
     }
+    pure function default-model(p: int) -> string {
+        p == 0 ? "claude-sonnet-5-5" :
+        p == 3 ? "deepseek-flash" : ""
+    }
+    pure function ig-default-endpoint(k: string) -> string {
+        k == "openai" ? "https://api.openai.com/v1" : ""
+    }
+    pure function ig-default-model(k: string) -> string {
+        k == "dashscope" ? "qwen-image-2.1-pro" : ""
+    }
+    pure function ig-sig() -> string {
+        (root.ig-enabled ? "1" : "0") + "|" + root.ig-kind + "|" + root.ig-endpoint + "|" + root.ig-key + "|" + root.ig-model
+    }
+    // 生图配置自动保存:值真的变了才落盘并通知 Agent 重配
+    function ig-commit() {
+        if (root.ig-sig() != root.ig-saved-sig) {
+            root.ig-saved-sig = root.ig-sig();
+            root.save-image-gen(root.ig-enabled, root.ig-kind, root.ig-endpoint, root.ig-key, root.ig-model);
+            root.ig-note-extra = @tr("已保存生图配置");
+        }
+    }
+    function after-delete(i: int) {
+        root.confirm-del = -1;
+        if (i == root.sel) {
+            if (root.active-profile >= 0 && root.active-profile < root.profiles.length) { root.pick(root.active-profile); } else { root.new-profile(); }
+        } else if (i < root.sel) {
+            root.sel -= 1;
+        }
+    }
+    init => {
+        root.ig-saved-sig = root.ig-sig();
+        if (root.active-profile >= 0 && root.active-profile < root.profiles.length) { root.pick(root.active-profile); } else { root.new-profile(); }
+    }
     function pick(i: int) {
         root.sel = i;
+        root.confirm-del = -1;
         root.edit-name = root.profiles[i].name;
         root.edit-provider = root.profiles[i].provider;
         root.edit-endpoint = root.profiles[i].endpoint;
         root.edit-key = root.profiles[i].key;
         root.edit-model = root.profiles[i].model;
+        root.edit-vision-off = !root.profiles[i].vision && root.vision-capable(root.profiles[i].provider, root.profiles[i].model);
     }
     function new-profile() {
         root.sel = -1;
+        root.confirm-del = -1;
         root.edit-name = "";
         root.edit-provider = 0;
         root.edit-endpoint = root.default-endpoint(0);
         root.edit-key = "";
-        root.edit-model = "";
+        root.edit-model = root.default-model(0);
+        root.edit-vision-off = false;
     }
 
     HorizontalLayout {
@@ -232,122 +307,376 @@ export component SettingsPage inherits Rectangle {
             }
 
             // Tab 1:AI 配置
-            if root.nav == 1 : VerticalLayout {
+            if root.nav == 1 : Flickable {
+                width: parent.width; height: parent.height;
+                VerticalLayout {
                 padding: 32px;
                 padding-top: 24px;
-                spacing: 8px;
+                spacing: 10px;
 
-                Text { text: @tr("AI 配置"); font-size: 20px; font-weight: 600; color: #111827; }
+                Text { text: @tr("AI 配置"); font-size: 20px; font-weight: 700; color: #111827; }
 
-                Text { text: @tr("本地模型 · 开发中"); font-size: 13px; font-weight: 600; color: #374151; }
-                Text { text: @tr("Hugging Face 缓存目录"); font-size: 11px; color: #6b7280; }
-                SField { text <=> root.hf-cache-dir; placeholder: @tr("默认 ~/.cache/huggingface"); }
-                Text {
-                    text: @tr("用于存放 Gemma 等小模型,本地运行不上传文档。当前仅保存路径,下载与推理后续接入。");
-                    font-size: 11px; color: #9ca3af; wrap: word-wrap;
-                }
-
-                Text { text: @tr("云端 API"); font-size: 13px; font-weight: 600; color: #374151; }
+                Text { text: @tr("云端 API(必选)"); font-size: 13px; font-weight: 600; color: #374151; }
                 HorizontalLayout {
                     vertical-stretch: 1;
                     spacing: 16px;
 
                     // 配置列表(上方:新建/删除,操作对象是列表)
                     VerticalLayout {
-                        width: 190px;
+                        width: 224px;
                         spacing: 8px;
                         HorizontalLayout {
-                            spacing: 6px;
                             height: 30px;
-                            SBtn { label: @tr("+ 新建"); tone: #6b7280; width: 92px; clicked => { root.new-profile(); } }
-                            SBtn {
-                                label: @tr("删除"); tone: #dc2626; width: 92px;
-                                clicked => { if (root.sel >= 0) { root.delete-profile(root.sel); root.new-profile(); } }
-                            }
-                        }
-                    Rectangle {
-                        vertical-stretch: 1;
-                        background: #f9fafb;
-                        border-color: #e5e7eb; border-width: 1px; border-radius: 6px;
-                        Text {
-                            visible: root.profiles.length == 0;
-                            x: 10px; y: 10px; width: parent.width - 20px;
-                            text: @tr("还没有配置。在右侧填写后点「保存并使用」。");
-                            font-size: 11px; color: #9ca3af; wrap: word-wrap;
-                        }
-                        VerticalLayout {
-                            padding: 4px;
-                            alignment: start;
-                            for p[i] in root.profiles : Rectangle {
-                                height: 30px;
-                                background: root.sel == i ? #ede9fe : (pl-ta.has-hover ? #f3f4f6 : transparent);
-                                border-radius: 5px;
-                                Text {
-                                    x: 8px; y: (parent.height - self.height) / 2;
-                                    width: parent.width - 16px;
-                                    overflow: elide;
-                                    text: (root.active-profile == i ? "● " : "○ ") + p.name;
-                                    font-size: 12px; color: #1f2937;
-                                }
-                                pl-ta := TouchArea { clicked => { root.pick(i); } }
-                            }
-                        }
-                    }
-                    }
-
-                    // 编辑表单
-                    VerticalLayout {
-                        spacing: 6px;
-                        alignment: start;
-
-                        Text { text: @tr("名称"); font-size: 11px; color: #6b7280; }
-                        SField { text <=> root.edit-name; placeholder: @tr("例如:工作用 Claude"); }
-
-                        Text { text: @tr("服务商"); font-size: 11px; color: #6b7280; }
-                        HorizontalLayout {
                             spacing: 6px;
-                            for pn[i] in ["Claude", "Gemini", "GPT", "DeepSeek", @tr("其他")] : SChip {
-                                label: pn;
-                                active: root.edit-provider == i;
-                                clicked => {
-                                    if (root.edit-endpoint == "" || root.edit-endpoint == root.default-endpoint(root.edit-provider)) {
-                                        root.edit-endpoint = root.default-endpoint(i);
+                            Text { text: @tr("模型列表"); font-size: 12px; font-weight: 600; color: #374151; vertical-alignment: center; horizontal-stretch: 1; }
+                            SBtn { label: @tr("+ 新建"); tone: #6d28d9; width: 80px; clicked => { root.new-profile(); } }
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                            background: #f9fafb;
+                            border-color: #e5e7eb; border-width: 1px; border-radius: 6px;
+                            Text {
+                                visible: root.profiles.length == 0;
+                                x: 10px; y: 44px; width: parent.width - 20px;
+                                text: @tr("还没有配置。在右侧填写后点「保存并使用」。");
+                                font-size: 11px; color: #9ca3af; wrap: word-wrap;
+                            }
+                            VerticalLayout {
+                                padding: 4px;
+                                spacing: 4px;
+                                alignment: start;
+                                if root.sel == -1 : Rectangle {
+                                    height: 30px;
+                                    background: #ede9fe;
+                                    border-radius: 5px;
+                                    Text { x: 8px; y: (parent.height - self.height) / 2; text: @tr("未命名配置"); font-size: 12px; font-weight: 600; color: #4c1d95; }
+                                    Rectangle {
+                                        x: parent.width - 52px; y: (parent.height - 16px) / 2;
+                                        width: 44px; height: 16px; background: #fef3c7; border-radius: 4px;
+                                        Text { text: @tr("未保存"); font-size: 10px; color: #92400e; horizontal-alignment: center; vertical-alignment: center; }
                                     }
-                                    root.edit-provider = i;
+                                }
+                                for p[i] in root.profiles : Rectangle {
+                                    height: 30px;
+                                    background: root.confirm-del == i ? #fef2f2 : (root.sel == i ? #ede9fe : (pl-ta.has-hover ? #f3f4f6 : transparent));
+                                    border-color: #fecaca;
+                                    border-width: root.confirm-del == i ? 1px : 0px;
+                                    border-radius: 5px;
+                                    pl-ta := TouchArea { enabled: root.confirm-del != i; clicked => { root.pick(i); } }
+                                    if root.confirm-del != i : Text {
+                                        x: 8px; y: (parent.height - self.height) / 2;
+                                        width: parent.width - (root.active-profile == i ? 94px : 80px);
+                                        overflow: elide;
+                                        text: p.name;
+                                        font-size: 12px;
+                                        font-weight: root.sel == i ? 600 : 400;
+                                        color: root.sel == i ? #4c1d95 : #1f2937;
+                                    }
+                                    if root.confirm-del != i && root.active-profile == i : Rectangle {
+                                        x: parent.width - 82px; y: (parent.height - 16px) / 2;
+                                        width: 52px; height: 16px; background: #ecfdf5; border-radius: 4px;
+                                        Rectangle { x: 6px; y: 5px; width: 6px; height: 6px; border-radius: 3px; background: #10b981; }
+                                        Text { x: 16px; y: (parent.height - self.height) / 2; text: @tr("使用中"); font-size: 10px; font-weight: 600; color: #047857; }
+                                    }
+                                    if root.confirm-del != i : Rectangle {
+                                        x: parent.width - 66px; y: (parent.height - 20px) / 2;
+                                        width: 60px; height: 20px;
+                                        property <bool> hov: pl-ta.has-hover || use-ta.has-hover || del-ta.has-hover;
+                                        Rectangle {
+                                            x: 0px; y: 0px; width: 34px; height: 20px; border-radius: 4px;
+                                            visible: parent.hov && root.active-profile != i;
+                                            background: use-ta.has-hover ? #ddd6fe : #f5f3ff;
+                                            Text { text: @tr("使用"); font-size: 10px; font-weight: 600; color: #6d28d9; horizontal-alignment: center; vertical-alignment: center; }
+                                            use-ta := TouchArea { enabled: root.active-profile != i; clicked => { root.activate-profile(i); } }
+                                        }
+                                        Rectangle {
+                                            x: 38px; y: 0px; width: 20px; height: 20px; border-radius: 4px;
+                                            visible: parent.hov;
+                                            background: del-ta.has-hover ? #fee2e2 : transparent;
+                                            Path {
+                                                x: 3px; y: 3px; width: 14px; height: 14px;
+                                                viewbox-width: 16; viewbox-height: 16;
+                                                stroke: del-ta.has-hover ? #dc2626 : #9ca3af;
+                                                stroke-width: 1.3px;
+                                                commands: "M 3 4.5 L 13 4.5 M 6 4.5 L 6 3 L 10 3 L 10 4.5 M 5 4.5 L 5 13 L 11 13 L 11 4.5";
+                                            }
+                                            del-ta := TouchArea { clicked => { root.confirm-del = i; } }
+                                        }
+                                    }
+                                    if root.confirm-del == i : Text {
+                                        x: 8px; y: (parent.height - self.height) / 2;
+                                        text: @tr("确认删除?"); font-size: 11px; color: #dc2626;
+                                    }
+                                    if root.confirm-del == i : Rectangle {
+                                        x: parent.width - 60px; y: (parent.height - 20px) / 2;
+                                        width: 24px; height: 20px; border-radius: 4px; background: #dc2626;
+                                        Text { text: @tr("是"); font-size: 11px; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+                                        TouchArea { clicked => { root.delete-profile(i); root.after-delete(i); } }
+                                    }
+                                    if root.confirm-del == i : Rectangle {
+                                        x: parent.width - 32px; y: (parent.height - 20px) / 2;
+                                        width: 24px; height: 20px; border-radius: 4px; background: #ffffff;
+                                        border-color: #d1d5db; border-width: 1px;
+                                        Text { text: @tr("否"); font-size: 11px; color: #374151; horizontal-alignment: center; vertical-alignment: center; }
+                                        TouchArea { clicked => { root.confirm-del = -1; } }
+                                    }
                                 }
                             }
                         }
+                    }
 
-                        Text { text: @tr("接口地址(已按服务商预填,可修改)"); font-size: 11px; color: #6b7280; }
-                        SField { text <=> root.edit-endpoint; placeholder: "https://…"; }
-
-                        Text { text: "API Key"; font-size: 11px; color: #6b7280; }
-                        SField { text <=> root.edit-key; password: true; placeholder: @tr("粘贴 API Key"); }
-
-                        Text { text: @tr("模型名称(自行填写,以服务商文档为准)"); font-size: 11px; color: #6b7280; }
-                        SField { text <=> root.edit-model; placeholder: @tr("填写模型名"); }
-
-                        HorizontalLayout {
-                            spacing: 8px;
+                    // 编辑表单(卡片)
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: #ffffff;
+                        border-color: #e5e7eb; border-width: 1px; border-radius: 6px;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 6px;
                             alignment: start;
-                            SBtn {
-                                label: @tr("保存并使用"); tone: #6d28d9; fit: true;
-                                clicked => {
-                                    if (root.edit-name != "") {
-                                        root.save-profile(root.sel, root.edit-name, root.edit-endpoint, root.edit-key, root.edit-model, root.edit-provider);
-                                        if (root.sel == -1) { root.sel = root.profiles.length - 1; }
+
+                            Text { text: @tr("名称"); font-size: 11px; color: #6b7280; }
+                            SField {
+                                text <=> root.edit-name;
+                                placeholder: @tr("例如:工作用 Claude");
+                                error: !root.save-ok && root.save-status != "" && root.edit-name == "";
+                            }
+
+                            Text { text: @tr("服务商"); font-size: 11px; color: #6b7280; }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                for pn[i] in ["Claude", "Gemini", "GPT", "DeepSeek", @tr("其他")] : SChip {
+                                    label: pn;
+                                    active: root.edit-provider == i;
+                                    clicked => {
+                                        if (root.edit-endpoint == "" || root.edit-endpoint == root.default-endpoint(root.edit-provider)) {
+                                            root.edit-endpoint = root.default-endpoint(i);
+                                        }
+                                        if (root.edit-model == "" || root.edit-model == root.default-model(root.edit-provider)) {
+                                            root.edit-model = root.default-model(i);
+                                        }
+                                        root.edit-provider = i;
+                                        root.edit-vision-off = false;
+                                    }
+                                }
+                            }
+
+                            Text { text: @tr("接口地址(已按服务商预填,可修改)"); font-size: 11px; color: #6b7280; }
+                            SField { text <=> root.edit-endpoint; placeholder: "https://…"; error: !root.save-ok && root.save-status != "" && root.edit-endpoint == ""; }
+
+                            Text { text: "API Key"; font-size: 11px; color: #6b7280; }
+                            SField { text <=> root.edit-key; password: true; placeholder: @tr("粘贴 API Key"); error: !root.save-ok && root.save-status != "" && root.edit-key == "" && root.edit-provider != 4; }
+
+                            Text { text: @tr("模型名称(自行填写,以服务商文档为准)"); font-size: 11px; color: #6b7280; }
+                            SField { text <=> root.edit-model; placeholder: @tr("填写模型名"); error: !root.save-ok && root.save-status != "" && root.edit-model == ""; }
+
+                            Rectangle {
+                                background: #f9fafb;
+                                border-color: #e5e7eb; border-width: 1px; border-radius: 6px;
+                                opacity: root.edit-capable ? 1.0 : 0.72;
+                                HorizontalLayout {
+                                    padding: 8px; padding-left: 10px; padding-right: 10px;
+                                    spacing: 8px;
+                                    Rectangle {
+                                        width: 16px;
+                                        Rectangle {
+                                            y: 2px; width: 16px; height: 16px; border-radius: 4px;
+                                            background: root.vision-on ? #6d28d9 : #ffffff;
+                                            border-color: root.vision-on ? #6d28d9 : #9ca3af; border-width: 1px;
+                                            if root.vision-on : Path {
+                                                width: 16px; height: 16px;
+                                                viewbox-width: 16; viewbox-height: 16;
+                                                stroke: #ffffff; stroke-width: 1.8px;
+                                                commands: "M 3.8 8.4 L 6.8 11.2 L 12.2 5";
+                                            }
+                                            TouchArea {
+                                                enabled: root.edit-capable;
+                                                clicked => { root.edit-vision-off = !root.edit-vision-off; }
+                                            }
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        spacing: 2px;
+                                        Text { text: @tr("支持识图 (Vision)"); font-size: 12px; font-weight: 600; color: #1f2937; }
+                                        Text {
+                                            text: root.edit-capable
+                                                ? @tr("勾选后 Agent 可用它看图(inspect_image)。优先用「使用中」的模型;它未勾选或不支持时,改用列表中第一个已勾选的模型。仅 Agent 无头模式可用。")
+                                                : @tr("该服务商或模型暂不支持作为识图模型(修改模型名后会重新判断)。");
+                                            font-size: 11px;
+                                            color: root.edit-capable ? #6b7280 : #dc2626;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+                            }
+
+                            if root.save-status != "" : Rectangle {
+                                background: root.save-ok ? #ecfdf5 : #fef2f2;
+                                border-color: root.save-ok ? #a7f3d0 : #fecaca;
+                                border-width: 1px; border-radius: 4px;
+                                VerticalLayout {
+                                    padding: 6px; padding-left: 10px; padding-right: 10px;
+                                    Text { text: root.save-status; font-size: 11px; color: root.save-ok ? #047857 : #dc2626; wrap: word-wrap; }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                alignment: end;
+                                SBtn {
+                                    label: @tr("保存并使用"); tone: #6d28d9; fit: true;
+                                    clicked => {
+                                        root.n-before = root.profiles.length;
+                                        root.save-profile(root.sel, root.edit-name, root.edit-endpoint, root.edit-key, root.edit-model, root.edit-provider, root.vision-on);
+                                        if (root.sel == -1 && root.profiles.length > root.n-before) { root.sel = root.profiles.length - 1; }
                                     }
                                 }
                             }
                         }
-                        Text {
-                            visible: root.save-status != "";
-                            text: root.save-status;
-                            font-size: 11px; color: #c0392b; wrap: word-wrap;
+                    }
+                }
+
+                // ── 生图扩展卡 ──
+                Text { text: @tr("Agent 扩展工具 · AI 生图(可选)"); font-size: 13px; font-weight: 600; color: #374151; }
+                Rectangle {
+                    background: #ffffff;
+                    border-color: #e5e7eb; border-width: 1px; border-radius: 6px;
+                    VerticalLayout {
+                        // 标题行 + 开关
+                        HorizontalLayout {
+                            padding: 12px; padding-left: 16px; padding-right: 16px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 2px;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    alignment: start;
+                                    Path {
+                                        width: 16px; height: 16px;
+                                        viewbox-width: 16; viewbox-height: 16;
+                                        stroke: #6d28d9; stroke-width: 1.3px;
+                                        commands: "M 2 3 L 14 3 L 14 13 L 2 13 Z M 3 12 L 6.5 8.5 L 9 10.5 L 11 8.5 L 13.5 12";
+                                    }
+                                    Text { text: @tr("AI 生图 (generate_image)"); font-size: 13px; font-weight: 600; color: #111827; vertical-alignment: center; }
+                                }
+                                Text { text: @tr("供 Agent 无头模式为 PPT/文档配图。修改后自动保存。"); font-size: 11px; color: #6b7280; wrap: word-wrap; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 38px; height: 20px; border-radius: 5px;
+                                    background: root.ig-enabled ? #6d28d9 : #d1d5db;
+                                    Rectangle {
+                                        x: root.ig-enabled ? 20px : 2px; y: 2px;
+                                        width: 16px; height: 16px; border-radius: 4px; background: #ffffff;
+                                    }
+                                    TouchArea {
+                                        clicked => {
+                                            root.ig-enabled = !root.ig-enabled;
+                                            root.reuse-open = false;
+                                            root.ig-commit();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if root.ig-enabled : Rectangle { height: 1px; background: #e5e7eb; }
+                        if root.ig-enabled : Rectangle {
+                            background: #f9fafb;
+                            VerticalLayout {
+                                padding: 14px; padding-left: 16px; padding-right: 16px;
+                                spacing: 10px;
+
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    height: 30px;
+                                    alignment: start;
+                                    for kn[ki] in [@tr("阿里百炼"), @tr("OpenAI 兼容")] : SChip {
+                                        width: 120px;
+                                        label: kn;
+                                        active: root.ig-kind == (ki == 0 ? "dashscope" : "openai");
+                                        clicked => {
+                                            if (root.ig-endpoint == "" || root.ig-endpoint == root.ig-default-endpoint(root.ig-kind)) {
+                                                root.ig-endpoint = root.ig-default-endpoint(ki == 0 ? "dashscope" : "openai");
+                                            }
+                                            if (root.ig-model == "" || root.ig-model == root.ig-default-model(root.ig-kind)) {
+                                                root.ig-model = root.ig-default-model(ki == 0 ? "dashscope" : "openai");
+                                            }
+                                            root.ig-kind = ki == 0 ? "dashscope" : "openai";
+                                            root.ig-note-extra = "";
+                                            root.ig-commit();
+                                        }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        spacing: 5px;
+                                        Text { text: @tr("生图模型名"); font-size: 11px; color: #6b7280; }
+                                        SField { text <=> root.ig-model; placeholder: @tr("生图模型名"); committed => { root.ig-commit(); } }
+                                    }
+                                    VerticalLayout {
+                                        horizontal-stretch: 1.5;
+                                        spacing: 5px;
+                                        Text { text: @tr("接口地址"); font-size: 11px; color: #6b7280; }
+                                        SField { text <=> root.ig-endpoint; placeholder: "https://…"; committed => { root.ig-commit(); } }
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    spacing: 5px;
+                                    HorizontalLayout {
+                                        height: 22px;
+                                        Text { text: "API Key"; font-size: 11px; color: #6b7280; vertical-alignment: center; horizontal-stretch: 1; }
+                                        if root.profiles.length > 0 : Rectangle {
+                                            width: 96px; height: 22px; border-radius: 4px;
+                                            background: reuse-ta.has-hover ? #ede9fe : #f5f3ff;
+                                            border-color: #ddd6fe; border-width: 1px;
+                                            Text { text: @tr("复用已有 Key"); font-size: 11px; color: #6d28d9; horizontal-alignment: center; vertical-alignment: center; }
+                                            reuse-ta := TouchArea { clicked => { root.reuse-open = !root.reuse-open; } }
+                                        }
+                                    }
+                                    if root.reuse-open && root.profiles.length > 0 : HorizontalLayout {
+                                        spacing: 6px;
+                                        height: 28px;
+                                        alignment: start;
+                                        for rp[ri] in root.profiles : SChip {
+                                            width: 140px;
+                                            label: rp.name;
+                                            active: false;
+                                            clicked => {
+                                                root.ig-key = rp.key;
+                                                root.reuse-open = false;
+                                                root.ig-commit();
+                                                root.ig-note-extra = @tr("已复用该模型的 API Key 并自动保存。");
+                                            }
+                                        }
+                                    }
+                                    SField { text <=> root.ig-key; password: true; placeholder: "API Key"; committed => { root.ig-commit(); } }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        vertical-alignment: center;
+                                        text: root.ig-note-extra != "" ? root.ig-note-extra
+                                            : (root.ig-kind == "openai"
+                                                ? @tr("OpenAI 兼容:地址填 base,如 https://api.openai.com/v1。仅 Agent 无头模式可用 generate_image。")
+                                                : @tr("阿里百炼:地址填业务空间根,如 https://ws-xxxx.cn-beijing.maas.aliyuncs.com。仅 Agent 无头模式可用 generate_image。"));
+                                        font-size: 11px; color: #6b7280; wrap: word-wrap;
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
+            }  // Flickable end (small4)
         }
     }
 }

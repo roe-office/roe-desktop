@@ -16,6 +16,8 @@ import { PivotFieldsDialog } from "PivotFieldsDialog.slint";
 import { ColumnPickDialog } from "ColumnPickDialog.slint";
 import { NameManagerDialog } from "NameManagerDialog.slint";
 import { SubtotalDialog } from "SubtotalDialog.slint";
+import { SortExpandDialog } from "SortExpandDialog.slint";
+import { CalcSortDialog } from "CalcSortDialog.slint";
 import { TextSplitDialog } from "TextSplitDialog.slint";
 import { LineSpacingDialog } from "LineSpacingDialog.slint";
 import { ChartDataDialog } from "ChartDataDialog.slint";
@@ -139,7 +141,11 @@ component StartPageTitleBar inherits Rectangle {
     callback close-clicked();
 
     height: 36px;
-    background: #5E60A8;
+    background: #f1f1f8;
+
+    // 浅色顶栏:Teams 风格淡紫灰渐变 + 底部 1px 分隔线;窗口按钮图标染深色
+    Rectangle { width: parent.width; height: parent.height; background: @linear-gradient(90deg, #efeff6 0%, #f5f5fa 55%, #eef1fb 100%); }
+    Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: #e0e0ec; }
 
     // 拖拽区（标题栏空白处，排除右侧窗口按钮区）
     TouchArea {
@@ -167,7 +173,7 @@ component StartPageTitleBar inherits Rectangle {
     // 居中标题
     Text {
         text: "roe-office";
-        color: white;
+        color: #27273a;
         font-size: 13px;
         x: (parent.width - self.width) / 2;
         vertical-alignment: center;
@@ -185,16 +191,16 @@ component StartPageTitleBar inherits Rectangle {
             width: 46px; height: 36px;
             clicked => { root.minimize-clicked(); }
             Rectangle {
-                background: min-btn.has-hover ? #7B7DC0 : transparent;
-                Image { source: @image-url("icons/fluent/win_minimize.svg"); width: 16px; height: 16px; }
+                background: min-btn.has-hover ? #dcdcea : transparent;
+                Image { source: @image-url("icons/fluent/win_minimize.svg"); width: 16px; height: 16px; colorize: #3b3e55; }
             }
         }
         max-btn := TouchArea {
             width: 46px; height: 36px;
             clicked => { root.maximize-clicked(); }
             Rectangle {
-                background: max-btn.has-hover ? #7B7DC0 : transparent;
-                Image { source: @image-url("icons/fluent/win_maximize.svg"); width: 16px; height: 16px; }
+                background: max-btn.has-hover ? #dcdcea : transparent;
+                Image { source: @image-url("icons/fluent/win_maximize.svg"); width: 16px; height: 16px; colorize: #3b3e55; }
             }
         }
         close-btn := TouchArea {
@@ -202,7 +208,7 @@ component StartPageTitleBar inherits Rectangle {
             clicked => { root.close-clicked(); }
             Rectangle {
                 background: close-btn.has-hover ? #c42b1c : transparent;
-                Image { source: @image-url("icons/fluent/win_close.svg"); width: 16px; height: 16px; }
+                Image { source: @image-url("icons/fluent/win_close.svg"); width: 16px; height: 16px; colorize: close-btn.has-hover ? white : #3b3e55; }
             }
         }
     }
@@ -237,20 +243,23 @@ component TitleBar inherits Rectangle {
 
     height: 36px;
 
-    background: root.settings-mode ? #5E60A8 : root.doc-type == "calc" ? #217346
-        : root.doc-type == "impress" ? #c43e1b
-        : root.doc-type == "agent" ? #5E60A8
-        : #2b579a;
+    property <bool> light-mode: root.doc-type == "agent" || root.settings-mode;
+
+    background: root.light-mode ? #f1f1f8 : root.doc-type == "calc" ? #217346 : root.doc-type == "impress" ? #c43e1b : #2b579a;
 
     function accent-light() -> color {
         return root.doc-type == "calc" ? #32ae6a
             : root.doc-type == "impress" ? #e66746
-            : root.doc-type == "agent" ? #7B7DC0
+            : root.doc-type == "agent" ? #dcdcea
             : #467bcb;
     }
     function divider-color() -> color {
         return root.accent-light();
     }
+
+    // 浅色模式(Agent/设置):淡紫灰渐变底 + 底部分隔线
+    Rectangle { visible: root.light-mode; width: parent.width; height: parent.height; background: @linear-gradient(90deg, #efeff6 0%, #f5f5fa 55%, #eef1fb 100%); }
+    Rectangle { visible: root.light-mode; y: parent.height - 1px; width: parent.width; height: 1px; background: #e0e0ec; }
 
     // 拖拽区（标题栏空白处，排除右侧按钮区）
     drag-area := TouchArea {
@@ -389,7 +398,7 @@ component TitleBar inherits Rectangle {
             : root.doc-type == "impress" ? "office-impress-rs"
             : root.doc-type == "agent" ? @tr("AI Agent - 对话1")
             : "office-writer-rs";
-        color: white;
+        color: root.light-mode ? #27273a : white;
         font-size: 13px;
         x: (parent.width - self.width) / 2;
         vertical-alignment: center;
@@ -428,7 +437,7 @@ component TitleBar inherits Rectangle {
             clicked => { root.minimize-clicked(); }
             Rectangle {
                 background: min-btn.has-hover ? root.accent-light() : transparent;
-                Image { source: @image-url("icons/fluent/win_minimize.svg"); width: 16px; height: 16px; }
+                Image { source: @image-url("icons/fluent/win_minimize.svg"); width: 16px; height: 16px; colorize: root.light-mode ? #3b3e55 : transparent; }
             }
         }
         max-btn := TouchArea {
@@ -436,7 +445,7 @@ component TitleBar inherits Rectangle {
             clicked => { root.maximize-clicked(); }
             Rectangle {
                 background: max-btn.has-hover ? root.accent-light() : transparent;
-                Image { source: @image-url("icons/fluent/win_maximize.svg"); width: 16px; height: 16px; }
+                Image { source: @image-url("icons/fluent/win_maximize.svg"); width: 16px; height: 16px; colorize: root.light-mode ? #3b3e55 : transparent; }
             }
         }
         close-btn := TouchArea {
@@ -444,7 +453,7 @@ component TitleBar inherits Rectangle {
             clicked => { root.close-clicked(); }
             Rectangle {
                 background: close-btn.has-hover ? #c42b1c : transparent;
-                Image { source: @image-url("icons/fluent/win_close.svg"); width: 16px; height: 16px; }
+                Image { source: @image-url("icons/fluent/win_close.svg"); width: 16px; height: 16px; colorize: close-btn.has-hover ? white : (root.light-mode ? #3b3e55 : transparent); }
             }
         }
     }
@@ -485,6 +494,8 @@ component WriterImeInput inherits TextInput {
             return; // 拦截程序主动清空触发的递归edited事件
         }
         self.composed(self.text);
+        // 每次上屏即清空：text 不再累积，Rust 侧每次按独立插入处理
+        self.clear-buffer();
     }
     accepted => {
         // v112修复（原注释保留）：回车键在single-line(默认true)的TextInput上会
@@ -656,6 +667,7 @@ export component AppWindow inherits Window {
     in-out property <string> agent-input-text: "";
     in-out property <bool> agent-autonomous-mode: false;
     in-out property <bool> agent-sending: false;
+    in-out property <string> agent-elapsed-text: "";
     in-out property <bool> agent-archived: false;
     in-out property <string> agent-active-id: "";
 
@@ -665,6 +677,8 @@ export component AppWindow inherits Window {
     callback agent-new-project-clicked();
     callback agent-open-workspace-clicked();
     callback agent-add-clicked();
+    callback agent-attachment-removed(int);
+    in-out property <[string]> agent-attachments;
     callback agent-conversation-selected(string);
     callback agent-conversation-renamed(string, string);
     callback agent-conversation-deleted(string);
@@ -1435,6 +1449,7 @@ export component AppWindow inherits Window {
     callback calc-range-drag(float, float);        // 拖拽中，传鼠标坐标，Rust端更新选区范围
     callback calc-copy();                          // Ctrl+C：复制当前选区
     callback calc-paste();                         // Ctrl+V：粘贴到当前选中格
+    callback calc-select-all();                    // Ctrl+A:先选连续数据区,再按选整表
     callback calc-cut();                           // Ctrl+X：剪切选中的浮动图形
     callback calc-delete-cell();                   // Delete/Backspace：清空选中格内容（非编辑态）
     callback calc-undo-redo(bool);                 // Ctrl+Z / Ctrl+Shift+Z:Calc撤销/重做(true=redo)
@@ -1511,6 +1526,7 @@ export component AppWindow inherits Window {
     in-out property <bool> ai-configured: false;
     in-out property <bool> ai-sending: false;
     in-out property <string> ai-save-status: "";
+    in-out property <bool> ai-save-ok: false;
     callback ai-fetch-index();
     callback ai-copy-index();
     callback ai-run-script(string);
@@ -1520,15 +1536,23 @@ export component AppWindow inherits Window {
     callback ai-copy-all();
     callback ai-activate-profile(int);
     // idx: -1=新建,否则覆盖;其余依次为 名称, 接口地址, Key, 模型, 服务商(0 Claude 1 Gemini 2 GPT 3 DeepSeek 4 其他)
-    callback ai-save-profile(int, string, string, string, string, int);
+    callback ai-save-profile(int, string, string, string, string, int, bool);
+    pure callback ai-vision-capable(int, string) -> bool;
     in-out property <[AiProfile]> ai-profiles;
     in-out property <int> ai-active-profile: -1;
     in-out property <string> ai-hf-cache-dir: "";
+    in-out property <bool> ai-ig-enabled: false;
+    in-out property <string> ai-ig-kind: "dashscope";
+    in-out property <string> ai-ig-endpoint: "";
+    in-out property <string> ai-ig-key: "";
+    in-out property <string> ai-ig-model: "";
     in-out property <bool> settings-from-doc: false;
     in-out property <[string]> ai-profile-names;
+    in-out property <[bool]> ai-profile-vision;
     in-out property <int> ui-language-index: 0;
     in-out property <int> ui-theme-index: 0;
     callback ai-save-misc(string, int, int);
+    callback ai-save-image-gen(bool, string, string, string, string);
     callback ai-delete-profile(int);
 
     // ── 插入图表弹窗 ──
@@ -1708,6 +1732,23 @@ export component AppWindow inherits Window {
     callback subtotal-toggle-clear();
     callback subtotal-confirmed();
     callback subtotal-cancelled();
+    in-out property <bool> sortx-visible: false;
+    in-out property <bool> sortx-extend: true;
+    in-out property <bool> sortx-asc: true;
+    callback sortx-confirmed();
+    callback sortx-cancelled();
+    in-out property <bool> sortc-visible: false;
+    in-out property <[string]> sortc-cols: [];
+    in-out property <[int]> sortc-level-cols: [];
+    in-out property <[bool]> sortc-level-desc: [];
+    in-out property <bool> sortc-has-header: true;
+    callback sortc-col-changed(int, int);
+    callback sortc-toggle-desc(int);
+    callback sortc-add();
+    callback sortc-remove(int);
+    callback sortc-toggle-header();
+    callback sortc-confirmed();
+    callback sortc-cancelled();
 
     // ---- 筛选对话框(FilterDialog) ----
     in-out property <bool> filter-visible: false;
@@ -2174,8 +2215,8 @@ export component AppWindow inherits Window {
 
                         for tab-label[idx] in [{ key: "master", name: @tr("幻灯片母版") }, { key: "home", name: @tr("开始") }, { key: "insert", name: @tr("插入") }, { key: "animation", name: @tr("动画") }, { key: "transition", name: @tr("切换") }, { key: "slideshow", name: @tr("幻灯片放映") }, { key: "review", name: @tr("审阅") }, { key: "view", name: @tr("视图") }, { key: "design", name: @tr("设计") }, { key: "shape", name: @tr("形状格式") }, { key: "chart", name: @tr("图表设计") }] :
                         impress-tab-btn := TouchArea {
-                            visible: !(root.impress-master-mode ? tab-label.key != "master" : (tab-label.key == "master" || (tab-label.key == "shape" && (root.impress-sel-id < 0 || root.impress-sel-no-shape-format)) || (tab-label.key == "chart" && !root.impress-sel-is-chart)));
-                            width: (root.impress-master-mode ? tab-label.key != "master" : (tab-label.key == "master" || (tab-label.key == "shape" && (root.impress-sel-id < 0 || root.impress-sel-no-shape-format)) || (tab-label.key == "chart" && !root.impress-sel-is-chart))) ? 0px : impress-tab-label.width + 16px;
+                            visible: !(root.impress-master-mode ? (tab-label.key != "master" && !(tab-label.key == "shape" && root.impress-sel-id >= 0 && !root.impress-sel-no-shape-format)) : (tab-label.key == "master" || (tab-label.key == "shape" && (root.impress-sel-id < 0 || root.impress-sel-no-shape-format)) || (tab-label.key == "chart" && !root.impress-sel-is-chart)));
+                            width: (root.impress-master-mode ? (tab-label.key != "master" && !(tab-label.key == "shape" && root.impress-sel-id >= 0 && !root.impress-sel-no-shape-format)) : (tab-label.key == "master" || (tab-label.key == "shape" && (root.impress-sel-id < 0 || root.impress-sel-no-shape-format)) || (tab-label.key == "chart" && !root.impress-sel-is-chart))) ? 0px : impress-tab-label.width + 16px;
                             height: root.tabbar-height();
                             clicked => { root.active-impress-tab = tab-label.key; }
 
@@ -2940,7 +2981,7 @@ export component AppWindow inherits Window {
                     }
                     if root.active-impress-tab == "review": ImpressRibbonReview { width: parent.width; }
                     if root.active-impress-tab == "view": ImpressRibbonView { width: parent.width; request-master() => { root.impress-master-mode = true; root.active-impress-tab = "master"; root.impress-master-enter(); } }
-                    if root.active-impress-tab == "master": ImpressRibbonMaster { width: parent.width; can-delete: root.impress-master-can-delete; has-sel: root.impress-sel-id >= 0; font-name: root.impress-font-name; font-size-text: root.impress-font-size-text; request-font-menu(x, y) => { root.ribbon-action("writer.font_list"); root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; root.color-menu-kind = ""; root.size-menu-open = false; root.font-menu-open = !root.font-menu-open; root.popup-hover-count = 0; root.popup-armed = false; root.font-menu-x = x; root.font-menu-y = y; } request-size-menu(x, y) => { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; root.color-menu-kind = ""; root.font-menu-open = false; root.size-menu-open = !root.size-menu-open; root.popup-hover-count = 0; root.popup-armed = false; root.size-menu-x = x; root.size-menu-y = y; } text-style(c) => { root.impress-text-style(c); } para-style(c) => { root.impress-para-style(c); } request-color-menu(kind, x, y) => { root.color-menu-kind = root.color-menu-kind == kind ? "" : kind; root.font-menu-open = false; root.size-menu-open = false; root.num-menu-open = false; root.border-menu-open = false; root.cf-menu-open = false; root.style-menu-open = false; root.tstyle-menu-open = false; root.fn-menu-open = false; root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; root.popup-hover-count = 0; root.popup-armed = false; root.color-menu-x = x; root.color-menu-y = y; } rename-layout => { root.impress-master-rename-open(); } duplicate-layout() => { root.impress-master-duplicate-layout(); } delete-layout() => { root.impress-master-delete-layout(); } insert-image() => { root.impress-insert-image-clicked(); } bg-image() => { root.impress-bg-image(); } open-menu: root.impress-php-menu-open ? "php" : root.impress-bgc-menu-open ? "bgc" : root.impress-bgg-menu-open ? "bgg" : root.impress-bgp-menu-open ? "bgp" : root.impress-bgt-menu-open ? "bgt" : ""; request-menu(k, x, y) => { root.popup-hover-count = 0; root.popup-armed = false; if ((k == "bgc" && root.impress-bgc-menu-open) || (k == "bgg" && root.impress-bgg-menu-open) || (k == "bgp" && root.impress-bgp-menu-open) || (k == "bgt" && root.impress-bgt-menu-open) || (k == "php" && root.impress-php-menu-open)) { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; } else { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; if (k == "bgc") { root.impress-bgc-menu-x = x; root.impress-bgc-menu-y = y; root.impress-bgc-menu-open = true; } if (k == "bgg") { root.impress-bgg-menu-x = x; root.impress-bgg-menu-y = y; root.impress-bgg-menu-open = true; } if (k == "bgp") { root.impress-bgp-menu-x = x; root.impress-bgp-menu-y = y; root.impress-bgp-menu-open = true; } if (k == "bgt") { root.impress-bgt-menu-x = x; root.impress-bgt-menu-y = y; root.impress-bgt-menu-open = true; } if (k == "php") { root.impress-php-menu-x = x; root.impress-php-menu-y = y; root.impress-php-menu-open = true; } } } apply(s) => { root.impress-style(s); } open-gradient() => { root.impress-grad-target = "bg"; root.impress-grad-visible = true; } open-color(t) => { root.impress-color-target = t; root.impress-color-visible = true; } close() => { root.impress-master-mode = false; root.active-impress-tab = "home"; root.impress-master-close(); } }
+                    if root.active-impress-tab == "master": ImpressRibbonMaster { width: parent.width; can-delete: root.impress-master-can-delete; has-sel: root.impress-sel-id >= 0; font-name: root.impress-font-name; font-size-text: root.impress-font-size-text; request-font-menu(x, y) => { root.ribbon-action("writer.font_list"); root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; root.color-menu-kind = ""; root.size-menu-open = false; root.font-menu-open = !root.font-menu-open; root.popup-hover-count = 0; root.popup-armed = false; root.font-menu-x = x; root.font-menu-y = y; } request-size-menu(x, y) => { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; root.color-menu-kind = ""; root.font-menu-open = false; root.size-menu-open = !root.size-menu-open; root.popup-hover-count = 0; root.popup-armed = false; root.size-menu-x = x; root.size-menu-y = y; } text-style(c) => { root.impress-text-style(c); } para-style(c) => { root.impress-para-style(c); } request-color-menu(kind, x, y) => { root.color-menu-kind = root.color-menu-kind == kind ? "" : kind; root.font-menu-open = false; root.size-menu-open = false; root.num-menu-open = false; root.border-menu-open = false; root.cf-menu-open = false; root.style-menu-open = false; root.tstyle-menu-open = false; root.fn-menu-open = false; root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; root.popup-hover-count = 0; root.popup-armed = false; root.color-menu-x = x; root.color-menu-y = y; } rename-layout => { root.impress-master-rename-open(); } duplicate-layout() => { root.impress-master-duplicate-layout(); } delete-layout() => { root.impress-master-delete-layout(); } request-textbox() => { root.impress-shape-menu-open = false; root.impress-draw-line = false; root.impress-draw-kind = "textbox"; } request-textbox-v() => { root.impress-shape-menu-open = false; root.impress-draw-line = false; root.impress-draw-kind = "textboxV"; } request-shape-menu(x, y) => { root.impress-shape-menu-x = x; root.impress-shape-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-shape-menu-open = !root.impress-shape-menu-open; if (root.impress-shape-menu-open) { root.impress-shape-menu-prepare(); } } insert-image() => { root.impress-insert-image-clicked(); } bg-image() => { root.impress-bg-image(); } open-menu: root.impress-php-menu-open ? "php" : root.impress-bgc-menu-open ? "bgc" : root.impress-bgg-menu-open ? "bgg" : root.impress-bgp-menu-open ? "bgp" : root.impress-bgt-menu-open ? "bgt" : ""; request-menu(k, x, y) => { root.popup-hover-count = 0; root.popup-armed = false; if ((k == "bgc" && root.impress-bgc-menu-open) || (k == "bgg" && root.impress-bgg-menu-open) || (k == "bgp" && root.impress-bgp-menu-open) || (k == "bgt" && root.impress-bgt-menu-open) || (k == "php" && root.impress-php-menu-open)) { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; } else { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.impress-php-menu-open = false; if (k == "bgc") { root.impress-bgc-menu-x = x; root.impress-bgc-menu-y = y; root.impress-bgc-menu-open = true; } if (k == "bgg") { root.impress-bgg-menu-x = x; root.impress-bgg-menu-y = y; root.impress-bgg-menu-open = true; } if (k == "bgp") { root.impress-bgp-menu-x = x; root.impress-bgp-menu-y = y; root.impress-bgp-menu-open = true; } if (k == "bgt") { root.impress-bgt-menu-x = x; root.impress-bgt-menu-y = y; root.impress-bgt-menu-open = true; } if (k == "php") { root.impress-php-menu-x = x; root.impress-php-menu-y = y; root.impress-php-menu-open = true; } } } apply(s) => { root.impress-style(s); } open-gradient() => { root.impress-grad-target = "bg"; root.impress-grad-visible = true; } open-color(t) => { root.impress-color-target = t; root.impress-color-visible = true; } close() => { root.impress-master-mode = false; root.active-impress-tab = "home"; root.impress-master-close(); } }
                 }
             }
         }
@@ -5196,16 +5237,35 @@ export component AppWindow inherits Window {
                 // writer-cursor-x），保证输入法候选框跟随光标位置弹出。
                 // 不像Calc那样把self.text当正文数据源——edited回调只单纯转发文本
                 // 给Rust侧观察，不写回任何文档状态（本次范围限制，见任务讨论）。
+                // v411 IME 气泡：预编辑时显示白底 + 底部 1px 横线（无边框）。
+                // 仅在 writer-ime-input 有预编辑（preferred-width > 0）时可见。
+                Rectangle {
+                    visible: writer-ime-input.preferred-width > 5px;
+                    x: writer-ime-input.x;
+                    y: writer-ime-input.y;
+                    width: writer-ime-input.width;
+                    height: writer-ime-input.height;
+                    background: #ffffff;
+                    Rectangle {
+                        y: parent.height - 1px;
+                        width: parent.width;
+                        height: 1px;
+                        background: #333333;
+                    }
+                }
                 writer-ime-input := WriterImeInput {
                     visible: true;
                     x: (parent.width - 8px - root.writer-doc-width-pt * root.writer-scale * 1px) / 2 + root.writer-cursor-x * root.writer-scale * 1px;
                     // v304: 下移一行高，让输入法候选框出现在光标行下方而不是盖住它
                     // v304: 限制在可视区内，光标在屏幕外时输入框也不能跑出去（否则收不到键盘事件）
-                    y: max(0px, min(parent.height - 20px, (root.writer-cursor-y + root.writer-cursor-h) * root.writer-scale * 1px - root.writer-scroll-y-pt * root.writer-scale * 1px));
-                    width: 4px;
+                    y: max(0px, min(parent.height - 20px, root.writer-cursor-y * root.writer-scale * 1px - root.writer-scroll-y-pt * root.writer-scale * 1px));
+                    width: max(4px, self.preferred-width);
                     height: root.writer-cursor-h * root.writer-scale * 1px;
-                    font-size: 1px;
-                    color: transparent;
+                    font-size: root.writer-cursor-h * root.writer-scale * 0.75px;
+                    color: #000000;
+                    opacity: self.preferred-width > 5px ? 1.0 : 0.0;
+                    text-cursor-width: 0px;
+                    vertical-alignment: center;
                     selection-background-color: transparent;
                     composed(text) => {
                         root.writer-ime-composed(text);
@@ -5891,6 +5951,10 @@ export component AppWindow inherits Window {
                                             }
                                             if e.text == "x" || e.text == "X" {
                                                 root.calc-cut();
+                                                return accept;
+                                            }
+                                            if e.text == "a" || e.text == "A" {
+                                                root.calc-select-all();
                                                 return accept;
                                             }
                                         }
@@ -7334,10 +7398,12 @@ accept
             input-text <=> root.agent-input-text;
             autonomous-mode <=> root.agent-autonomous-mode;
             sending: root.agent-sending;
+            elapsed-text: root.agent-elapsed-text;
             archived: root.agent-archived;
             active-id: root.agent-active-id;
             configured: root.ai-configured;
             profile-names: root.ai-profile-names;
+            profile-vision: root.ai-profile-vision;
             active-profile: root.ai-active-profile;
             profile-selected(i) => { root.ai-activate-profile(i); }
             open-settings => { root.ai-open-settings(); }
@@ -7346,6 +7412,8 @@ accept
             new-project-clicked => { root.agent-new-project-clicked(); }
             open-workspace-clicked => { root.agent-open-workspace-clicked(); }
             add-clicked => { root.agent-add-clicked(); }
+            attachments: root.agent-attachments;
+            attachment-removed(i) => { root.agent-attachment-removed(i); }
             home-clicked => {
                 root.show-start-page = true;
                 root.shell-view = "start";
@@ -7402,7 +7470,14 @@ accept
         profiles: root.ai-profiles;
         active-profile: root.ai-active-profile;
         save-status: root.ai-save-status;
+        save-ok: root.ai-save-ok;
         hf-cache-dir <=> root.ai-hf-cache-dir;
+        ig-enabled <=> root.ai-ig-enabled;
+        ig-endpoint <=> root.ai-ig-endpoint;
+        ig-key <=> root.ai-ig-key;
+        ig-model <=> root.ai-ig-model;
+        ig-kind <=> root.ai-ig-kind;
+        save-image-gen(en, kd, ep, k, m) => { root.ai-save-image-gen(en, kd, ep, k, m); }
         language-index <=> root.ui-language-index;
         theme-index <=> root.ui-theme-index;
         back-clicked => {
@@ -7418,7 +7493,8 @@ accept
             }
         }
         language-changed(i) => { root.ai-save-misc(root.ai-hf-cache-dir, i, root.ui-theme-index); }
-        save-profile(i, n, e, k, m, pv) => { root.ai-save-profile(i, n, e, k, m, pv); }
+        save-profile(i, n, e, k, m, pv, v) => { root.ai-save-profile(i, n, e, k, m, pv, v); }
+        vision-capable(p, m) => { return root.ai-vision-capable(p, m); }
         activate-profile(i) => { root.ai-activate-profile(i); }
         delete-profile(i) => { root.ai-delete-profile(i); }
     }
@@ -7455,6 +7531,7 @@ accept
         configured: root.ai-configured;
         sending: root.ai-sending;
         profile-names: root.ai-profile-names;
+        profile-vision: root.ai-profile-vision;
         active-profile <=> root.ai-active-profile;
         profile-selected(i) => { root.ai-activate-profile(i); }
         fetch-index => { root.ai-fetch-index(); }
@@ -7610,6 +7687,36 @@ accept
             root.subtotal-visible = false;
             root.subtotal-cancelled();
         }
+    }
+
+    // ══════════ 自定义排序对话框 ══════════
+    CalcSortDialog {
+        x: 0px; y: 0px;
+        width: parent.width;
+        height: parent.height;
+        visible-dialog: root.sortc-visible;
+        cols: root.sortc-cols;
+        level-cols: root.sortc-level-cols;
+        level-desc: root.sortc-level-desc;
+        has-header: root.sortc-has-header;
+        col-changed(l, i) => { root.sortc-col-changed(l, i); }
+        toggle-desc(l) => { root.sortc-toggle-desc(l); }
+        add-level => { root.sortc-add(); }
+        remove-level(l) => { root.sortc-remove(l); }
+        toggle-header => { root.sortc-toggle-header(); }
+        confirmed => { root.sortc-visible = false; root.sortc-confirmed(); }
+        cancelled => { root.sortc-visible = false; root.sortc-cancelled(); }
+    }
+
+    // ══════════ 排序扩展提示对话框 ══════════
+    SortExpandDialog {
+        x: 0px; y: 0px;
+        width: parent.width;
+        height: parent.height;
+        visible-dialog: root.sortx-visible;
+        extend <=> root.sortx-extend;
+        confirmed => { root.sortx-visible = false; root.sortx-confirmed(); }
+        cancelled => { root.sortx-visible = false; root.sortx-cancelled(); }
     }
 
     DfOverviewDialog {

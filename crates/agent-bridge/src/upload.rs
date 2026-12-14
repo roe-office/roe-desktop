@@ -6,8 +6,8 @@ use std::path::Path;
 /// 单个上传文件大小上限(与图片函数的 20MB 上限一致)。
 pub const MAX_UPLOAD_BYTES: u64 = 20 * 1024 * 1024;
 
-/// 允许上传的扩展名(小写)。odf、md/txt 暂不支持。
-pub const ALLOWED_EXTS: [&str; 7] = ["xlsx", "docx", "pptx", "csv", "png", "jpg", "jpeg"];
+/// 允许上传的扩展名(小写)。odf 暂不支持。
+pub const ALLOWED_EXTS: [&str; 9] = ["xlsx", "docx", "pptx", "csv", "png", "jpg", "jpeg", "txt", "md"];
 
 /// 校验并复制 `src` 到 `workspace_root` 的 inputs/,返回最终落地的文件名(重名会带序号)。
 pub fn upload_to_inputs(workspace_root: &Path, src: &Path) -> Result<String, String> {
@@ -21,7 +21,7 @@ pub fn upload_to_inputs(workspace_root: &Path, src: &Path) -> Result<String, Str
         .map(|e| e.to_ascii_lowercase())
         .unwrap_or_default();
     if !ALLOWED_EXTS.contains(&ext.as_str()) {
-        return Err(format!("不支持的文件类型:{name}(支持 xlsx / docx / pptx / csv / png / jpg)"));
+        return Err(format!("不支持的文件类型:{name}(支持 xlsx / docx / pptx / csv / txt / md / png / jpg)"));
     }
     let meta = std::fs::metadata(src).map_err(|e| format!("无法读取 {name}: {e}"))?;
     if !meta.is_file() {
@@ -83,10 +83,20 @@ mod tests {
     #[test]
     fn rejects_disallowed_extension() {
         let (_d, ws, src) = setup();
-        for n in ["a.txt", "b.odp", "c.ods", "d", "e.xls"] {
+        for n in ["a.rtf", "b.odp", "c.ods", "d", "e.xls"] {
             let f = src.join(n);
             fs::write(&f, b"x").unwrap();
             assert!(upload_to_inputs(&ws, &f).is_err(), "{n} 不应被接受");
+        }
+    }
+
+    #[test]
+    fn accepts_txt_and_md() {
+        let (_d, ws, src) = setup();
+        for n in ["notes.txt", "README.MD"] {
+            let f = src.join(n);
+            fs::write(&f, b"x").unwrap();
+            assert!(upload_to_inputs(&ws, &f).is_ok(), "{n} 应被接受");
         }
     }
 

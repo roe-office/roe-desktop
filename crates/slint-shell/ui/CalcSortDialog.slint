@@ -1,0 +1,175 @@
+// CalcSortDialog.slint — Calc 自定义排序对话框(多级条件;状态在 Rust,这里只是视图)
+// 注意:@children 里的 parent 指向 DialogShell 本身,宽度一律用 cw 常量。
+// 下拉列表不放在行内:行里只画选择框,展开的列表统一画在 DialogShell 之后(最顶层),
+// 这样不会被下一级行或底部按钮栏遮住,也不需要 z。
+import { DialogShell } from "DialogShell.slint";
+import { CheckBox16 } from "CheckBox16.slint";
+import { DropArrow } from "ribbon/DropArrow.slint";
+
+export component CalcSortDialog inherits Rectangle {
+    in-out property <bool> visible-dialog: false;
+    in property <[string]> cols: [];
+    in property <[int]> level-cols: [];
+    in property <[bool]> level-desc: [];
+    in property <bool> has-header: true;
+
+    callback col-changed(int, int);
+    callback toggle-desc(int);
+    callback add-level();
+    callback remove-level(int);
+    callback toggle-header();
+    callback confirmed();
+    callback cancelled();
+
+    property <length> cw: 460px;
+    property <length> card-h: 150px + root.level-cols.length * 38px;
+    property <length> card-x: (root.width - root.cw) / 2;
+    property <length> card-y: (root.height - root.card-h) / 2;
+
+    // 当前展开的下拉:open-lv = 级别(-1 无),open-kind = 0 列 / 1 升降序
+    property <int> open-lv: -1;
+    property <int> open-kind: 0;
+    property <[string]> order-opts: [@tr("升序"), @tr("降序")];
+    property <[string]> cur-opts: root.open-kind == 0 ? root.cols : root.order-opts;
+    property <int> cur-sel: root.open-lv < 0 || root.open-lv >= root.level-cols.length ? -1
+        : (root.open-kind == 0 ? root.level-cols[root.open-lv] : (root.level-desc[root.open-lv] ? 1 : 0));
+    property <length> item-h: 24px;
+
+    background: transparent;
+
+    DialogShell {
+        visible-dialog <=> root.visible-dialog;
+        title: @tr("自定义排序");
+        card-width: root.cw;
+        card-height: root.card-h;
+        confirm-enabled: root.level-cols.length > 0;
+        confirmed => { root.open-lv = -1; root.confirmed(); }
+        cancelled => { root.open-lv = -1; root.cancelled(); }
+
+        // ── 工具栏 y=48 ──
+        Rectangle {
+            x: 16px; y: 48px; width: 96px; height: 26px;
+            border-radius: 4px; border-width: 1px; border-color: #c0c0c0;
+            background: add-touch.has-hover && add-touch.enabled ? #f0f0f0 : #ffffff;
+            opacity: add-touch.enabled ? 1.0 : 0.4;
+            Text {
+                text: @tr("添加条件"); font-size: 12px; color: #217346;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            add-touch := TouchArea {
+                enabled: root.level-cols.length < 5 && root.level-cols.length < root.cols.length;
+                clicked => { root.open-lv = -1; root.add-level(); }
+            }
+        }
+        TouchArea {
+            x: root.cw - 16px - 140px; y: 48px; width: 140px; height: 26px;
+            clicked => { root.open-lv = -1; root.toggle-header(); }
+            HorizontalLayout {
+                spacing: 8px; alignment: start;
+                CheckBox16 { on: root.has-header; y: (parent.height - self.height) / 2; }
+                Text { text: @tr("数据包含标题"); font-size: 12px; color: #222222; vertical-alignment: center; }
+            }
+        }
+
+        // ── 条件行 y=88+38*i ──
+        for lc[lv] in root.level-cols: row := Rectangle {
+            x: 0px; y: 88px + lv * 38px;
+            width: root.cw; height: 30px;
+            Text {
+                x: 16px; width: 76px; y: (parent.height - self.height) / 2;
+                text: lv == 0 ? @tr("主要关键字") : @tr("次要关键字");
+                font-size: 12px; color: #333333;
+            }
+            // 关键字列选择框
+            Rectangle {
+                x: 96px; y: 2px; width: 200px; height: 26px;
+                border-radius: 4px; border-width: 1px;
+                border-color: (root.open-lv == lv && root.open-kind == 0) ? #217346 : (col-touch.has-hover ? #8a8a8a : #c0c0c0);
+                background: #ffffff;
+                Text {
+                    x: 8px; y: (parent.height - self.height) / 2; width: parent.width - 28px;
+                    overflow: elide; font-size: 12px; color: #222222;
+                    text: (lc >= 0 && lc < root.cols.length) ? root.cols[lc] : @tr("请选择");
+                }
+                DropArrow { x: parent.width - 16px; y: (parent.height - self.height) / 2; up: root.open-lv == lv && root.open-kind == 0; }
+                col-touch := TouchArea {
+                    clicked => {
+                        if (root.open-lv == lv && root.open-kind == 0) { root.open-lv = -1; }
+                        else { root.open-kind = 0; root.open-lv = lv; }
+                    }
+                }
+            }
+            // 升/降序选择框
+            Rectangle {
+                x: 306px; y: 2px; width: 80px; height: 26px;
+                border-radius: 4px; border-width: 1px;
+                border-color: (root.open-lv == lv && root.open-kind == 1) ? #217346 : (ord-touch.has-hover ? #8a8a8a : #c0c0c0);
+                background: #ffffff;
+                Text {
+                    x: 8px; y: (parent.height - self.height) / 2; width: parent.width - 28px;
+                    overflow: elide; font-size: 12px; color: #222222;
+                    text: root.level-desc[lv] ? @tr("降序") : @tr("升序");
+                }
+                DropArrow { x: parent.width - 16px; y: (parent.height - self.height) / 2; up: root.open-lv == lv && root.open-kind == 1; }
+                ord-touch := TouchArea {
+                    clicked => {
+                        if (root.open-lv == lv && root.open-kind == 1) { root.open-lv = -1; }
+                        else { root.open-kind = 1; root.open-lv = lv; }
+                    }
+                }
+            }
+            if lv > 0 : TouchArea {
+                x: 396px; y: 2px; width: 26px; height: 26px;
+                clicked => { root.open-lv = -1; root.remove-level(lv); }
+                Text {
+                    text: "×"; font-size: 16px; color: #888888;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+            }
+        }
+    }
+
+    // ── 最顶层:点空白关闭 + 展开列表(声明在 DialogShell 之后,不会被遮) ──
+    if root.visible-dialog && root.open-lv >= 0 && root.open-lv < root.level-cols.length : TouchArea {
+        width: root.width; height: root.height;
+        clicked => { root.open-lv = -1; }
+    }
+    if root.visible-dialog && root.open-lv >= 0 && root.open-lv < root.level-cols.length : Rectangle {
+        x: root.card-x + (root.open-kind == 0 ? 96px : 306px);
+        y: root.card-y + 88px + root.open-lv * 38px + 30px;
+        width: root.open-kind == 0 ? 200px : 80px;
+        height: min(root.cur-opts.length, 8) * root.item-h + 2px;
+        background: #ffffff;
+        border-radius: 4px; border-width: 1px; border-color: #c0c0c0;
+        drop-shadow-blur: 8px; drop-shadow-color: #00000030;
+
+        Flickable {
+            x: 1px; y: 1px;
+            width: parent.width - 2px; height: parent.height - 2px;
+            viewport-height: root.cur-opts.length * root.item-h;
+            interactive: false;
+
+            for opt[i] in root.cur-opts : Rectangle {
+                x: 0px; y: i * root.item-h;
+                width: parent.width; height: root.item-h;
+                background: item-touch.has-hover ? #e8f3ec : (i == root.cur-sel ? #f3f8f5 : transparent);
+                Text {
+                    x: 8px; y: (parent.height - self.height) / 2; width: parent.width - 16px;
+                    overflow: elide; text: opt; font-size: 12px;
+                    color: i == root.cur-sel ? #217346 : #222222;
+                    font-weight: i == root.cur-sel ? 600 : 400;
+                }
+                item-touch := TouchArea {
+                    clicked => {
+                        if (root.open-kind == 0) {
+                            root.col-changed(root.open-lv, i);
+                        } else {
+                            if ((i == 1) != root.level-desc[root.open-lv]) { root.toggle-desc(root.open-lv); }
+                        }
+                        root.open-lv = -1;
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,7 +1,9 @@
 import { DropArrow } from "ribbon/DropArrow.slint";
+import { AgentStep, StepIcon } from "AgentView.slint";
 // AiPanel.slint — AI助手面板(两个 tab:Rhai 脚本 / AI 直连;Ribbon 式下划线 tab)
 
-export struct AiMsg { kind: int, text: string }  // kind: 0提示 1成功 2失败 3脚本 4用户消息 5AI回复
+// kind: 0提示 1成功 2失败 3脚本 4用户消息 5AI回复 6思考卡(steps/step-fail/seconds/running 仅 6 使用,text 为思考片段)
+export struct AiMsg { kind: int, text: string, steps: [AgentStep], step-fail: int, seconds: float, running: bool }
 
 export component AiPanel inherits Rectangle {
     in-out property <int> active-tab: 1;
@@ -11,6 +13,7 @@ export component AiPanel inherits Rectangle {
     in property <[AiMsg]> log: [];
     in property <bool> configured: false;
     in property <[string]> profile-names: [];
+    in property <[bool]> profile-vision: [];
     in-out property <int> active-profile: -1;
     in-out property <string> user-input: "";
     in-out property <bool> sending: false;
@@ -31,7 +34,7 @@ export component AiPanel inherits Rectangle {
     callback profile-selected(int);
     callback open-settings();
 
-    width: 280px;
+    width: 320px;
     background: #f9fafb;
     border-color: #e5e7eb;
     border-width: 1px;
@@ -308,7 +311,162 @@ export component AiPanel inherits Rectangle {
                             spacing: 6px;
                             alignment: start;
                             for m in root.log : VerticalLayout {
-                                if m.kind != 3 && m.kind != 0 : Rectangle {
+                                if m.kind == 6 : think-c := Rectangle {
+                                    property <bool> manual-open: false;
+                                    property <bool> opened: m.running || self.manual-open;
+                                    property <bool> has-steps: m.steps.length > 0;
+                                    property <bool> has-text: m.text != "";
+                                    property <bool> show-body: self.opened && (self.has-steps || self.has-text);
+                                    property <length> steps-h: min(m.steps.length * 22px, 120px);
+                                    property <length> text-h: self.has-text ? min(think-probe.preferred-height + 12px, 64px) : 0px;
+                                    height: 28px + (self.show-body ? 12px + (self.has-steps ? self.steps-h : 0px) + (self.has-steps && self.has-text ? 4px : 0px) + self.text-h : 0px);
+                                    background: #fafafa;
+                                    border-color: #e5e7eb;
+                                    border-width: 1px;
+                                    border-radius: 6px;
+                                    clip: true;
+
+                                    think-probe := Text {
+                                        visible: false;
+                                        width: parent.width - 36px;
+                                        text: m.text;
+                                        font-size: 10px;
+                                        wrap: word-wrap;
+                                    }
+
+                                    Rectangle {
+                                        y: 0px;
+                                        height: 28px;
+                                        background: head-ta.has-hover ? #eeeef4 : #f5f5f8;
+                                        head-ta := TouchArea { clicked => { think-c.manual-open = !think-c.manual-open; } }
+                                        HorizontalLayout {
+                                            padding-left: 8px;
+                                            padding-right: 8px;
+                                            spacing: 6px;
+                                            Rectangle {
+                                                width: 14px;
+                                                StepIcon {
+                                                    y: (parent.height - self.height) / 2;
+                                                    phase: m.running ? "run" : (m.step-fail > 0 ? "fail" : "ok");
+                                                }
+                                            }
+                                            Text {
+                                                horizontal-stretch: 1;
+                                                vertical-alignment: center;
+                                                overflow: elide;
+                                                font-size: 10.5px;
+                                                color: #374151;
+                                                text: m.running
+                                                    ? (think-c.has-steps
+                                                        ? @tr("正在调用 {} …", m.steps[m.steps.length - 1].tool)
+                                                        : @tr("思考中…"))
+                                                    : (think-c.has-steps
+                                                        ? (m.step-fail > 0
+                                                            ? @tr("已完成 {} 步（{} 步失败）· 用时 {}s", m.steps.length, m.step-fail, Math.round(m.seconds * 10) / 10)
+                                                            : @tr("已完成 {} 步 · 用时 {}s", m.steps.length, Math.round(m.seconds * 10) / 10))
+                                                        : @tr("已思考 {}s", Math.round(m.seconds)));
+                                            }
+                                            Text {
+                                                vertical-alignment: center;
+                                                font-size: 10px;
+                                                color: #6b7280;
+                                                text: think-c.opened ? "▾" : "▸";
+                                            }
+                                        }
+                                    }
+
+                                    if think-c.show-body : Rectangle {
+                                        y: 28px;
+                                        height: parent.height - 28px;
+                                        Rectangle { y: 0px; height: 1px; background: #e5e7eb; }
+
+                                        if think-c.has-steps : Flickable {
+                                            x: 8px; y: 6px;
+                                            width: parent.width - 16px;
+                                            height: think-c.steps-h;
+                                            viewport-height: steps-col.preferred-height;
+                                            changed viewport-height => {
+                                                if (m.running) {
+                                                    self.viewport-y = min(0px, self.height - self.viewport-height);
+                                                }
+                                            }
+                                            steps-col := VerticalLayout {
+                                                spacing: 2px;
+                                                for st in m.steps : Rectangle {
+                                                    height: 20px;
+                                                    background: st.phase == "fail" ? #fef2f2 : transparent;
+                                                    border-radius: 4px;
+                                                    HorizontalLayout {
+                                                        padding-left: 4px;
+                                                        padding-right: 4px;
+                                                        spacing: 6px;
+                                                        Rectangle {
+                                                            width: 14px;
+                                                            StepIcon {
+                                                                y: (parent.height - self.height) / 2;
+                                                                phase: st.phase;
+                                                            }
+                                                        }
+                                                        Text {
+                                                            text: st.tool;
+                                                            font-family: "monospace";
+                                                            font-size: 10px;
+                                                            font-weight: 600;
+                                                            color: #111827;
+                                                            vertical-alignment: center;
+                                                        }
+                                                        Text {
+                                                            text: st.summary;
+                                                            horizontal-stretch: 1;
+                                                            overflow: elide;
+                                                            font-size: 10px;
+                                                            color: st.phase == "fail" ? #dc2626 : #6b7280;
+                                                            vertical-alignment: center;
+                                                        }
+                                                        if st.dur != "" : Text {
+                                                            text: st.dur;
+                                                            font-size: 10px;
+                                                            color: #9ca3af;
+                                                            vertical-alignment: center;
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            visible: think-c.has-text;
+                                            x: 8px;
+                                            y: 6px + (think-c.has-steps ? think-c.steps-h + 4px : 0px);
+                                            width: parent.width - 16px;
+                                            height: think-c.text-h;
+                                            background: #ffffff;
+                                            border-color: #e5e7eb;
+                                            border-width: 1px;
+                                            border-radius: 4px;
+                                            clip: true;
+                                            Flickable {
+                                                width: parent.width;
+                                                height: parent.height;
+                                                viewport-height: think-probe.preferred-height + 12px;
+                                                changed viewport-height => {
+                                                    if (m.running) {
+                                                        self.viewport-y = min(0px, self.height - self.viewport-height);
+                                                    }
+                                                }
+                                                Text {
+                                                    x: 8px; y: 6px;
+                                                    width: parent.width - 16px;
+                                                    text: m.text;
+                                                    color: #6b7280;
+                                                    font-size: 10px;
+                                                    wrap: word-wrap;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if m.kind != 3 && m.kind != 0 && m.kind != 6 : Rectangle {
                                     background: m.kind == 4 ? #ede9fe : (m.kind == 1 ? #f0fdf4 : (m.kind == 2 ? #fef2f2 : #f9fafb));
                                     border-radius: 6px;
                                     VerticalLayout {
@@ -373,7 +531,7 @@ export component AiPanel inherits Rectangle {
                     spacing: 5px;
                     if !root.sending : VerticalLayout {
                         alignment: center;
-                        Image { source: @image-url("icons/lucide/sparkle.svg"); colorize: #ffffff; width: 13px; height: 13px; }
+                        Path { width: 13px; height: 13px; viewbox-width: 16; viewbox-height: 16; commands: "M8 12.5 L8 3.5 M4 7.5 L8 3.5 L12 7.5"; stroke: #ffffff; stroke-width: 1.8px; }
                     }
                     VerticalLayout {
                         alignment: center;
@@ -406,14 +564,37 @@ export component AiPanel inherits Rectangle {
                 for n[i] in root.profile-names : Rectangle {
                     height: 26px;
                     background: item-ta.has-hover ? #f5f3ff : transparent;
-                    Text {
-                        x: 10px;
-                        y: (parent.height - self.height) / 2;
-                        width: parent.width - 20px;
-                        overflow: elide;
-                        text: (root.active-profile == i ? "● " : "○ ") + n;
-                        font-size: 11px;
-                        color: #1f2937;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 8px;
+                        spacing: 6px;
+                        Text {
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            text: n;
+                            font-size: 11px;
+                            font-weight: root.active-profile == i ? 600 : 400;
+                            color: root.active-profile == i ? #3F4189 : #1f2937;
+                        }
+                        if root.profile-vision[i] : Rectangle {
+                            width: 52px;
+                            Rectangle {
+                                y: (parent.height - self.height) / 2;
+                                width: 52px; height: 16px;
+                                background: #eff6ff; border-color: #bfdbfe; border-width: 1px; border-radius: 4px;
+                                Text { text: @tr("支持识图"); font-size: 10px; color: #1d4ed8; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                        }
+                        if root.active-profile == i : Rectangle {
+                            width: 46px;
+                            Rectangle {
+                                y: (parent.height - self.height) / 2;
+                                width: 46px; height: 16px;
+                                background: #ecfdf5; border-radius: 4px;
+                                Text { text: @tr("使用中"); font-size: 10px; font-weight: 600; color: #047857; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                        }
                     }
                     item-ta := TouchArea {
                         clicked => {
@@ -438,4 +619,8 @@ export component AiPanel inherits Rectangle {
             }
         }
     }
+
+    // 轮廓线:盖在顶部 tab 栏之上,避免与 Ribbon 视觉连成一片
+    Rectangle { x: 0; y: 0; width: parent.width; height: 1px; background: #d1d5db; }
+    Rectangle { x: 0; y: 0; width: 1px; height: parent.height; background: #d1d5db; }
 }

@@ -6798,10 +6798,13 @@ dependencies = [
 name = "roe-agent"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "cap-std",
  "chrono",
  "dotenvy",
  "futures",
+ "image",
+ "reqwest 0.13.5",
  "rig-agent",
  "rig-core",
  "roe-api",
@@ -6848,7 +6851,6 @@ dependencies = [
  "formualizer-eval",
  "formualizer-parse",
  "petgraph 0.6.5",
- "rayon",
  "roe-core",
  "roe-model",
  "smallvec",
@@ -6873,22 +6875,16 @@ dependencies = [
  "smallvec",
  "svgtypes",
  "swash",
- "thiserror 1.0.69",
  "tiny-skia 0.12.0",
- "tracing",
 ]
 
 [[package]]
 name = "roe-formula"
 version = "0.1.0"
 dependencies = [
- "ratex-font",
  "ratex-layout",
- "ratex-lexer",
  "ratex-parser",
  "ratex-types",
- "roe-model",
- "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -6907,8 +6903,6 @@ dependencies = [
  "rstar",
  "serde",
  "skrifa 0.44.0",
- "swash",
- "thiserror 1.0.69",
  "tiny-skia 0.12.0",
  "tracing",
 ]
@@ -6935,7 +6929,6 @@ dependencies = [
  "roe-formula",
  "roe-model",
  "roe-polars-bridge",
- "serde",
  "serde_json",
  "smallvec",
  "thiserror 1.0.69",
@@ -6976,7 +6969,6 @@ dependencies = [
  "roe-writer",
  "serde_json",
  "smallvec",
- "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -6991,16 +6983,13 @@ dependencies = [
  "regex",
  "resvg",
  "roe-core",
- "roe-formula",
  "roe-impress",
  "roe-model",
  "roe-parser",
- "serde",
  "skrifa 0.44.0",
  "slotmap",
  "swash",
  "taffy 0.10.1",
- "thiserror 1.0.69",
  "tiny-skia 0.12.0",
 ]
 

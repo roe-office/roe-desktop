@@ -56,7 +56,7 @@ use futures::StreamExt;
 use rig_agent::agent::MultiTurnStreamItem;
 use rig_agent::prelude::*;
 use rig_agent::streaming::StreamedAssistantContent;
-use rig_core::providers::deepseek;
+use rig_core::providers::{anthropic, deepseek, gemini, openai};
 
 use roe_agent::context::AgentContextProvider;
 use roe_agent::executor::ScriptExecutor;
@@ -72,6 +72,7 @@ use crate::event::{AgentAction, AgentUiEvent};
 use crate::saved_hook::SavedHook;
 use crate::stream_err::friendly_stream_error;
 use crate::turn_budget_hook::TurnBudgetHook;
+use crate::tool_step_hook::ToolStepHook;
 
 /// 临时方案（明确知道会被替换）：DEEPSEEK_API_KEY 目前硬编码从
 /// roe 仓库根目录的 .env 读取。
@@ -261,65 +262,135 @@ impl AgentRuntimeHandle {
 
             // agent 构造：cfg=Some 用设置页配置；None 走 .env 兜底
             // （DEEPSEEK_API_KEY + DEEPSEEK_V4_FLASH）。当前仅接入 DeepSeek。
+
+            // 各 provider 的 client 类型不同,但 .agent(..).build() 得到的 Agent 是同一类型;
+            // 工具注册只写一份,用本地宏在每个分支末尾展开。
+            macro_rules! finish_agent {
+                ($client:expr, $model:expr, $ig:expr, $vis:expr) => {{
+                    let client = $client;
+                    let model: String = $model;
+                    let ig_cfg: Option<&roe_agent::tool_media::ImageGenConfig> = $ig.filter(|g| g.enabled);
+                    let vis_cfg: Option<&roe_agent::tool_media::VisionConfig> = $vis.filter(|v| v.is_usable());
+                    if let Some(worker) = worker.as_ref() {
+                        // 无头 Agent:7 个工具(不含 ingest_media_asset,宿主机文件只能经"+"号上传),文档由模型自己新建/打开/保存
+                        let mut headless_pre: String = if vis_cfg.is_some() { roe_agent::prompt::headless_preamble_with_vision() } else { roe_agent::prompt::headless_preamble() };
+                        if ig_cfg.is_some() {
+                            headless_pre.push_str(roe_agent::tool_media::image_gen_prompt_addon());
+                        }
+                        // skill:目录打不开只降级(不注册 skill 工具),不影响 Agent 启动
+                        let skill_store: Option<std::sync::Arc<roe_agent::skill::SkillStore>> =
+                            roe_agent::skill::SkillStore::open(&crate::workspace_path::skills_dir())
+                                .ok()
+                                .map(std::sync::Arc::new);
+                        if let Some(s) = skill_store.as_ref() {
+                            headless_pre.push_str(&roe_agent::tool_skill::skill_index_addon(s));
+                        }
+                        let mut ab = client
+                            .agent(model.as_str())
+                            .preamble(&headless_pre)
+                            .tool(ExecuteScriptTool::new(worker.clone()))
+                            .tool(QueryScriptTool::new(worker.clone()))
+                            .tool(NewDocumentTool::new(worker.clone()))
+                            .tool(OpenDocumentTool::new(worker.clone(), workspace.clone()))
+                            .tool(SaveDocumentTool::new(worker.clone(), workspace.clone()))
+                            .tool(CloseDocumentTool::new(worker.clone()))
+                            .tool(ListWorkspaceTool::new(worker.clone(), workspace.clone()));
+                        if let Some(ig) = ig_cfg {
+                            ab = ab.tool(roe_agent::tool_media::GenerateImageTool::new(workspace.clone(), ig.clone()));
+                        }
+                        if let Some(v) = vis_cfg {
+                            ab = ab.tool(roe_agent::tool_media::InspectImageTool::new(workspace.clone(), v.clone()));
+                        }
+                        ab = ab
+                            .tool(roe_agent::tool_text::ReadTextFileTool::new(workspace.clone()))
+                            .tool(roe_agent::tool_text::WriteTextFileTool::new(workspace.clone()));
+                        if let Some(s) = skill_store.as_ref() {
+                            ab = ab
+                                .tool(roe_agent::tool_skill::LoadSkillTool::new(s.clone()))
+                                .tool(roe_agent::tool_skill::CreateSkillTool::new(s.clone()));
+                        }
+                        Ok(ab.build())
+                    } else {
+                        let tool = ExecuteScriptTool::new(executor.clone());
+                        let query_tool = QueryScriptTool::new(executor.clone());
+                        Ok(client
+                            .agent(model.as_str())
+                            // 提示词与 CLI 共用 roe_agent::prompt(规则只写一份);GUI 版不告诉模型文档句柄,
+                            // 句柄由 Tool 内部经 AgentContextProvider 获取。
+                            .preamble(&roe_agent::prompt::gui_preamble())
+                            .tool(tool)
+                            .tool(query_tool)
+                            .build())
+                    }
+                }};
+            }
+
             let build_agent = |cfg: Option<&AgentConfig>| -> Result<_, String> {
-                let (client, model) = match cfg {
-                    Some(c) => {
-                        if c.provider != 3 {
-                            return Err("当前 Agent 仅接入 DeepSeek 服务商，其他服务商后续支持".to_string());
-                        }
-                        let key = c.key.trim().to_string();
-                        let model = c.model.trim().to_string();
-                        if key.is_empty() {
-                            return Err("API Key 为空".to_string());
-                        }
-                        if model.is_empty() {
-                            return Err("模型名为空".to_string());
-                        }
-                        if model.chars().any(|ch| ch.is_whitespace()) {
-                            return Err(format!(
-                                "模型名含空格：{model}（DeepSeek 模型名形如 deepseek-v4-pro）"
-                            ));
-                        }
-                        let mut builder = deepseek::Client::builder().api_key(&key);
-                        let ep = c.endpoint.trim();
+                let Some(c) = cfg else {
+                    // .env 兜底(DEEPSEEK_API_KEY + DEEPSEEK_V4_FLASH)
+                    let client = deepseek::Client::from_env()
+                        .map_err(|e| format!("创建客户端失败（.env 兜底）: {e}"))?;
+                    return finish_agent!(client, deepseek::DEEPSEEK_V4_FLASH.to_string(), None::<&roe_agent::tool_media::ImageGenConfig>, None::<&roe_agent::tool_media::VisionConfig>);
+                };
+                let key = c.key.trim().to_string();
+                let model = c.model.trim().to_string();
+                let ep = c.endpoint.trim().trim_end_matches('/').to_string();
+                if key.is_empty() {
+                    return Err("API Key 为空".to_string());
+                }
+                if model.is_empty() {
+                    return Err("模型名为空".to_string());
+                }
+                if model.chars().any(|ch| ch.is_whitespace()) {
+                    return Err(format!("模型名含空格：{model}"));
+                }
+                match c.provider {
+                    0 => {
+                        let mut b = anthropic::Client::builder().api_key(&key);
                         if !ep.is_empty() {
-                            builder = builder.base_url(ep);
+                            b = b.base_url(ep.as_str());
                         }
-                        let client = builder
+                        let client = b.build().map_err(|e| format!("创建客户端失败: {e}"))?;
+                        finish_agent!(client, model, c.image_gen.as_ref(), c.vision.as_ref())
+                    }
+                    1 => {
+                        let mut b = gemini::Client::builder().api_key(&key);
+                        if !ep.is_empty() {
+                            b = b.base_url(ep.as_str());
+                        }
+                        let client = b.build().map_err(|e| format!("创建客户端失败: {e}"))?;
+                        finish_agent!(client, model, c.image_gen.as_ref(), c.vision.as_ref())
+                    }
+                    2 => {
+                        let mut b = openai::Client::builder().api_key(&key);
+                        if !ep.is_empty() {
+                            b = b.base_url(ep.as_str());
+                        }
+                        let client = b.build().map_err(|e| format!("创建客户端失败: {e}"))?;
+                        finish_agent!(client, model, c.image_gen.as_ref(), c.vision.as_ref())
+                    }
+                    3 => {
+                        let mut b = deepseek::Client::builder().api_key(&key);
+                        if !ep.is_empty() {
+                            b = b.base_url(ep.as_str());
+                        }
+                        let client = b.build().map_err(|e| format!("创建客户端失败: {e}"))?;
+                        finish_agent!(client, model, c.image_gen.as_ref(), c.vision.as_ref())
+                    }
+                    4 => {
+                        // OpenAI 兼容网关(百炼/OpenRouter/硅基流动等):走 Chat Completions,必须自带 endpoint
+                        if ep.is_empty() {
+                            return Err("「其他」服务商需要填写 Endpoint(OpenAI 兼容地址)".to_string());
+                        }
+                        let client = openai::CompletionsClient::builder()
+                            .api_key(&key)
+                            .base_url(ep.as_str())
                             .build()
                             .map_err(|e| format!("创建客户端失败: {e}"))?;
-                        (client, model)
+                        finish_agent!(client, model, c.image_gen.as_ref(), c.vision.as_ref())
                     }
-                    None => {
-                        let client = deepseek::Client::from_env()
-                            .map_err(|e| format!("创建客户端失败（.env 兜底）: {e}"))?;
-                        (client, deepseek::DEEPSEEK_V4_FLASH.to_string())
-                    }
-                };
-                if let Some(worker) = worker.as_ref() {
-                    // 无头 Agent:7 个工具(不含 ingest_media_asset,宿主机文件只能经"+"号上传),文档由模型自己新建/打开/保存
-                    return Ok(client
-                        .agent(model.as_str())
-                        .preamble(&roe_agent::prompt::headless_preamble())
-                        .tool(ExecuteScriptTool::new(worker.clone()))
-                        .tool(QueryScriptTool::new(worker.clone()))
-                        .tool(NewDocumentTool::new(worker.clone()))
-                        .tool(OpenDocumentTool::new(worker.clone(), workspace.clone()))
-                        .tool(SaveDocumentTool::new(worker.clone(), workspace.clone()))
-                        .tool(CloseDocumentTool::new(worker.clone()))
-                        .tool(ListWorkspaceTool::new(worker.clone(), workspace.clone()))
-                        .build());
+                    n => Err(format!("未知服务商编号：{n}")),
                 }
-                let tool = ExecuteScriptTool::new(executor.clone());
-                let query_tool = QueryScriptTool::new(executor.clone());
-                Ok(client
-                    .agent(model.as_str())
-                    // 提示词与 CLI 共用 roe_agent::prompt(规则只写一份);GUI 版不告诉模型文档句柄,
-                    // 句柄由 Tool 内部经 AgentContextProvider 获取。
-                    .preamble(&roe_agent::prompt::gui_preamble())
-                    .tool(tool)
-                    .tool(query_tool)
-                    .build())
             };
 
             let mut agent = match initial {
@@ -403,6 +474,10 @@ impl AgentRuntimeHandle {
                             .history(history.clone())
                             .max_turns(GUI_AGENT_MAX_TURNS)
                             .add_hook(TurnBudgetHook::new(GUI_AGENT_MAX_TURNS))
+            .add_hook(ToolStepHook::new({
+                let on_event = on_event.clone();
+                move |ev| emit_to_ui(on_event.clone(), ev)
+            }))
                             .add_hook(SavedHook::new({
                                 let on_event = on_event.clone();
                                 move |path| {
@@ -438,6 +513,16 @@ impl AgentRuntimeHandle {
                                         AgentUiEvent::ExecutionError(friendly_stream_error(&e.to_string())),
                                     );
                                     break;
+                                }
+                                Ok(MultiTurnStreamItem::StreamAssistantItem(
+                                    StreamedAssistantContent::ReasoningDelta { reasoning, .. },
+                                )) => {
+                                    if !reasoning.is_empty() {
+                                        emit_to_ui(
+                                            on_event.clone(),
+                                            AgentUiEvent::ReasoningDelta(reasoning),
+                                        );
+                                    }
                                 }
                                 _ => continue,
                             }

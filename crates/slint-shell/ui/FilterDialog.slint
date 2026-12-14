@@ -5,7 +5,7 @@
 // 升序/降序回调已接(2026-09-22):点击触发 sort-asc/sort-desc，Rust 端对 filter_open
 // 已探测好的数据区按当前列排序，排序后自动关闭面板。
 
-import { ScrollView } from "std-widgets.slint";
+import { ListView } from "std-widgets.slint";
 import { CheckBox16 } from "CheckBox16.slint";
 
 export component FilterDialog inherits Rectangle {
@@ -123,24 +123,20 @@ export component FilterDialog inherits Rectangle {
             Rectangle { height: 1px; background: #e8e8e8; }
 
             // 唯一值列表:固定最大高度,内部滚动
-            list-scroll := ScrollView {
+            list-scroll := ListView {
                 width: parent.width;
                 height: 180px;
-                VerticalLayout {
-                    padding-left: 8px;
-                    padding-right: 8px;
-                    spacing: 2px;
                     for name[idx] in root.items: Rectangle {
-                        height: 24px;
+                        height: 26px;
                         background: row-touch.has-hover ? #f4f8f6 : transparent;
                         border-radius: 3px;
                         row-touch := TouchArea {
                             clicked => { root.toggle-item(idx); }
                         }
                         HorizontalLayout {
-                            padding-left: 4px;
-                            padding-right: 6px;
-                            spacing: 6px;
+                            padding-left: 12px;
+                            padding-right: 14px;
+                            spacing: 8px;
                             CheckBox16 { on: root.checked[idx]; y: (parent.height - self.height) / 2; }
                             Text {
                                 text: name == "" ? @tr("(空白)") : name;
@@ -157,7 +153,6 @@ export component FilterDialog inherits Rectangle {
                             }
                         }
                     }
-                }
             }
 
             // 底部按钮栏

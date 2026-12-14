@@ -157,6 +157,22 @@ pub fn install(app: &AppWindow, ctx: RibbonCtx) {
         app.on_subtotal_confirmed(move || calc_data::subtotal_confirm(&c));
         let c = ctx.clone();
         app.on_subtotal_cancelled(move || calc_data::subtotal_cancel(&c));
+        let c = ctx.clone();
+        app.on_sortx_confirmed(move || calc_data::sort_expand_confirm(&c));
+        let c = ctx.clone();
+        app.on_sortc_col_changed(move |l, i| calc_data::sortc_col_changed(&c, l as usize, i as usize));
+        let c = ctx.clone();
+        app.on_sortc_toggle_desc(move |l| calc_data::sortc_toggle_desc(&c, l as usize));
+        let c = ctx.clone();
+        app.on_sortc_add(move || calc_data::sortc_add(&c));
+        let c = ctx.clone();
+        app.on_sortc_remove(move |l| calc_data::sortc_remove(&c, l as usize));
+        let c = ctx.clone();
+        app.on_sortc_toggle_header(move || calc_data::sortc_toggle_header(&c));
+        let c = ctx.clone();
+        app.on_sortc_confirmed(move || calc_data::sortc_confirm(&c));
+        let c = ctx.clone();
+        app.on_sortc_cancelled(move || calc_data::sortc_cancel(&c));
         // 数据验证:单元格提交前校验(带返回值回调,同步守卫)
         let c = ctx.clone();
         app.on_calc_validate_input(move |t| calc_data::dv_validate_input(&c, t.as_str()));

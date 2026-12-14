@@ -6,6 +6,14 @@ import { AiStatusPill, AiProfileList } from "AiStatusBar.slint";
 
 // ══════════ 数据结构（供Rust侧填充） ══════════
 // 消息kind: "user" | "assistant" | "thinking" | "script"
+// 思考面板的一个工具步骤。phase: "run" | "ok" | "fail";dur 为已格式化耗时(<1s 留空)
+export struct AgentStep {
+    phase: string,
+    tool: string,
+    summary: string,
+    dur: string,
+}
+
 export struct AgentMessage {
     kind: string,
     raw: string,            // assistant 流式累计原文(markdown);text 是清洗后的显示文本
@@ -15,6 +23,8 @@ export struct AgentMessage {
     thinking-seconds: float, // kind=="thinking" 时展示的耗时
     expanded: bool,          // kind=="thinking" 时是否展开
     file-path: string,      // kind=="file" 时的虚拟路径(如 /exports/a.xlsx);text 是文件名
+    steps: [AgentStep],      // kind=="thinking" 时的结构化工具步骤(text 此时只放思考片段)
+    step-fail: int,          // kind=="thinking" 时失败步骤数
     shadow-handle: string,  // kind=="script" 时对应 ShadowRegistry 的 u64 句柄（十进制文本存储，
                              // slint int 是 i32 装不下 u64，Rust 侧用 .parse::<u64>()/.to_string() 转换）；
                              // 非 script 消息或尚未接入真实后端时留空字符串 ""
@@ -28,6 +38,28 @@ export struct AgentConversation {
 export struct AgentProject {
     id: string,
     name: string,
+}
+
+// ══════════ 思考步骤状态图标:成功绿圈对勾 / 失败红圈叉 / 运行中紫圈 ══════════
+export component StepIcon inherits Rectangle {
+    in property <string> phase: "ok";
+    width: 14px;
+    height: 14px;
+    border-radius: 7px;
+    border-width: 1.4px;
+    border-color: root.phase == "ok" ? #10b981 : (root.phase == "fail" ? #dc2626 : #6d28d9);
+    if root.phase == "ok" : Path {
+        width: parent.width; height: parent.height;
+        viewbox-width: 14; viewbox-height: 14;
+        commands: "M4 7.2 L6.2 9.3 L10 5";
+        stroke: #10b981; stroke-width: 1.3px;
+    }
+    if root.phase == "fail" : Path {
+        width: parent.width; height: parent.height;
+        viewbox-width: 14; viewbox-height: 14;
+        commands: "M4.8 4.8 L9.2 9.2 M9.2 4.8 L4.8 9.2";
+        stroke: #dc2626; stroke-width: 1.3px;
+    }
 }
 
 // ══════════ 单条消息渲染 ══════════
@@ -56,7 +88,7 @@ export component AgentMessageBubble inherits Rectangle {
                 width: min(user-text.preferred-width + 28px, parent.width * 0.75);
                 height: parent.height;
                 background: #5E60A8;
-                border-radius: 12px;
+                border-radius: 6px;
                 user-text := Text {
                     x: 14px; y: 10px;
                     width: parent.width - 28px;
@@ -72,10 +104,12 @@ export component AgentMessageBubble inherits Rectangle {
         if root.message.kind == "assistant" : Rectangle {
             height: assistant-text.preferred-height + 34px;
             Rectangle {
-                width: parent.width * 0.85;
+                width: parent.width * 0.88;
                 height: parent.height;
                 background: #f7f7fa;
-                border-radius: 12px;
+                border-color: #e5e7eb;
+                border-width: 1px;
+                border-radius: 6px;
                 assistant-text := Text {
                     x: 14px; y: 8px;
                     width: parent.width - 28px;
@@ -96,6 +130,51 @@ export component AgentMessageBubble inherits Rectangle {
             }
         }
 
+        // ── 错误气泡：红底红边 + 警告三角；text=标题，raw=说明(不入库) ──
+        if root.message.kind == "error" : Rectangle {
+            height: err-body.preferred-height + 22px;
+            Rectangle {
+                width: parent.width * 0.88;
+                height: parent.height;
+                background: #fef2f2;
+                border-color: #fecaca;
+                border-width: 1px;
+                border-radius: 6px;
+                Path {
+                    x: 12px; y: 11px;
+                    width: 16px; height: 16px;
+                    viewbox-width: 16; viewbox-height: 16;
+                    commands: "M8 2.2 L14.2 13 L1.8 13 Z M8 6.5 L8 9.7";
+                    stroke: #dc2626;
+                    stroke-width: 1.2px;
+                }
+                Rectangle {
+                    x: 19.2px; y: 21.2px;
+                    width: 1.6px; height: 1.6px;
+                    border-radius: 1px;
+                    background: #dc2626;
+                }
+                err-body := VerticalLayout {
+                    x: 36px; y: 11px;
+                    width: parent.width - 48px;
+                    spacing: 2px;
+                    Text {
+                        text: root.message.text;
+                        color: #991b1b;
+                        font-size: 12.5px;
+                        font-weight: 700;
+                        wrap: word-wrap;
+                    }
+                    if root.message.raw != "" : Text {
+                        text: root.message.raw;
+                        color: #991b1b;
+                        font-size: 12.5px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+
         // ── 提示行：已添加文件、已保存路径等界面反馈(不进后台对话历史) ──
         if root.message.kind == "notice" : Rectangle {
             height: 24px;
@@ -111,93 +190,274 @@ export component AgentMessageBubble inherits Rectangle {
             }
         }
 
-        // ── 文件卡片：保存成功后的预览 / 打开文件夹入口 ──
+        // ── 文件卡片(方案 A):色标 + 文件名/路径 + 次按钮(所在目录) + 主按钮(预览,按文件类型着色) ──
+        // 文件类型由 Rust 侧写入 message.script-status: pptx | xlsx | docx | other
         if root.message.kind == "file" || root.message.kind == "folder" : Rectangle {
-            height: 64px;
-            Rectangle {
-                width: min(parent.width * 0.85, 460px);
+            height: 58px;
+            fcard := Rectangle {
+                property <string> fk: root.message.kind == "folder" ? "dir" : root.message.script-status;
+                property <bool> is-file: root.message.kind == "file";
+                property <color> accent: fk == "pptx" ? #c43e1c : fk == "xlsx" ? #217346 : fk == "docx" ? #2b579a : #4b5563;
+                property <color> tint: fk == "pptx" ? #fff7ed : fk == "xlsx" ? #ecfdf5 : fk == "docx" ? #eff6ff : #f3f4f6;
+                property <color> edge: fk == "pptx" ? #fed7aa : fk == "xlsx" ? #a7f3d0 : fk == "docx" ? #bfdbfe : #e5e7eb;
+                property <length> btn-w: is-file ? 176px : 100px;
+                width: parent.width * 0.88;
                 height: parent.height;
-                background: #f5f7ff;
-                border-color: #dbe3ff;
+                background: fc-card-touch.has-hover ? #fcfcff : #ffffff;
+                border-color: fc-card-touch.has-hover ? #c4b5fd : #e5e7eb;
                 border-width: 1px;
-                border-radius: 10px;
-                Text {
-                    x: 14px; y: 8px;
-                    width: parent.width - 28px;
-                    height: 22px;
-                    text: (root.message.kind == "folder" ? "📁 " : "📄 ") + root.message.text;
-                    color: #1f2937;
-                    font-size: 13px;
-                    font-weight: 600;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-                HorizontalLayout {
-                    x: 14px; y: 36px;
-                    width: parent.width - 28px;
-                    height: 22px;
-                    spacing: 22px;
-                    alignment: start;
-                    if root.message.kind == "file" : Rectangle {
-                        width: fp-t.preferred-width;
-                        fp-t := Text { text: "👁 预览"; color: #2563eb; font-size: 12px; vertical-alignment: center; }
-                        Rectangle { y: parent.height - 3px; height: 1px; background: #2563eb; }
-                        TouchArea { mouse-cursor: pointer; clicked => { root.file-preview(root.index); } }
-                    }
-                    Rectangle {
-                        width: ff-t.preferred-width;
-                        ff-t := Text { text: "📁 在文件夹中显示"; color: #2563eb; font-size: 12px; vertical-alignment: center; }
-                        Rectangle { y: parent.height - 3px; height: 1px; background: #2563eb; }
-                        TouchArea { mouse-cursor: pointer; clicked => { root.file-folder(root.index); } }
-                    }
-                }
-            }
-        }
+                border-radius: 6px;
 
-        // ── 思考过程：默认折叠的小条 ──
-        if root.message.kind == "thinking" : Rectangle {
-            height: 28px;
-            thinking-touch := TouchArea {
-                clicked => { root.thinking-toggle(root.index); }
-                HorizontalLayout {
-                    spacing: 6px;
-                    x: 0px;
-                    Text { text: "⚙"; font-size: 12px; color: #9ca3af; y: (parent.height - self.height) / 2; }
-                    Text {
-                        text: root.message.expanded
-                            ? @tr("思考中… {}s（点击收起）", Math.round(root.message.thinking-seconds))
-                            : @tr("已思考 {}s（点击展开）", Math.round(root.message.thinking-seconds));
-                        color: #9ca3af;
-                        font-size: 11px;
-                        y: (parent.height - self.height) / 2;
+                fc-card-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        if (fcard.is-file) { root.file-preview(root.index); } else { root.file-folder(root.index); }
                     }
                 }
-            }
-            if root.message.expanded : Rectangle {
-                y: 28px;
-                width: parent.width * 0.85;
-                background: #fafafa;
-                border-color: #eeeeee;
-                border-width: 1px;
-                border-radius: 8px;
+
+                // 色标
+                Rectangle {
+                    x: 12px; y: 11px; width: 34px; height: 34px;
+                    background: fcard.tint;
+                    border-color: fcard.edge; border-width: 1px; border-radius: 5px;
+                    if fcard.fk == "dir" : Path {
+                        x: 8px; y: 8px; width: 16px; height: 16px;
+                        viewbox-width: 16; viewbox-height: 16;
+                        stroke: fcard.accent; stroke-width: 1.4px;
+                        commands: "M 2 4.5 L 6.5 4.5 L 8 6 L 14 6 L 14 13.5 L 2 13.5 Z";
+                    }
+                    if fcard.fk != "dir" : Text {
+                        text: fcard.fk == "pptx" ? "P" : fcard.fk == "xlsx" ? "X" : fcard.fk == "docx" ? "W" : "F";
+                        color: fcard.accent; font-size: 13px; font-weight: 700;
+                        horizontal-alignment: center; vertical-alignment: center;
+                    }
+                }
+
+                // 文件名 + 类型/路径
                 Text {
-                    x: 12px; y: 8px;
-                    width: parent.width - 24px;
+                    x: 56px; y: 10px;
+                    width: max(40px, fcard.width - 56px - fcard.btn-w - 24px);
+                    height: 20px;
                     text: root.message.text;
-                    color: #6b7280;
-                    font-size: 11.5px;
-                    wrap: word-wrap;
+                    color: #111827; font-size: 13px; font-weight: 600;
+                    vertical-alignment: center; overflow: elide;
+                }
+                Text {
+                    x: 56px; y: 31px;
+                    width: max(40px, fcard.width - 56px - fcard.btn-w - 24px);
+                    height: 16px;
+                    text: (fcard.fk == "pptx" ? @tr("Impress 演示文稿") : fcard.fk == "xlsx" ? @tr("Calc 电子表格") : fcard.fk == "docx" ? @tr("Writer 文档") : fcard.fk == "dir" ? @tr("工作区文件夹") : @tr("文件")) + " · " + root.message.file-path;
+                    color: #6b7280; font-size: 11px;
+                    vertical-alignment: center; overflow: elide;
+                }
+
+                // 右侧按钮组(声明在最后 = 在整卡点击层之上)
+                HorizontalLayout {
+                    x: parent.width - fcard.btn-w - 12px;
+                    y: 14px;
+                    width: fcard.btn-w;
+                    height: 28px;
+                    spacing: 8px;
+                    alignment: end;
+                    Rectangle {
+                        width: fcard.is-file ? 84px : 100px;
+                        background: fc-dir-touch.has-hover ? #f3f4f6 : #ffffff;
+                        border-color: #d1d5db; border-width: 1px; border-radius: 5px;
+                        Text {
+                            text: fcard.is-file ? @tr("所在目录") : @tr("打开文件夹");
+                            color: #374151; font-size: 11.5px;
+                            horizontal-alignment: center; vertical-alignment: center;
+                        }
+                        fc-dir-touch := TouchArea { mouse-cursor: pointer; clicked => { root.file-folder(root.index); } }
+                    }
+                    if fcard.is-file : Rectangle {
+                        width: 84px;
+                        background: fc-prev-touch.has-hover ? fcard.edge : fcard.tint;
+                        border-color: fcard.edge; border-width: 1px; border-radius: 5px;
+                        Text {
+                            text: @tr("预览文件");
+                            color: fcard.accent; font-size: 11.5px; font-weight: 600;
+                            horizontal-alignment: center; vertical-alignment: center;
+                        }
+                        fc-prev-touch := TouchArea { mouse-cursor: pointer; clicked => { root.file-preview(root.index); } }
+                    }
                 }
             }
         }
 
-        // ── Rhai 脚本块：预览/确认/丢弃 三按钮 ──
+        // ── 思考步骤面板:汇总行 + 结构化步骤列表 + 思考片段 ──
+        if root.message.kind == "thinking" : think-card := Rectangle {
+            property <bool> running: root.message.script-status == "running";
+            property <bool> has-steps: root.message.steps.length > 0;
+            property <bool> has-text: root.message.text != "";
+            property <bool> show-body: root.message.expanded && (self.has-steps || self.has-text);
+            property <length> steps-h: min(root.message.steps.length * 26px, 210px);
+            property <length> text-h: self.has-text ? min(think-probe.preferred-height + 16px, 96px) : 0px;
+            property <length> body-h: 16px + (self.has-steps ? self.steps-h + (self.has-text ? 6px : 0px) : 0px) + self.text-h;
+            height: 32px + (self.show-body ? self.body-h : 0px);
+
+            think-probe := Text {
+                visible: false;
+                width: parent.width * 0.88 - 40px;
+                text: root.message.text;
+                font-size: 11.5px;
+                wrap: word-wrap;
+            }
+
+            Rectangle {
+                width: parent.width * 0.88;
+                height: parent.height;
+                background: #fafafa;
+                border-color: #e5e7eb;
+                border-width: 1px;
+                border-radius: 6px;
+                clip: true;
+
+                Rectangle {
+                    y: 0px;
+                    height: 32px;
+                    background: head-ta.has-hover ? #eeeef4 : #f5f5f8;
+                    head-ta := TouchArea { clicked => { root.thinking-toggle(root.index); } }
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 7px;
+                        Rectangle {
+                            width: 14px;
+                            StepIcon {
+                                y: (parent.height - self.height) / 2;
+                                phase: think-card.running ? "run" : (root.message.step-fail > 0 ? "fail" : "ok");
+                            }
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            font-size: 12px;
+                            color: #374151;
+                            text: think-card.running
+                                ? (think-card.has-steps
+                                    ? @tr("正在调用 {} …", root.message.steps[root.message.steps.length - 1].tool)
+                                    : @tr("思考中…"))
+                                : (think-card.has-steps
+                                    ? (root.message.step-fail > 0
+                                        ? @tr("已完成 {} 步（{} 步失败）· 用时 {}s", root.message.steps.length, root.message.step-fail, Math.round(root.message.thinking-seconds * 10) / 10)
+                                        : @tr("已完成 {} 步 · 用时 {}s", root.message.steps.length, Math.round(root.message.thinking-seconds * 10) / 10))
+                                    : @tr("已思考 {}s", Math.round(root.message.thinking-seconds)));
+                        }
+                        Text {
+                            vertical-alignment: center;
+                            font-size: 11px;
+                            color: #6b7280;
+                            text: root.message.expanded ? "▾" : "▸";
+                        }
+                    }
+                }
+
+                if think-card.show-body : Rectangle {
+                    y: 32px;
+                    height: parent.height - 32px;
+                    Rectangle { y: 0px; height: 1px; background: #e5e7eb; }
+
+                    if think-card.has-steps : Flickable {
+                        x: 10px; y: 8px;
+                        width: parent.width - 20px;
+                        height: think-card.steps-h;
+                        viewport-height: steps-col.preferred-height;
+                        changed viewport-height => {
+                            if (think-card.running) {
+                                self.viewport-y = min(0px, self.height - self.viewport-height);
+                            }
+                        }
+                        steps-col := VerticalLayout {
+                            spacing: 2px;
+                            for st in root.message.steps : Rectangle {
+                                height: 24px;
+                                background: st.phase == "fail" ? #fef2f2 : transparent;
+                                border-color: #fecaca;
+                                border-width: st.phase == "fail" ? 1px : 0px;
+                                border-radius: 4px;
+                                HorizontalLayout {
+                                    padding-left: 6px;
+                                    padding-right: 6px;
+                                    spacing: 8px;
+                                    Rectangle {
+                                        width: 14px;
+                                        StepIcon {
+                                            y: (parent.height - self.height) / 2;
+                                            phase: st.phase;
+                                        }
+                                    }
+                                    Text {
+                                        text: st.tool;
+                                        font-family: "monospace";
+                                        font-size: 11px;
+                                        font-weight: 600;
+                                        color: #111827;
+                                        vertical-alignment: center;
+                                    }
+                                    Text {
+                                        text: st.summary;
+                                        horizontal-stretch: 1;
+                                        overflow: elide;
+                                        font-size: 11.5px;
+                                        color: st.phase == "fail" ? #dc2626 : #6b7280;
+                                        vertical-alignment: center;
+                                    }
+                                    if st.dur != "" : Text {
+                                        text: st.dur;
+                                        font-size: 11px;
+                                        color: #9ca3af;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        visible: think-card.has-text;
+                        x: 10px;
+                        y: 8px + (think-card.has-steps ? think-card.steps-h + 6px : 0px);
+                        width: parent.width - 20px;
+                        height: think-card.text-h;
+                        background: #ffffff;
+                        border-color: #e5e7eb;
+                        border-width: 1px;
+                        border-radius: 4px;
+                        clip: true;
+                        Flickable {
+                            width: parent.width;
+                            height: parent.height;
+                            viewport-height: think-probe.preferred-height + 16px;
+                            changed viewport-height => {
+                                if (think-card.running) {
+                                    self.viewport-y = min(0px, self.height - self.viewport-height);
+                                }
+                            }
+                            think-text := Text {
+                                x: 10px; y: 8px;
+                                width: parent.width - 20px;
+                                text: root.message.text;
+                                color: #6b7280;
+                                font-size: 11.5px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+                // ── Rhai 脚本块：预览/确认/丢弃 三按钮 ──
+        // 注:设计稿 v2 的"确认中"中间态与逐步确认流程属后期精细化项。
+        // 目前 runtime 已移除确认流程,脚本直接生效且可撤销,status 仍沿用 pending/confirmed/discarded/auto 四值。
         if root.message.kind == "script" : Rectangle {
             height: script-col.preferred-height;
             background: #fefce8;
             border-color: #fde68a;
             border-width: 1px;
-            border-radius: 10px;
+            border-radius: 6px;
 
             script-col := VerticalLayout {
                 width: parent.width;
@@ -301,8 +561,10 @@ export component AgentView inherits Rectangle {
     // ── 对话状态 ──
     in property <[AgentMessage]> messages: [];
     in-out property <string> input-text: "";
+    in property <[string]> attachments: [];
     in-out property <bool> autonomous-mode: false; // false=逐步确认 true=自主模式
     in-out property <bool> sending: false;
+    in property <string> elapsed-text: "";
     // 正在回看已归档的历史对话:显示提示条,禁止输入与发送
     in property <bool> archived: false;
     in property <string> active-id: "";
@@ -316,6 +578,7 @@ export component AgentView inherits Rectangle {
     // ── 状态栏相关（向上传递给外层StatusBar使用，这里只持有） ──
     in property <bool> configured: false;
     in property <[string]> profile-names: [];
+    in property <[bool]> profile-vision: [];
     in property <int> active-profile: -1;
 
     // ── Callbacks ──
@@ -333,6 +596,7 @@ export component AgentView inherits Rectangle {
     callback mode-changed(bool);
     callback send-message(string);
     callback add-clicked();
+    callback attachment-removed(int);
     callback copy-message(int);
     callback copy-all();
     in-out property <bool> all-copied: false;
@@ -573,8 +837,8 @@ export component AgentView inherits Rectangle {
 
                     Flickable {
                         width: parent.width;
-                        height: parent.height;
-                        viewport-height: chats-layout.preferred-height;
+                        height: parent.height - 12px;
+                        viewport-height: chats-layout.preferred-height + 6px;
 
                         chats-layout := VerticalLayout {
                             x: 6px; y: 6px;
@@ -775,15 +1039,51 @@ export component AgentView inherits Rectangle {
                         VerticalLayout {
                             alignment: center;
                             spacing: 8px;
+                            padding-left: 60px;
+                            padding-right: 60px;
                             HorizontalLayout {
                                 alignment: center;
-                                Image { source: @image-url("icons/lucide/sparkle.svg"); colorize: #A9ABD6; width: 32px; height: 32px; }
+                                Rectangle {
+                                    width: 40px; height: 40px;
+                                    background: #f5f3ff;
+                                    border-color: #ddd6fe; border-width: 1px; border-radius: 6px;
+                                    Image {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        source: @image-url("icons/lucide/sparkle.svg");
+                                        colorize: #6d28d9; width: 16px; height: 16px;
+                                    }
+                                }
                             }
                             Text {
-                                text: @tr("开始一段对话，让 AI 帮你操作文档");
-                                color: #9ca3af;
-                                font-size: 13px;
+                                text: root.configured ? @tr("开始跨文档任务") : @tr("尚未配置 AI 模型");
+                                color: #111827;
+                                font-size: 16px;
+                                font-weight: 700;
                                 horizontal-alignment: center;
+                            }
+                            Text {
+                                text: root.configured
+                                    ? @tr("支持读写工作区文档、生成演示文稿与无头表格处理")
+                                    : @tr("配置一个云端模型（如千问百炼、DeepSeek 或 GPT）即可开始使用跨文档 Agent。");
+                                color: #6b7280;
+                                font-size: 12.5px;
+                                wrap: word-wrap;
+                                horizontal-alignment: center;
+                            }
+                            if !root.configured : HorizontalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 150px; height: 32px;
+                                    background: go-set-ta.has-hover ? #5b21b6 : #6d28d9;
+                                    border-radius: 5px;
+                                    Text {
+                                        text: @tr("前往设置配置模型");
+                                        color: #ffffff; font-size: 12px; font-weight: 600;
+                                        horizontal-alignment: center; vertical-alignment: center;
+                                    }
+                                    go-set-ta := TouchArea { clicked => { root.open-settings(); } }
+                                }
                             }
                         }
                     }
@@ -836,7 +1136,7 @@ export component AgentView inherits Rectangle {
 
                 // ══════════ 输入区 ══════════
                 Rectangle {
-                    height: 160px;
+                    height: 150px;
                     background: #fafafa;
 
                     if root.archived : Rectangle {
@@ -888,97 +1188,178 @@ export component AgentView inherits Rectangle {
                         y: 10px;
                         width: parent.width - 40px;
                         height: parent.height - 20px;
-                        spacing: 8px;
 
-                        // 附件 + 号(本轮只有外观;点击回调 add-clicked 待接线:上传写入 inputs/)
-                        Rectangle {
-                            height: 26px;
-                            if add-btn.has-hover : Text {
-                                x: 34px;
-                                y: (parent.height - self.height) / 2;
-                                text: @tr("支持 xlsx / docx / pptx / csv 与 png / jpg");
-                                font-size: 11px;
-                                color: #9ca3af;
-                            }
-                            add-btn := TouchArea {
-                                x: 0px;
-                                width: 26px;
-                                height: 26px;
-                                clicked => { root.add-clicked(); }
-                                Rectangle {
-                                    border-radius: 13px;
-                                    background: add-btn.has-hover ? #ECECF7 : #f0f0f3;
-                                    Text {
-                                        width: parent.width;
+                                // 附件 chips 行:已选文件,点 × 仅从列表移除(不删工作区文件)
+                        if root.attachments.length > 0 : Rectangle {
+                            height: 30px;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: start;
+                                for a[i] in root.attachments : Rectangle {
+                                    width: min(chip-t.preferred-width + 38px, 220px);
+                                    height: 24px;
+                                    y: 0px;
+                                    background: #ede9fe;
+                                    border-color: #ddd6fe;
+                                    border-width: 1px;
+                                    border-radius: 4px;
+                                    chip-t := Text {
+                                        x: 8px;
+                                        width: parent.width - 30px;
                                         height: parent.height;
-                                        text: "+";
-                                        font-size: 18px;
-                                        color: add-btn.has-hover ? #3F4189 : #6b7280;
-                                        horizontal-alignment: center;
+                                        text: a;
+                                        color: #4c1d95;
+                                        font-size: 11px;
                                         vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    Rectangle {
+                                        x: parent.width - 22px;
+                                        width: 18px; height: parent.height;
+                                        Text { text: "×"; color: #6d28d9; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
+                                        TouchArea { mouse-cursor: pointer; clicked => { root.attachment-removed(i); } }
                                     }
                                 }
                             }
                         }
 
-                        // 输入框（最小高度固定，随内容增高，有上限，超出内部滚动）
+                        // 一体化输入卡片:上面输入框,底栏放添加文件与发送
                         Rectangle {
                             vertical-stretch: 1;
-                            min-height: 56px;
-                            max-height: 160px;
-                            background: #ffffff;
-                            border-color: #d1d5db;
+                            background: root.sending ? #f3f4f6 : #ffffff;
+                            border-color: input-box.has-focus ? #6d28d9 : #d1d5db;
                             border-width: 1px;
-                            border-radius: 10px;
+                            border-radius: 8px;
+                            opacity: (root.archived || root.sending) ? 0.78 : 1.0;
 
-                            Flickable {
-                                x: 10px; y: 8px;
-                                width: parent.width - 20px;
-                                height: parent.height - 16px;
-                                viewport-height: max(self.height, input-box.preferred-height);
+                            VerticalLayout {
+                                padding: 10px;
+                                padding-bottom: 8px;
+                                spacing: 8px;
 
-                                input-box := TextInput {
-                                    width: parent.width;
-                                    text <=> root.input-text;
-                                    read-only: root.archived;
-                                    font-size: 13px;
-                                    color: #1f2937;
-                                    wrap: word-wrap;
-                                    accepted => {
-                                        if (root.input-text != "" && !root.sending && !root.archived) {
-                                            root.stick = true;
-                                            root.send-message(root.input-text);
-                                            root.input-text = "";
+                                Rectangle {
+                                    vertical-stretch: 1;
+                                    min-height: 36px;
+                                    clip: true;
+                                    Text {
+                                        visible: root.input-text == "";
+                                        x: 0px; y: 0px;
+                                        text: @tr("描述你想让 Agent 处理的跨文档任务…");
+                                        font-size: 13px;
+                                        color: #9ca3af;
+                                    }
+                                    Flickable {
+                                        width: parent.width;
+                                        height: parent.height;
+                                        viewport-height: max(self.height, input-box.preferred-height);
+
+                                        input-box := TextInput {
+                                            width: parent.width;
+                                            text <=> root.input-text;
+                                            read-only: root.archived;
+                                            enabled: !root.sending;
+                                            font-size: 13px;
+                                            color: #1f2937;
+                                            wrap: word-wrap;
+                                            accepted => {
+                                                if (root.input-text != "" && !root.sending && !root.archived) {
+                                                    root.stick = true;
+                                                    root.send-message(root.input-text);
+                                                    root.input-text = "";
+                                                }
+                                            }
                                         }
                                     }
                                 }
-                            }
-                        }
 
-                        // 发送按钮行
-                        Rectangle {
-                            height: 30px;
-                            send-btn := TouchArea {
-                                x: parent.width - 76px;
-                                width: 76px;
-                                height: parent.height;
-                                clicked => {
-                                    if (root.input-text != "" && !root.sending && !root.archived) {
-                                        root.stick = true;
-                                        root.send-message(root.input-text);
-                                        root.input-text = "";
-                                    }
-                                }
+                                // 底栏
                                 Rectangle {
-                                    border-radius: 15px;
-                                    background: (root.sending || root.archived) ? #A9ABD6 : (send-btn.has-hover ? #3F4189 : #5E60A8);
-                                    Text {
-                                        x: (parent.width - self.width) / 2;
+                                    height: 28px;
+                                    // 附件入口(点击回调 add-clicked)
+                                    add-btn := TouchArea {
+                                        x: 0px;
+                                        width: 88px;
+                                        height: 26px;
+                                        clicked => { root.add-clicked(); }
+                                        Rectangle {
+                                            border-radius: 4px;
+                                            background: add-btn.has-hover ? #ede9fe : #f9fafb;
+                                            border-color: add-btn.has-hover ? #ddd6fe : #e5e7eb;
+                                            border-width: 1px;
+                                            HorizontalLayout {
+                                                alignment: center;
+                                                spacing: 5px;
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    Path {
+                                                    width: 14px; height: 14px;
+                                                    viewbox-width: 16; viewbox-height: 16;
+                                                    stroke: add-btn.has-hover ? #6d28d9 : #374151;
+                                                    stroke-width: 1.5px;
+                                                    commands: "M 8 3 L 8 13 M 3 8 L 13 8";
+                                                }
+                                                }
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    Text {
+                                                    text: @tr("添加文件");
+                                                    font-size: 11.5px;
+                                                    color: add-btn.has-hover ? #6d28d9 : #374151;
+                                                    vertical-alignment: center;
+                                                }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if add-btn.has-hover : Text {
+                                        x: 98px;
                                         y: (parent.height - self.height) / 2;
-                                        text: root.sending ? @tr("思考中…") : @tr("发送");
-                                        color: #ffffff;
-                                        font-size: 12px;
-                                        font-weight: 600;
+                                        text: @tr("支持 xlsx / docx / pptx / csv 与 png / jpg");
+                                        font-size: 11px;
+                                        color: #9ca3af;
+                                    }
+                                    if root.sending && root.elapsed-text != "" : Text {
+                                        x: parent.width - 76px - 12px - self.width;
+                                        y: (parent.height - self.height) / 2;
+                                        text: root.elapsed-text;
+                                        color: #6b7280;
+                                        font-size: 11.5px;
+                                    }
+                                    send-btn := TouchArea {
+                                        x: parent.width - 76px;
+                                        width: 76px;
+                                        height: parent.height;
+                                        clicked => {
+                                            if (root.input-text != "" && !root.sending && !root.archived) {
+                                                root.stick = true;
+                                                root.send-message(root.input-text);
+                                                root.input-text = "";
+                                            }
+                                        }
+                                        Rectangle {
+                                            border-radius: 5px;
+                                            background: (root.sending || root.archived) ? #A9ABD6 : (send-btn.has-hover ? #3F4189 : #5E60A8);
+                                            HorizontalLayout {
+                                                alignment: center;
+                                                spacing: 5px;
+                                                if !root.sending : VerticalLayout {
+                                                   alignment: center;
+                                                   Path {
+                                                    width: 14px; height: 14px;
+                                                    viewbox-width: 16; viewbox-height: 16;
+                                                    stroke: #ffffff; stroke-width: 1.8px;
+                                                    commands: "M 8 12.5 L 8 3.5 M 4 7.5 L 8 3.5 L 12 7.5";
+                                                }
+                                               }
+                                                Text {
+                                                    text: root.sending ? @tr("思考中…") : @tr("发送");
+                                                    color: #ffffff;
+                                                    font-size: 12px;
+                                                    font-weight: 600;
+                                                    vertical-alignment: center;
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -995,6 +1376,7 @@ export component AgentView inherits Rectangle {
         y: 36px;
         z: 100;
         profile-names: root.profile-names;
+        profile-vision: root.profile-vision;
         active-profile: root.active-profile;
         selected(i) => { root.model-dropdown-open = false; root.profile-selected(i); }
         open-settings => { root.model-dropdown-open = false; root.open-settings(); }

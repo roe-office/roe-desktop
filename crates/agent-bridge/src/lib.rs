@@ -15,6 +15,7 @@ mod event;
 mod runtime;
 mod saved_hook;
 mod turn_budget_hook;
+mod tool_step_hook;
 mod stream_err;
 pub mod md_plain;
 mod ui_executor;
@@ -22,7 +23,7 @@ mod upload;
 mod workspace_path;
 
 pub use context::{ActiveDocumentSnapshot, AgentContextProvider};
-pub use config::AgentConfig;
+pub use config::{AgentConfig, ImageGenConfig, VisionConfig};
 pub use event::{AgentAction, AgentUiEvent};
 pub use runtime::AgentRuntimeHandle;
 pub use workspace_path::agent_workspace_root;

@@ -26,6 +26,9 @@ export component ImpressRibbonMaster inherits Rectangle {
     callback request-color-menu(string, length, length);
     callback request-font-menu(length, length);
     callback request-size-menu(length, length);
+    callback request-textbox();
+    callback request-textbox-v();
+    callback request-shape-menu(length, length);
     in property <string> font-name: "";
     in property <string> font-size-text: "";
     in property <bool> has-sel: false;
@@ -148,6 +151,15 @@ export component ImpressRibbonMaster inherits Rectangle {
                         RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/align_justify.svg"); clicked => { root.para-style("align:justify"); } }
                     }
                 }
+            }
+        }
+        RibbonGroup {
+            label: @tr("插入");
+            HorizontalLayout {
+                y: 2px; spacing: 4px; alignment: start;
+                RibbonBigButton { label: @tr("文本框"); icon-source: @image-url("../icons/fluent/text_direction_horizontal.svg"); clicked => { root.request-textbox(); } }
+                RibbonBigButton { label: @tr("竖排文本框"); icon-source: @image-url("../icons/fluent/text_direction_vertical.svg"); clicked => { root.request-textbox-v(); } }
+                RibbonBigButton { label: @tr("形状"); icon-source: @image-url("../icons/fluent/shapes.svg"); clicked => { root.request-shape-menu(parent.absolute-position.x + self.x, self.absolute-position.y + self.height); } }
             }
         }
         RibbonGroup {

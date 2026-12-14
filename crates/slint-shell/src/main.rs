@@ -442,6 +442,7 @@ struct AppState {
     dedup_dialog: Option<ribbon::calc_data::DedupDialogState>,
     slicer_dialog: Option<ribbon::calc_data::SlicerDialogState>,
     subtotal_dialog: Option<ribbon::calc_data::SubtotalDialogState>,
+    sort_custom_dialog: Option<ribbon::calc_data::SortCustomState>,
     text_split_dialog: Option<ribbon::calc_data::TextSplitDialogState>,
     dv_dialog: Option<ribbon::calc_data::DataValidationDialogState>,
     cf_hl_dialog: Option<ribbon::calc_cf::CfHlDialogState>,
@@ -472,6 +473,7 @@ impl AppState {
             dedup_dialog: None,
             slicer_dialog: None,
             subtotal_dialog: None,
+            sort_custom_dialog: None,
             text_split_dialog: None,
             dv_dialog: None,
             cf_hl_dialog: None,
@@ -670,6 +672,30 @@ fn writer_refresh_canvas(app: &AppWindow, s: &mut AppState) {
         app.set_writer_canvas_height_pt(canvas_h);
         app.set_page_total(page_count);
     }
+}
+
+/// 保证 Writer 光标在可见视口内;超出时滚动(与缩放共用 scroll_writer_to 入口)。
+/// 必须在 writer_refresh_canvas 之后调用(画布高度要先更新)。
+fn writer_ensure_cursor_visible(app: &AppWindow) {
+    let cy = app.get_writer_cursor_y() as f32;
+    let ch = app.get_writer_cursor_h() as f32;
+    let scroll = app.get_writer_scroll_y_pt();
+    let vh = app.get_writer_view_height();
+    let canvas_h = app.get_writer_canvas_height_pt();
+    if vh <= 0.0 { return; }
+    let margin = 24.0f32;
+    let target = if cy + ch > scroll + vh {
+        cy + ch - vh + margin
+    } else if cy < scroll {
+        cy - margin
+    } else {
+        return;
+    };
+    let max_scroll = (canvas_h - vh).max(0.0);
+    let target = target.clamp(0.0, max_scroll);
+    if (target - scroll).abs() < 0.5 { return; }
+    app.set_writer_scroll_y_pt(target);
+    app.invoke_scroll_writer_to(target);
 }
 
 /// 把 get_chart_config 的 JSON 填进「图表设计」页签用的三个属性(三软件共用)。
@@ -954,6 +980,36 @@ fn main() -> Result<(), slint::PlatformError> {
     //
     // 因此：闭包只捕获 app_weak，全部读写走
     // app.get_agent_messages()/set_agent_messages()。
+    // ── Agent 思考计时:起点由事件闭包写入,1 秒 Timer 刷新最后一张 thinking 卡片 ──
+    let thinking_start: std::sync::Arc<std::sync::Mutex<Option<std::time::Instant>>> =
+        std::sync::Arc::new(std::sync::Mutex::new(None));
+    let thinking_timer = slint::Timer::default();
+    {
+        let app_weak = app_weak.clone();
+        let thinking_start = thinking_start.clone();
+        thinking_timer.start(
+            slint::TimerMode::Repeated,
+            std::time::Duration::from_secs(1),
+            move || {
+                let Some(t0) = *thinking_start.lock().unwrap() else { return };
+                let Some(app) = app_weak.upgrade() else { return };
+                let model = app.get_agent_messages();
+                for i in (0..model.row_count()).rev() {
+                    if let Some(mut m) = model.row_data(i) {
+                        if m.kind == "thinking" {
+                            m.thinking_seconds = t0.elapsed().as_secs_f32();
+                            app.set_agent_elapsed_text(format!("已用时 {}s", t0.elapsed().as_secs()).into());
+                            model.set_row_data(i, m);
+                            break;
+                        }
+                    }
+                }
+            },
+        );
+    }
+    // step_id(rig internal_call_id) -> 该步骤在 thinking 卡片 text 里的行号;跨线程闭包要 Send,用 Arc<Mutex>。
+    let step_lines: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, usize>>> =
+        std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::new()));
     let app_weak_for_runtime = app_weak.clone();
     let agent_runtime = agent_bridge::AgentRuntimeHandle::spawn_headless(
         move |event| {
@@ -978,7 +1034,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             return;
                         }
                     }
-                    msgs.push(AgentMessage {
+                    msgs.push(AgentMessage { steps: Default::default(), step_fail: 0,
                         kind: "assistant".into(),
                         text: agent_bridge::md_plain::strip_markdown(&text).into(),
                         raw: text.into(),
@@ -993,6 +1049,24 @@ fn main() -> Result<(), slint::PlatformError> {
                 }
                 agent_bridge::AgentUiEvent::ThinkingStatus(is_thinking) => {
                     app.set_agent_sending(is_thinking);
+                    if is_thinking {
+                        *thinking_start.lock().unwrap() = Some(std::time::Instant::now());
+                        app.set_agent_elapsed_text("已用时 0s".into());
+                        step_lines.lock().unwrap().clear();
+                    } else {
+                        let t0 = thinking_start.lock().unwrap().take();
+                        app.set_agent_elapsed_text("".into());
+                        if let Some(t0) = t0 {
+                            if let Some(i) = msgs.iter().rposition(|m| m.kind == "thinking") {
+                                msgs[i].thinking_seconds = t0.elapsed().as_secs_f32();
+                                msgs[i].script_status = "done".into();
+                                msgs[i].expanded = false;
+                                app.set_agent_messages(
+                                    std::rc::Rc::new(slint::VecModel::from(msgs.clone())).into(),
+                                );
+                            }
+                        }
+                    }
                     if !is_thinking {
                         persist_agent_messages(&msgs);
                         refresh_agent_history(&app);
@@ -1002,14 +1076,14 @@ fn main() -> Result<(), slint::PlatformError> {
                     // 后面，thinking 卡片本身作为历史记录保留（与初始
                     // 假数据块此前呈现的四种气泡语义一致）。
                     if is_thinking {
-                        msgs.push(AgentMessage {
+                        msgs.push(AgentMessage { steps: Default::default(), step_fail: 0,
                             raw: "".into(),
                             kind: "thinking".into(),
                             text: "".into(),
                             script_code: "".into(),
-                            script_status: "".into(),
+                            script_status: "running".into(),
                             thinking_seconds: 0.0,
-                            expanded: false,
+                            expanded: true,
                             shadow_handle: "".into(),
                             file_path: "".into(),
                         });
@@ -1017,7 +1091,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     }
                 }
                 agent_bridge::AgentUiEvent::ToolExecutionPending { shadow_handle, script_preview } => {
-                    msgs.push(AgentMessage {
+                    msgs.push(AgentMessage { steps: Default::default(), step_fail: 0,
                         raw: "".into(),
                         kind: "script".into(),
                         text: "AI 生成了一段修改脚本，请确认是否生效".into(),
@@ -1045,7 +1119,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             "discarded".into()
                         };
                     } else {
-                        msgs.push(AgentMessage {
+                        msgs.push(AgentMessage { steps: Default::default(), step_fail: 0,
                             raw: "".into(),
                             kind: "assistant".into(),
                             text: text.into(),
@@ -1063,21 +1137,76 @@ fn main() -> Result<(), slint::PlatformError> {
                     // 程序在保存真正成功时发的提示行(纯界面反馈,不进后台历史)
                     let __fname = std::path::Path::new(&path).file_name()
                         .map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.clone());
-                    msgs.push(AgentMessage {
+                    msgs.push(AgentMessage { steps: Default::default(), step_fail: 0,
                         raw: "".into(),
                         kind: if std::path::Path::new(&path).extension().is_none() { "folder".into() } else { "file".into() },
                         text: __fname.into(),
                         script_code: "".into(),
-                        script_status: "".into(),
+                        script_status: (match std::path::Path::new(&path).extension().map(|e| e.to_string_lossy().to_lowercase()).as_deref() {
+                            Some("pptx") | Some("ppt") | Some("odp") => "pptx",
+                            Some("xlsx") | Some("xls") | Some("csv") | Some("ods") => "xlsx",
+                            Some("docx") | Some("doc") | Some("odt") => "docx",
+                            _ => "other",
+                        }).into(), // file-kind-card
                         thinking_seconds: 0.0,
                         expanded: false,
                         shadow_handle: "".into(), file_path: path.clone().into(),
                     });
                     app.set_agent_messages(std::rc::Rc::new(slint::VecModel::from(msgs)).into());
                 }
-                agent_bridge::AgentUiEvent::ConfigError(text) => {
+                agent_bridge::AgentUiEvent::ToolStepStarted { step_id, tool_name, summary } => {
+                            if let Some(i) = msgs.iter().rposition(|m| m.kind == "thinking") {
+                                let mut steps: Vec<AgentStep> = msgs[i].steps.iter().collect();
+                                let idx = steps.len();
+                                steps.push(AgentStep {
+                                    phase: "run".into(),
+                                    tool: tool_name.into(),
+                                    summary: summary.into(),
+                                    dur: "".into(),
+                                });
+                                msgs[i].steps = slint::ModelRc::new(slint::VecModel::from(steps));
+                                step_lines.lock().unwrap().insert(step_id, idx);
+                                app.set_agent_messages(std::rc::Rc::new(slint::VecModel::from(msgs)).into());
+                            }
+                        }
+                        agent_bridge::AgentUiEvent::ToolStepFinished { step_id, ok, elapsed_ms, .. } => {
+                            let idx = step_lines.lock().unwrap().remove(&step_id);
+                            if let (Some(idx), Some(i)) = (idx, msgs.iter().rposition(|m| m.kind == "thinking")) {
+                                let mut steps: Vec<AgentStep> = msgs[i].steps.iter().collect();
+                                if let Some(s) = steps.get_mut(idx) {
+                                    s.phase = (if ok { "ok" } else { "fail" }).into();
+                                    if elapsed_ms >= 1000 {
+                                        s.dur = format!("{:.1}s", elapsed_ms as f32 / 1000.0).into();
+                                    }
+                                }
+                                msgs[i].step_fail = steps.iter().filter(|s| s.phase == "fail").count() as i32;
+                                msgs[i].steps = slint::ModelRc::new(slint::VecModel::from(steps));
+                                app.set_agent_messages(std::rc::Rc::new(slint::VecModel::from(msgs)).into());
+                            }
+                        }
+                        agent_bridge::AgentUiEvent::ReasoningDelta(r) => {
+                            if let Some(i) = msgs.iter().rposition(|m| m.kind == "thinking") {
+                                let old = msgs[i].text.to_string();
+                                msgs[i].text = format!("{old}{r}").into();
+                                app.set_agent_messages(std::rc::Rc::new(slint::VecModel::from(msgs)).into());
+                            }
+                        }
+                        agent_bridge::AgentUiEvent::ConfigError(text) => {
                     ai_push(&app, 2, format!("⚠ {text}"));
+                    app.set_ai_save_ok(false);
                     app.set_ai_save_status(text.clone().into());
+                            msgs.push(AgentMessage { steps: Default::default(), step_fail: 0,
+                                raw: text.clone().into(),
+                                kind: "error".into(),
+                                text: "AI 配置问题".into(),
+                                script_code: "".into(),
+                                script_status: "".into(),
+                                thinking_seconds: 0.0,
+                                expanded: false,
+                                shadow_handle: "".into(),
+                                file_path: "".into(),
+                            });
+                            app.set_agent_messages(std::rc::Rc::new(slint::VecModel::from(msgs)).into());
                 }
                 agent_bridge::AgentUiEvent::ExecutionError(text) => {
                     // 错误场景同样尝试翻正中间态卡片（这次翻回 pending，
@@ -1088,10 +1217,10 @@ fn main() -> Result<(), slint::PlatformError> {
                     }) {
                         msg.script_status = "pending".into();
                     }
-                    msgs.push(AgentMessage {
-                        raw: "".into(),
-                        kind: "assistant".into(),
-                        text: format!("⚠ {text}").into(),
+                    msgs.push(AgentMessage { steps: Default::default(), step_fail: 0,
+                        raw: text.clone().into(),
+                                kind: "error".into(),
+                                text: "执行异常".into(),
                         script_code: "".into(),
                         script_status: "".into(),
                         thinking_seconds: 0.0,
@@ -1109,16 +1238,67 @@ fn main() -> Result<(), slint::PlatformError> {
     // ── 侧边栏 AI 直连:第二个 runtime(独立历史),事件写 ai_log ──
     // kind: 4=用户消息 5=AI 回复(流式追加);ConfigError 由 Agent 页 runtime 处理,此处忽略。
     let app_weak_for_panel = app_weak.clone();
+    let p_start: std::sync::Arc<std::sync::Mutex<Option<std::time::Instant>>> =
+        std::sync::Arc::new(std::sync::Mutex::new(None));
+    let p_steps: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, usize>>> =
+        std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::new()));
     let panel_runtime = agent_bridge::AgentRuntimeHandle::spawn_with(
         move |event| {
             let Some(app) = app_weak_for_panel.upgrade() else { return };
             match event {
                 agent_bridge::AgentUiEvent::TextDelta(t) => ai_append_reply(&app, &t),
-                agent_bridge::AgentUiEvent::ThinkingStatus(b) => app.set_ai_sending(b),
+                agent_bridge::AgentUiEvent::ThinkingStatus(b) => {
+                    app.set_ai_sending(b);
+                    if b {
+                        *p_start.lock().unwrap() = Some(std::time::Instant::now());
+                        p_steps.lock().unwrap().clear();
+                        ai_think_begin(&app);
+                    } else {
+                        let secs = p_start.lock().unwrap().take().map(|t0| t0.elapsed().as_secs_f32());
+                        ai_think_end(&app, secs);
+                    }
+                }
                 agent_bridge::AgentUiEvent::ExecutionSuccess(t) => ai_push(&app, 1, t),
                 agent_bridge::AgentUiEvent::ExecutionError(t) => {
                     app.set_ai_sending(false);
+                    ai_think_end(&app, None);
                     ai_push(&app, 2, t);
+                }
+                agent_bridge::AgentUiEvent::ToolStepStarted { step_id, tool_name, summary } => {
+                    let mut idx = 0usize;
+                    ai_with_think(&app, |m| {
+                        let mut v: Vec<AgentStep> = m.steps.iter().collect();
+                        idx = v.len();
+                        v.push(AgentStep {
+                            phase: "run".into(),
+                            tool: tool_name.into(),
+                            summary: summary.into(),
+                            dur: "".into(),
+                        });
+                        m.steps = slint::ModelRc::new(slint::VecModel::from(v));
+                    });
+                    p_steps.lock().unwrap().insert(step_id, idx);
+                }
+                agent_bridge::AgentUiEvent::ToolStepFinished { step_id, ok, elapsed_ms, .. } => {
+                    let idx = p_steps.lock().unwrap().remove(&step_id);
+                    if let Some(idx) = idx {
+                        ai_with_think(&app, |m| {
+                            let mut v: Vec<AgentStep> = m.steps.iter().collect();
+                            if let Some(s) = v.get_mut(idx) {
+                                s.phase = (if ok { "ok" } else { "fail" }).into();
+                                if elapsed_ms >= 1000 {
+                                    s.dur = format!("{:.1}s", elapsed_ms as f32 / 1000.0).into();
+                                }
+                            }
+                            m.step_fail = v.iter().filter(|s| s.phase == "fail").count() as i32;
+                            m.steps = slint::ModelRc::new(slint::VecModel::from(v));
+                        });
+                    }
+                }
+                agent_bridge::AgentUiEvent::ReasoningDelta(r) => {
+                    ai_with_think(&app, |m| {
+                        m.text = format!("{}{}", m.text, r).into();
+                    });
                 }
                 agent_bridge::AgentUiEvent::ToolExecutionPending { .. }
                 | agent_bridge::AgentUiEvent::ConfigError(_)
@@ -2472,7 +2652,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     };
                     app.set_filter_anchor_x(anchor_x);
                     app.set_filter_anchor_y(anchor_y);
-                    crate::ribbon::calc_data::filter_open(&ctx);
+                    crate::ribbon::calc_data::filter_open_at(&ctx, Some((row as u32, col as u32)));
                     return;
                 }
 
@@ -2827,6 +3007,39 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     // ── Calc 复制/粘贴（Ctrl+C/V）───────────────────────────────────────────
+    // ── Calc Ctrl+A:先选当前连续数据区,已选满/选区更大/光标在空格则选整表 ──
+    {
+        let state_sa = state.clone();
+        let app_weak_sa = app_weak.clone();
+        let sheet_idx_sa = current_sheet_idx.clone();
+        app.on_calc_select_all(move || {
+            let Some(app) = app_weak_sa.upgrade() else { return };
+            let sr = app.get_calc_selected_row();
+            let sc = app.get_calc_selected_col();
+            if sr < 0 || sc < 0 { return; }
+            let er = app.get_calc_sel_end_row();
+            let ec = app.get_calc_sel_end_col();
+            let (er, ec) = if er < 0 || ec < 0 { (sr, sc) } else { (er, ec) };
+            let (r1, r2) = (sr.min(er) as u32, sr.max(er) as u32);
+            let (c1, c2) = (sc.min(ec) as u32, sc.max(ec) as u32);
+            let sheet = sheet_idx_sa.get() as u32;
+            let mut s = state_sa.borrow_mut();
+            let merges = s.calc_merges.clone();
+            let Some(sess) = s.session.as_mut() else { return };
+            let region = ribbon::calc_data::expand_to_region(sess, sheet, sr as u32, sc as u32, "ctrl_a");
+            match region {
+                Some((rr1, rc1, rr2, rc2))
+                    if (rr1, rc1, rr2, rc2) != (r1, c1, r2, c2)
+                        && r1 >= rr1 && r2 <= rr2 && c1 >= rc1 && c2 <= rc2 =>
+                {
+                    calc_selection::select_anchor(&app, sess, &merges, sheet, rr1, rc1);
+                    calc_selection::drag_to(&app, sess, &merges, sheet, (rr1, rc1), rr2, rc2);
+                }
+                _ => calc_selection::select_all(&app, sess, &merges, sheet),
+            }
+        });
+    }
+
     let state_copy = state.clone();
     let app_weak_copy = app_weak.clone();
     let sheet_idx_copy = current_sheet_idx.clone();
@@ -4657,7 +4870,19 @@ fn main() -> Result<(), slint::PlatformError> {
             let st = state.clone();
             app.on_impress_shape_copy(move || {
                 let Some(app) = aw.upgrade() else { return };
-                if app.get_impress_master_mode() { return; }
+                if app.get_impress_master_mode() {
+                    let id = app.get_impress_sel_id();
+                    if id < 0 { return; }
+                    let row = app.get_impress_master_sel();
+                    let mi = app.get_impress_master_mi().row_data(row as usize).unwrap_or(0) as u32;
+                    let li = app.get_impress_master_li().row_data(row as usize).unwrap_or(-1);
+                    let mut s = st.borrow_mut();
+                    let json = s.session.as_mut().and_then(|sess| sess.impress_master_copy_shape(mi, li, id as u32));
+                    if let Some(j) = json {
+                        s.obj_clip = Some(ObjClip::Impress { json: j, last: 0x8000_0000u32 + row.max(0) as u32, n: 0 });
+                    }
+                    return;
+                }
                 let id = app.get_impress_sel_id();
                 if id < 0 { return; }
                 let idx = (app.get_impress_current_slide() - 1).max(0) as u32;
@@ -4679,7 +4904,25 @@ fn main() -> Result<(), slint::PlatformError> {
             let st = state.clone();
             app.on_impress_shape_cut(move || {
                 let Some(app) = aw.upgrade() else { return };
-                if app.get_impress_master_mode() { return; }
+                if app.get_impress_master_mode() {
+                    let id = app.get_impress_sel_id();
+                    if id < 0 { return; }
+                    let row = app.get_impress_master_sel();
+                    let mi = app.get_impress_master_mi().row_data(row as usize).unwrap_or(0) as u32;
+                    let li = app.get_impress_master_li().row_data(row as usize).unwrap_or(-1);
+                    let copied = {
+                        let mut s = st.borrow_mut();
+                        let json = s.session.as_mut().and_then(|sess| sess.impress_master_copy_shape(mi, li, id as u32));
+                        match json {
+                            Some(j) => { s.obj_clip = Some(ObjClip::Impress { json: j, last: 0x8000_0000u32 + row.max(0) as u32, n: 0 }); true }
+                            None => false,
+                        }
+                    };
+                    if !copied { return; }
+                    app.invoke_impress_shape_delete();
+                    if let Some(ObjClip::Impress { last, n, .. }) = st.borrow_mut().obj_clip.as_mut() { *last = u32::MAX; *n = 0; }
+                    return;
+                }
                 let id = app.get_impress_sel_id();
                 if id < 0 { return; }
                 let idx = (app.get_impress_current_slide() - 1).max(0) as u32;
@@ -4706,7 +4949,34 @@ fn main() -> Result<(), slint::PlatformError> {
             let st = state.clone();
             app.on_impress_shape_paste(move || {
                 let Some(app) = aw.upgrade() else { return };
-                if app.get_impress_master_mode() { return; }
+                if app.get_impress_master_mode() {
+                    let row = app.get_impress_master_sel();
+                    let mi = app.get_impress_master_mi().row_data(row as usize).unwrap_or(0) as u32;
+                    let li = app.get_impress_master_li().row_data(row as usize).unwrap_or(-1);
+                    let here = 0x8000_0000u32 + row.max(0) as u32;
+                    let new_id = {
+                        let mut s = st.borrow_mut();
+                        let Some(ObjClip::Impress { json, last, n }) = s.obj_clip.clone() else { return };
+                        let (off, new_n) = if here == last { (12.0f32 * (n + 1) as f32, n + 1) } else { (0.0f32, 0) };
+                        let r = match s.session.as_mut() {
+                            Some(sess) => {
+                                sess.begin_edit();
+                                let r = sess.impress_master_paste_shape(mi, li, &json, off, off);
+                                if r >= 0 { sess.commit_edit(); } else { sess.discard_edit(); }
+                                r
+                            }
+                            None => -1,
+                        };
+                        if r >= 0 { if let Some(ObjClip::Impress { last, n, .. }) = s.obj_clip.as_mut() { *last = here; *n = new_n; } }
+                        r
+                    };
+                    eprintln!("[MASTER-SHAPE] paste -> new_id={}", new_id);
+                    if new_id < 0 { return; }
+                    app.set_impress_sel_id(new_id);
+                    show_master_canvas(&app, &st, row);
+                    refresh_master_thumb_one(&app, &st, row);
+                    return;
+                }
                 let cur = (app.get_impress_current_slide() - 1).max(0) as u32;
                 let new_id = {
                     let mut s = st.borrow_mut();
@@ -4868,6 +5138,24 @@ fn main() -> Result<(), slint::PlatformError> {
         let app = match app_weak_zo.upgrade() { Some(a) => a, None => return };
         let sel = app.get_impress_sel_id();
         if sel < 0 { return; }
+        if app.get_impress_master_mode() {
+            let m_row = app.get_impress_master_sel();
+            let m_mi = app.get_impress_master_mi().row_data(m_row as usize).unwrap_or(0) as u32;
+            let m_li = app.get_impress_master_li().row_data(m_row as usize).unwrap_or(-1);
+            let ok = {
+                let mut s = state_zo.borrow_mut();
+                let sess = match s.session.as_mut() { Some(v) => v, None => return };
+                sess.begin_edit();
+                let done = sess.impress_master_shape_order(m_mi, m_li, sel as u32, op.as_str());
+                if done { sess.commit_edit(); } else { sess.discard_edit(); }
+                done
+            };
+            if ok {
+                show_master_canvas(&app, &state_zo, m_row);
+                refresh_master_thumb_one(&app, &state_zo, m_row);
+            } else { app.set_status_msg("调整层次失败".into()); }
+            return;
+        }
         let idx = (app.get_impress_current_slide() - 1).max(0) as u32;
         let ok = {
             let mut s = state_zo.borrow_mut();
@@ -5488,7 +5776,7 @@ fn main() -> Result<(), slint::PlatformError> {
         // 直线/箭头线:起点终点各查一次吸附(半径 10 屏幕像素),命中则替换端点并记录连接
         let mut conn_st: Option<(u32, u32)> = None;
         let mut conn_en: Option<(u32, u32)> = None;
-        if is_straight && dist >= 4.0 {
+        if is_straight && dist >= 4.0 && !app.get_impress_master_mode() {
             let sc = app.get_impress_scale().max(0.05);
             let mut s = state_dc.borrow_mut();
             if let Some(sess) = s.session.as_mut() {
@@ -5507,6 +5795,44 @@ fn main() -> Result<(), slint::PlatformError> {
         let rw = (ax2 - ax1).abs();
         let rh = (ay2 - ay1).abs();
         let (rw, rh) = if is_straight { (rw.max(1.0), rh.max(1.0)) } else { (rw.max(8.0), rh.max(8.0)) };
+        if app.get_impress_master_mode() {
+            let row = app.get_impress_master_sel();
+            let m_mi = app.get_impress_master_mi().row_data(row as usize).unwrap_or(0) as u32;
+            let m_li = app.get_impress_master_li().row_data(row as usize).unwrap_or(-1);
+            let new_id: Option<u32> = {
+                let mut s = state_dc.borrow_mut();
+                let sess = match s.session.as_mut() { Some(v) => v, None => return };
+                sess.begin_edit();
+                let id = if kind == "textbox" || kind == "textboxV" {
+                    sess.impress_master_insert_textbox(m_mi, m_li, rx, ry, rw, rh, kind == "textboxV")
+                } else {
+                    sess.impress_master_insert_shape(m_mi, m_li, &kind, rx, ry, rw, rh)
+                };
+                if id < 0 { sess.discard_edit(); None } else { sess.commit_edit(); Some(id as u32) }
+            };
+            match new_id {
+                None => app.set_status_msg("母版插入失败".into()),
+                Some(id) => {
+                    show_master_canvas(&app, &state_dc, row);
+                    refresh_master_thumb_one(&app, &state_dc, row);
+                    let q = {
+                        let mut s = state_dc.borrow_mut();
+                        s.session.as_mut().and_then(|sess| sess.impress_master_query_shape_rect(m_mi, m_li, id))
+                    };
+                    if let Some((qx, qy, qw, qh, qr)) = q {
+                        app.set_impress_sel_x(qx);
+                        app.set_impress_sel_y(qy);
+                        app.set_impress_sel_w(qw);
+                        app.set_impress_sel_h(qh);
+                        app.set_impress_sel_rot(qr);
+                        app.set_impress_sel_line(false);
+                        app.set_impress_sel_is_chart(false);
+                        app.set_impress_sel_id(id as i32);
+                    }
+                }
+            }
+            return;
+        }
         let new_id: Option<u32> = {
             let mut s = state_dc.borrow_mut();
             let sess = match s.session.as_mut() { Some(v) => v, None => return };
@@ -6453,6 +6779,8 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
                 }
             }
         }
+        writer_refresh_canvas(&app, &mut s);
+        writer_ensure_cursor_visible(&app);
         // 重新渲染视口
         let scroll_y = app.get_writer_scroll_y_pt();
         let vw = app.get_writer_view_width() as f32;
@@ -7399,6 +7727,24 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
                 Err(e) => { app.set_status_msg(format!("读取图片失败: {}", e).into()); return; }
             };
             let mime = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else { "image/jpeg" };
+            if app.get_impress_master_mode() {
+                let m_row = app.get_impress_master_sel();
+                let m_mi = app.get_impress_master_mi().row_data(m_row as usize).unwrap_or(0) as u32;
+                let m_li = app.get_impress_master_li().row_data(m_row as usize).unwrap_or(-1);
+                let ok = {
+                    let mut s = state_sf.borrow_mut();
+                    let sess = match s.session.as_mut() { Some(x) => x, None => return };
+                    sess.begin_edit();
+                    let done = sess.impress_master_set_shape_fill_image(m_mi, m_li, sel as u32, &bytes, mime);
+                    if done { sess.commit_edit(); } else { sess.discard_edit(); }
+                    done
+                };
+                if ok {
+                    show_master_canvas(&app, &state_sf, m_row);
+                    refresh_master_thumb_one(&app, &state_sf, m_row);
+                } else { app.set_status_msg("设置图片填充失败".into()); }
+                return;
+            }
             let slide = (app.get_impress_current_slide() - 1).max(0) as u32;
             let ok = {
                 let mut s = state_sf.borrow_mut();
@@ -7458,7 +7804,26 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
             let m_mi = app.get_impress_master_mi().row_data(m_row as usize).unwrap_or(0) as u32;
             let m_li = app.get_impress_master_li().row_data(m_row as usize).unwrap_or(-1);
                 if k != "bg" && k != "bgj" {
-                    app.set_status_msg("母版视图暂不支持形状填充和线条样式".into());
+                    let m_sel = app.get_impress_sel_id();
+                    if m_sel < 0 { return; }
+                    let ok = {
+                        let mut s = state_is.borrow_mut();
+                        let sess = match s.session.as_mut() { Some(x) => x, None => return };
+                        sess.begin_edit();
+                        let done = match k {
+                            "fill" => sess.impress_master_set_shape_style(m_mi, m_li, m_sel as u32, v, "", -1.0),
+                            "line" => sess.impress_master_set_shape_style(m_mi, m_li, m_sel as u32, "", v, -1.0),
+                            "width" => sess.impress_master_set_shape_style(m_mi, m_li, m_sel as u32, "", "", v.parse::<f32>().unwrap_or(-1.0)),
+                            "fillj" => sess.impress_master_set_shape_fill_json(m_mi, m_li, m_sel as u32, v),
+                            _ => false,
+                        };
+                        if done { sess.commit_edit(); } else { sess.discard_edit(); }
+                        done
+                    };
+                    if ok {
+                        show_master_canvas(&app, &state_is, m_row);
+                        refresh_master_thumb_one(&app, &state_is, m_row);
+                    } else { app.set_status_msg("设置样式失败".into()); }
                     return;
                 }
                 let mut m_conv: Option<String> = None;
@@ -8432,6 +8797,9 @@ let done = match range {
         eprintln!("[WRITER-IME] composed text = {:?} (len={})", text.as_str(), text.len());
         let app = match app_weak_wime.upgrade() { Some(a) => a, None => return };
         let mut s = state_wime.borrow_mut();
+        // 每次上屏独立：text 已改为即时清空，不再累积，会话每次重开
+        s.writer_ime_session_start = None;
+        s.writer_ime_session_prev_len = 0;
         // v302: 本轮组合的第一次结算，有选区则先删除选区
         if s.writer_ime_session_start.is_none() {
             writer_delete_selection(&app, &mut s);
@@ -8527,6 +8895,8 @@ let done = match range {
             app.set_writer_cursor_h(ch_h as i32);
             app.set_writer_cursor_visible(true);
         }
+        writer_refresh_canvas(&app, &mut s);
+        writer_ensure_cursor_visible(&app);
         // 重新渲染视口（与on_writer_key_input末尾逻辑保持一致）。
         let scroll_y = app.get_writer_scroll_y_pt();
         let vw = app.get_writer_view_width() as f32;
@@ -8996,6 +9366,8 @@ let done = match range {
             }
         }
 
+        writer_refresh_canvas(&app, &mut s);
+        writer_ensure_cursor_visible(&app);
         // 重新渲染视口，让光标位置变化在下一帧生效（若滚动区域覆盖光标所在行）
         // v95修复：render_writer_viewport 内部按 scale=2.0（HiDPI）生成像素数据，
         // 返回的buf实际尺寸是 (doc_w*2) x (vh*2)，不是 vw x vh —— 这是照抄
@@ -9174,6 +9546,7 @@ let done = match range {
             app.set_writer_cursor_h(ch as i32);
             app.set_writer_cursor_visible(true);
         }
+        writer_ensure_cursor_visible(&app);
 
         // 重新渲染视口：文档内容已经变化（撤销/重做的核心效果），照抄
         // on_writer_cursor_key末尾同一套渲染收尾模式，保持一致。
@@ -9201,10 +9574,34 @@ let done = match range {
     fn ai_push(app: &AppWindow, kind: i32, text: String) {
         let m = app.get_ai_log();
         if let Some(vm) = m.as_any().downcast_ref::<slint::VecModel<AiMsg>>() {
-            vm.push(AiMsg { kind, text: text.into() });
+            vm.push(AiMsg { steps: Default::default(), step_fail: 0, seconds: 0.0, running: false, kind, text: text.into() });
         } else {
-            app.set_ai_log(slint::ModelRc::new(slint::VecModel::from(vec![AiMsg { kind, text: text.into() }])));
+            app.set_ai_log(slint::ModelRc::new(slint::VecModel::from(vec![AiMsg { steps: Default::default(), step_fail: 0, seconds: 0.0, running: false, kind, text: text.into() }])));
         }
+    }
+    fn ai_with_think<F: FnOnce(&mut AiMsg)>(app: &AppWindow, f: F) {
+        let m = app.get_ai_log();
+        if let Some(vm) = m.as_any().downcast_ref::<slint::VecModel<AiMsg>>() {
+            for i in (0..vm.row_count()).rev() {
+                if let Some(mut row) = vm.row_data(i) {
+                    if row.kind == 6 {
+                        f(&mut row);
+                        vm.set_row_data(i, row);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+    fn ai_think_begin(app: &AppWindow) {
+        ai_push(app, 6, String::new());
+        ai_with_think(app, |m| m.running = true);
+    }
+    fn ai_think_end(app: &AppWindow, secs: Option<f32>) {
+        ai_with_think(app, |m| {
+            m.running = false;
+            if let Some(s) = secs { m.seconds = s; }
+        });
     }
     fn ai_append_reply(app: &AppWindow, delta: &str) {
         let m = app.get_ai_log();
@@ -9213,7 +9610,7 @@ let done = match range {
             if n > 0 {
                 if let Some(last) = vm.row_data(n - 1) {
                     if last.kind == 5 {
-                        vm.set_row_data(n - 1, AiMsg { kind: 5, text: format!("{}{}", last.text, delta).into() });
+                        vm.set_row_data(n - 1, AiMsg { steps: Default::default(), step_fail: 0, seconds: 0.0, running: false, kind: 5, text: format!("{}{}", last.text, delta).into() });
                         return;
                     }
                 }
@@ -9247,6 +9644,8 @@ let done = match range {
     app.on_ai_open_settings(move || {
         if let Some(app) = app_weak_ai_set.upgrade() {
             // AI 面板只在文档里出现,所以从这里进设置页,返回时回文档
+            app.set_ai_save_ok(false);
+            app.set_ai_save_status("".into());
             app.set_settings_from_doc(true);
             app.set_shell_view("settings".into());
             app.set_show_start_page(false);
@@ -9656,6 +10055,11 @@ let done = match range {
     let preview_sess_send = preview_sess.clone();
     app.on_agent_send_message(move |text| {
         if text.trim().is_empty() { return; }
+        if !text.trim().starts_with("/preview ") {
+            if let Some(app) = app_weak_send.upgrade() {
+                app.set_agent_attachments(slint::ModelRc::new(slint::VecModel::<slint::SharedString>::default()));
+            }
+        }
         if let Some(rest) = text.trim().strip_prefix("/preview ") {
             let path_str = rest.trim().trim_matches('"').trim_matches('\'').to_string();
             if let Some(app) = app_weak_send.upgrade() {
@@ -9727,7 +10131,7 @@ let done = match range {
             let existing = app.get_agent_messages();
             let mut msgs: Vec<AgentMessage> =
                 (0..existing.row_count()).filter_map(|i| existing.row_data(i)).collect();
-            msgs.push(AgentMessage {
+            msgs.push(AgentMessage { steps: Default::default(), step_fail: 0,
                 raw: "".into(),
                 kind: "user".into(),
                 text: text.clone(),
@@ -9767,6 +10171,7 @@ let done = match range {
             refresh_agent_history(&app);
             app.set_agent_messages(std::rc::Rc::new(slint::VecModel::<AgentMessage>::default()).into());
             app.set_agent_input_text("".into());
+            app.set_agent_attachments(slint::ModelRc::new(slint::VecModel::<slint::SharedString>::default())); // chips-clear-small3
         }
         agent_runtime_for_new_chat.send_action(agent_bridge::AgentAction::ResetHistory);
     });
@@ -9849,17 +10254,26 @@ let done = match range {
     let app_weak_add = app_weak.clone();
     app.on_agent_add_clicked(move || {
         let Some(path) = rfd::FileDialog::new()
-            .add_filter(ui_lang::t("文档与图片", "Documents and images"), &["xlsx", "docx", "pptx", "csv", "png", "jpg", "jpeg"])
+            .add_filter(ui_lang::t("文档与图片", "Documents and images"), &["xlsx", "docx", "pptx", "csv", "txt", "md", "png", "jpg", "jpeg"])
             .pick_file() else { return };
-        let notice = match agent_bridge::upload_to_inputs(&agent_bridge::agent_workspace_root(), &path) {
-            Ok(name) => format!("{} {name}", ui_lang::t("已添加", "Added")),
-            Err(e) => format!("{}: {e}", ui_lang::t("添加失败", "Add failed")),
+        let (notice, chip): (String, Option<String>) = match agent_bridge::upload_to_inputs(&agent_bridge::agent_workspace_root(), &path) {
+            Ok(name) => (String::new(), Some(name)),
+            Err(e) => (format!("{}: {e}", ui_lang::t("添加失败", "Add failed")), None),
         };
         if let Some(app) = app_weak_add.upgrade() {
+            if let Some(name) = chip {
+                let m = app.get_agent_attachments();
+                if let Some(vm) = m.as_any().downcast_ref::<slint::VecModel<slint::SharedString>>() {
+                    vm.push(name.into());
+                } else {
+                    app.set_agent_attachments(slint::ModelRc::new(slint::VecModel::from(vec![slint::SharedString::from(name)])));
+                }
+                return;
+            }
             let existing = app.get_agent_messages();
             let mut msgs: Vec<AgentMessage> =
                 (0..existing.row_count()).filter_map(|i| existing.row_data(i)).collect();
-            msgs.push(AgentMessage {
+            msgs.push(AgentMessage { steps: Default::default(), step_fail: 0,
                 raw: "".into(),
                 kind: "notice".into(),
                 text: notice.into(),
@@ -9871,6 +10285,14 @@ let done = match range {
                 file_path: "".into(),
             });
             app.set_agent_messages(std::rc::Rc::new(slint::VecModel::from(msgs)).into());
+        }
+    });
+    let app_weak_att = app_weak.clone();
+    app.on_agent_attachment_removed(move |i| {
+        let Some(app) = app_weak_att.upgrade() else { return };
+        let m = app.get_agent_attachments();
+        if let Some(vm) = m.as_any().downcast_ref::<slint::VecModel<slint::SharedString>>() {
+            if i >= 0 && (i as usize) < vm.row_count() { vm.remove(i as usize); }
         }
     });
     app.on_agent_new_project_clicked(move || {
@@ -9892,6 +10314,7 @@ let done = match range {
                 *CURRENT_CONV_ID.lock().unwrap_or_else(|e| e.into_inner()) = Some(sid);
                 app.set_agent_messages(std::rc::Rc::new(slint::VecModel::from(smsgs)).into());
                 app.set_agent_input_text("".into());
+                app.set_agent_attachments(slint::ModelRc::new(slint::VecModel::<slint::SharedString>::default())); // chips-clear-small3
                 VIEWING_CONV_ID.with(|v| *v.borrow_mut() = None);
                 app.set_agent_archived(false);
                 refresh_agent_history(&app);
@@ -9909,7 +10332,7 @@ let done = match range {
             .filter(|m| conversation_store::is_persistable_kind(&m.role))
             .map(|m| {
                 let is_ai = m.role == "assistant";
-                AgentMessage {
+                AgentMessage { steps: Default::default(), step_fail: 0,
                     kind: m.role.clone().into(),
                     raw: if is_ai { m.text.clone().into() } else { "".into() },
                     text: if is_ai {
@@ -9937,6 +10360,7 @@ let done = match range {
         *CURRENT_CONV_ID.lock().unwrap_or_else(|e| e.into_inner()) = None;
         app.set_agent_messages(std::rc::Rc::new(slint::VecModel::from(msgs)).into());
         app.set_agent_input_text("".into());
+        app.set_agent_attachments(slint::ModelRc::new(slint::VecModel::<slint::SharedString>::default())); // chips-clear-small3
         VIEWING_CONV_ID.with(|v| *v.borrow_mut() = Some(id.to_string()));
         app.set_agent_archived(true);
         refresh_agent_history(&app);
@@ -10010,6 +10434,32 @@ let done = match range {
         panel_runtime_send.send_action(agent_bridge::AgentAction::UserQuery(text));
     });
     // ── AI 配置:持久化 + 同步到界面 ────────────────────────────────────────
+    // 保存/切换后的反馈:成功写绿色提示,失败同时写进对话流和设置页红色提示
+    fn ai_report_save<T, E: std::fmt::Display>(app: &AppWindow, res: Result<T, E>, ok_msg: &str) {
+        match res {
+            Ok(_) => {
+                app.set_ai_save_ok(true);
+                app.set_ai_save_status(ok_msg.into());
+                {
+                    let weak = app.as_weak();
+                    let expect = ok_msg.to_string();
+                    slint::Timer::single_shot(std::time::Duration::from_secs(3), move || {
+                        if let Some(a) = weak.upgrade() {
+                            if a.get_ai_save_ok() && a.get_ai_save_status().as_str() == expect {
+                                a.set_ai_save_status("".into());
+                            }
+                        }
+                    });
+                } // save-msg-autoclear
+            }
+            Err(e) => {
+                let msg = format!("保存配置失败: {}", e);
+                ai_push(app, 2, msg.clone());
+                app.set_ai_save_ok(false);
+                app.set_ai_save_status(msg.into());
+            }
+        }
+    }
     fn ai_sync_ui(app: &AppWindow, cfg: &ai_config::AiConfig) {
         let profs: Vec<AiProfile> = cfg.profiles.iter().map(|p| AiProfile {
             name: p.name.clone().into(),
@@ -10017,13 +10467,16 @@ let done = match range {
             endpoint: p.endpoint.clone().into(),
             key: p.key.clone().into(),
             model: p.model.clone().into(),
+            vision: p.vision,
         }).collect();
         let names: Vec<slint::SharedString> = cfg.profiles.iter().map(|p| p.name.clone().into()).collect();
         app.set_ai_profiles(slint::ModelRc::new(slint::VecModel::from(profs)));
         app.set_ai_profile_names(slint::ModelRc::new(slint::VecModel::from(names)));
+        let vflags: Vec<bool> = cfg.profiles.iter().map(|p| p.vision).collect();
+        app.set_ai_profile_vision(slint::ModelRc::new(slint::VecModel::from(vflags)));
         app.set_ai_active_profile(cfg.active);
         app.set_ai_configured(
-            cfg.is_configured() && cfg.to_agent_config().map_or(false, |c| c.provider == 3),
+            cfg.to_agent_config().map_or(false, |c| c.provider != 4 || !c.endpoint.trim().is_empty()),
         );
     }
     // 配置变化后通知 Agent 重建;未配置完整时发空 Key,Agent 页会提示去设置
@@ -10033,6 +10486,8 @@ let done = match range {
             endpoint: String::new(),
             key: String::new(),
             model: String::new(),
+            image_gen: None,
+            vision: None,
         });
         for rt in rts {
             rt.send_action(agent_bridge::AgentAction::Reconfigure(c.clone()));
@@ -10042,6 +10497,11 @@ let done = match range {
     {
         let c = ai_cfg.borrow();
         app.set_ai_hf_cache_dir(c.hf_cache_dir.clone().into());
+        app.set_ai_ig_enabled(c.image_gen.enabled);
+        app.set_ai_ig_kind(if c.image_gen.kind.trim().is_empty() { "dashscope".into() } else { c.image_gen.kind.clone().into() });
+        app.set_ai_ig_endpoint(c.image_gen.endpoint.clone().into());
+        app.set_ai_ig_key(c.image_gen.key.clone().into());
+        app.set_ai_ig_model(c.image_gen.model.clone().into());
         app.set_ui_language_index(ai_config::effective_language(c.language));
         if std::env::var("ROE_LANG").is_err() { apply_ui_language(ai_config::effective_language(c.language)); }
         app.set_ui_theme_index(c.theme);
@@ -10059,26 +10519,43 @@ let done = match range {
             c.active = idx;
         }
         agent_reconfigure(&rt_act, &c);
-        if let Err(e) = c.save() {
-            ai_push(&app, 2, format!("保存配置失败: {}", e));
-        }
+        let ok_msg = format!("已切换为「{}」。", c.profiles.get(idx as usize).map(|p| p.name.as_str()).unwrap_or(""));
+        ai_report_save(&app, c.save(), &ok_msg);
         ai_sync_ui(&app, &c);
     });
 
     let cfg_save = ai_cfg.clone();
     let rt_save = agent_runtime_for_cfg.clone();
     let aw_save = app_weak.clone();
-    app.on_ai_save_profile(move |idx, name, endpoint, key, model, provider| {
+    app.on_ai_save_profile(move |idx, name, endpoint, key, model, provider, vision| {
         let Some(app) = aw_save.upgrade() else { return };
         app.set_ai_save_status("".into());
         let name = name.trim().to_string();
-        if name.is_empty() { return; }
+        if name.is_empty() {
+            app.set_ai_save_ok(false);
+            app.set_ai_save_status("名称不能为空".into());
+            return;
+        }
+        // 接口地址 / Key / 模型名为空时拒绝保存(provider 4 如本地网关允许空 Key)
+        for (val, msg) in [
+            (endpoint.trim(), "接口地址不能为空"),
+            (if provider == 4 { "-" } else { key.trim() }, "API Key 不能为空"),
+            (model.trim(), "模型名称不能为空"),
+        ] {
+            if val.is_empty() {
+                app.set_ai_save_ok(false);
+                app.set_ai_save_status(msg.into());
+                return;
+            }
+        }
         let p = ai_config::Profile {
             name,
             provider,
             endpoint: endpoint.trim().to_string(),
             key: key.trim().to_string(),
             model: model.trim().to_string(),
+            // 表单传来的勾选状态,再用能力表兜底(不合格一律为 false)
+            vision: vision && ai_config::AiConfig::vision_capable(provider, model.trim()),
         };
         let mut c = cfg_save.borrow_mut();
         let i = if idx >= 0 && (idx as usize) < c.profiles.len() {
@@ -10090,9 +10567,8 @@ let done = match range {
         };
         c.active = i; // 保存即激活
         agent_reconfigure(&rt_save, &c);
-        if let Err(e) = c.save() {
-            ai_push(&app, 2, format!("保存配置失败: {}", e));
-        }
+        let ok_msg = format!("已保存「{}」并设为当前使用模型。", c.profiles[i as usize].name);
+        ai_report_save(&app, c.save(), &ok_msg);
         ai_sync_ui(&app, &c);
     });
 
@@ -10104,16 +10580,22 @@ let done = match range {
         let mut c = cfg_del.borrow_mut();
         app.set_ai_save_status("".into());
         if idx < 0 || (idx as usize) >= c.profiles.len() { return; }
-        c.profiles.remove(idx as usize);
-        if c.active == idx {
-            c.active = -1;
+        let was_active = c.active == idx;
+        let del_name = c.profiles.remove(idx as usize).name;
+        if was_active {
+            c.active = if c.profiles.is_empty() { -1 } else { 0 };
         } else if c.active > idx {
             c.active -= 1;
         }
         agent_reconfigure(&rt_del, &c);
-        if let Err(e) = c.save() {
-            ai_push(&app, 2, format!("保存配置失败: {}", e));
-        }
+        let ok_msg = if !was_active {
+            format!("已删除「{}」。", del_name)
+        } else if let Some(p) = c.profiles.first() {
+            format!("已删除「{}」,已切换为「{}」。", del_name, p.name)
+        } else {
+            format!("已删除「{}」。当前没有可用模型,请新建一个。", del_name)
+        };
+        ai_report_save(&app, c.save(), &ok_msg);
         ai_sync_ui(&app, &c);
     });
 
@@ -10130,6 +10612,28 @@ let done = match range {
             ai_push(&app, 2, format!("保存配置失败: {}", e));
         }
     });
+
+    let cfg_ig = ai_cfg.clone();
+    let rt_ig = agent_runtime_for_cfg.clone();
+    let aw_ig = app_weak.clone();
+    app.on_ai_save_image_gen(move |enabled, kind_in, endpoint, key, model| {
+        let Some(app) = aw_ig.upgrade() else { return };
+        let mut c = cfg_ig.borrow_mut();
+        let kind = if kind_in.trim().is_empty() { "dashscope".to_string() } else { kind_in.trim().to_string() };
+        c.image_gen = ai_config::ImageGen {
+            enabled,
+            kind,
+            endpoint: endpoint.trim().to_string(),
+            key: key.trim().to_string(),
+            model: model.trim().to_string(),
+        };
+        agent_reconfigure(&rt_ig, &c);
+        if let Err(e) = c.save() {
+            ai_push(&app, 2, format!("保存配置失败: {}", e));
+        }
+    });
+
+    app.on_ai_vision_capable(|p, m| ai_config::AiConfig::vision_capable(p, m.as_str()));
 
     // ── 插入图表弹窗 ────────────────────────────────────────────────────────
     let state_chart = state.clone();
