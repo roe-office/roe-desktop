@@ -39,7 +39,7 @@ export component CalcRibbonView inherits Rectangle {
                     spacing: 4px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/table_calculator.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/freeze_panes.svg");
                         label: @tr("冻结窗格");
                         tooltip: @tr("冻结当前单元格上方和左侧的行列（图标占位）");
                         clicked => { root.action("calc.freeze_panes"); }
@@ -52,7 +52,7 @@ export component CalcRibbonView inherits Rectangle {
                             has-icon: true;
                             min-w: 80px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/table_calculator.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/freeze_top_row.svg");
                             label: @tr("冻结首行");
                             tooltip: @tr("始终显示第一行（图标占位）");
                             clicked => { root.action("calc.freeze_top_row"); }
@@ -62,7 +62,7 @@ export component CalcRibbonView inherits Rectangle {
                             has-icon: true;
                             min-w: 80px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/table_calculator.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/freeze_first_col.svg");
                             label: @tr("冻结首列");
                             tooltip: @tr("始终显示第一列（图标占位）");
                             clicked => { root.action("calc.freeze_first_col"); }
@@ -72,7 +72,7 @@ export component CalcRibbonView inherits Rectangle {
                             has-icon: true;
                             min-w: 80px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/table_calculator.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/unfreeze.svg");
                             label: @tr("取消冻结");
                             tooltip: @tr("取消所有冻结（图标占位）");
                             clicked => { root.action("calc.unfreeze"); }
@@ -117,7 +117,7 @@ export component CalcRibbonView inherits Rectangle {
                     spacing: 4px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/zoom_fit.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/zoom_100.svg");
                         label: "100%";
                         tooltip: @tr("恢复100%大小");
                     }
@@ -129,7 +129,7 @@ export component CalcRibbonView inherits Rectangle {
                             has-icon: true;
                             min-w: 68px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/zoom_in.svg");
+                            icon-source: @image-url("../icons/office_mac/common/zoom_in.svg");
                             label: @tr("放大");
                             tooltip: @tr("放大视图");
                         }
@@ -138,7 +138,7 @@ export component CalcRibbonView inherits Rectangle {
                             has-icon: true;
                             min-w: 68px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/zoom_out.svg");
+                            icon-source: @image-url("../icons/office_mac/common/zoom_out.svg");
                             label: @tr("缩小");
                             tooltip: @tr("缩小视图");
                         }

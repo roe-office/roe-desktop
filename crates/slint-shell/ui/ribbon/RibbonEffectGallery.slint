@@ -1,0 +1,90 @@
+import { DropArrow } from "DropArrow.slint";
+// 动画/切换效果样式库：横向显示前 visible-count 格 + 右侧下拉箭头展开完整面板。
+// 选中态只在组件内部保存（selected-index），item-selected 回调暂不接线（接线放在 Impress/Writer 设计全部完成之后）。
+// 展开弹层由 app.slint 根层绘制(request-popup 上报绝对坐标)，本组件只负责主条。
+
+export struct RibbonEffectItem {
+    label: string,
+    icon-source: image,
+}
+
+export component RibbonEffectGallery inherits Rectangle {
+    in property <[RibbonEffectItem]> items: [];
+    in property <int> visible-count: 5;
+    in property <int> popup-cols: 6;
+    in property <int> popup-rows: 1;
+    in-out property <int> selected-index: 0;
+
+    callback item-selected(int);
+    callback request-popup(length, length);
+
+    width: root.visible-count * 52px + (root.items.length > root.visible-count ? 16px : 2px);
+    height: 60px;
+
+    // ── 横向主条 ──
+    HorizontalLayout {
+        x: 0px;
+        y: 2px;
+        height: 56px;
+        spacing: 2px;
+        alignment: start;
+
+        for i in root.visible-count: Rectangle {
+            width: 50px;
+            height: 56px;
+            visible: i < root.items.length;
+            border-radius: 3px;
+            border-width: 1px;
+            border-color: i == root.selected-index ? #2b579a : #d0d0d0;
+            background: i == root.selected-index ? #dde8f8
+                : mainTouch.has-hover ? #ebebeb
+                : #f7f7f7;
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                HorizontalLayout {
+                    alignment: center;
+                    Image {
+                        source: root.items[i].icon-source;
+                        width: 24px;
+                        height: 24px;
+                        image-fit: contain;
+                    }
+                }
+                Text {
+                    text: root.items[i].label;
+                    font-size: 10px;
+                    color: #555555;
+                    horizontal-alignment: center;
+                }
+            }
+
+            mainTouch := TouchArea {
+                clicked => {
+                    root.selected-index = i;
+                    root.item-selected(i);
+                }
+            }
+        }
+    }
+
+    // ── 右侧下拉箭头 ──
+    Rectangle {
+        visible: root.items.length > root.visible-count;
+        x: root.visible-count * 52px + 2px;
+        y: 2px;
+        width: 12px;
+        height: 56px;
+        border-radius: 3px;
+        background: arrowTouch.has-hover ? #ebebeb : transparent;
+        DropArrow {
+            arrow-color: #777777;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+        }
+        arrowTouch := TouchArea {
+            clicked => { root.request-popup(root.absolute-position.x, root.absolute-position.y + root.height + 2px); }
+        }
+    }
+}

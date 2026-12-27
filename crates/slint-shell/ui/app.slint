@@ -2,7 +2,11 @@ import { DropArrow } from "ribbon/DropArrow.slint";
 import { Button } from "std-widgets.slint";
 import { WriterRibbonHome } from "ribbon/WriterRibbonHome.slint";
 import { WriterRibbonInsert } from "ribbon/WriterRibbonInsert.slint";
-import { WriterRibbonDesign } from "ribbon/WriterRibbonDesign.slint";
+import { WriterRibbonDesign, WriterStyleThumb } from "ribbon/WriterRibbonDesign.slint";
+import { ThemeList } from "ribbon/ThemeList.slint";
+import { MasterGallery } from "ribbon/MasterThumb.slint";
+import { WriterStyleCard } from "ribbon/DesignThumbs.slint";
+import { RibbonSegmentedControl } from "ribbon/RibbonSegmentedControl.slint";
 import { WriterRibbonLayout } from "ribbon/WriterRibbonLayout.slint";
 import { WriterRibbonShapeFormat } from "ribbon/WriterRibbonShapeFormat.slint";
 import { WriterRibbonReference } from "ribbon/WriterRibbonReference.slint";
@@ -50,11 +54,14 @@ import { SidebarHost } from "SidebarHost.slint";
 import { CalcRibbonFormula } from "ribbon/CalcRibbonFormula.slint";
 import { CalcRibbonData } from "ribbon/CalcRibbonData.slint";
 import { CalcRibbonView } from "ribbon/CalcRibbonView.slint";
+import { CalcRibbonPageLayout } from "ribbon/CalcRibbonPageLayout.slint";
+import { CalcRibbonReview } from "ribbon/CalcRibbonReview.slint";
 import { CalcRibbonPivotTable } from "ribbon/CalcRibbonPivotTable.slint";
 import { CalcRibbonShapeFormat } from "ribbon/CalcRibbonShapeFormat.slint";
 import { ChartDesignTab } from "ribbon/ChartDesignTab.slint";
 import { RibbonPopoverButton } from "ribbon/RibbonPopoverButton.slint";
-import { RibbonFillMenu } from "ribbon/RibbonFillMenu.slint";
+import { RibbonFillMenu, FillSwatch, ThemeSwatches } from "ribbon/RibbonFillMenu.slint";
+export { FillSwatch, ThemeSwatches }
 import { SheetTabBar } from "ribbon/SheetTabBar.slint";
 import { ImpressRibbonHome } from "ribbon/ImpressRibbonHome.slint";
 import { ImpressRibbonInsert } from "ribbon/ImpressRibbonInsert.slint";
@@ -62,8 +69,10 @@ import { TextEditFrame } from "TextEditFrame.slint";
 import { ImpressImeInput, ImpressCaret } from "ImpressImeInput.slint";
 import { ImpressRibbonAnimation } from "ribbon/ImpressRibbonAnimation.slint";
 import { ImpressRibbonTransition } from "ribbon/ImpressRibbonTransition.slint";
+import { RibbonEffectItem } from "ribbon/RibbonEffectGallery.slint";
 import { ImpressRibbonSlideShow } from "ribbon/ImpressRibbonSlideShow.slint";
 import { ImpressRibbonShapeFormat, ImpressRibbonDesign } from "ribbon/ImpressRibbonShapeFormat.slint";
+import { DesignThumbCard } from "ribbon/DesignThumbs.slint";
 import { ImpressRibbonReview } from "ribbon/ImpressRibbonReview.slint";
 import { ImpressRibbonView } from "ribbon/ImpressRibbonView.slint";
 import { ImpressRibbonMaster } from "ribbon/ImpressRibbonMaster.slint";
@@ -91,6 +100,7 @@ import { ChartInsertDialogV2 } from "ChartInsertDialogV2.slint";
 import { ActivityBar } from "ActivityBar.slint";
 import { AgentView, AgentMessage, AgentConversation, AgentProject } from "AgentView.slint";
 import { PreviewDialog } from "PreviewDialog.slint";
+import { AiStatusPill } from "AiStatusBar.slint";
 
 // 选区高亮矩形（拖拽选区，本次新增）。用具名struct而非匿名struct数组，
 // 保证Slint生成的Rust类型名固定为SelectionRect，避免匿名struct自动命名的不确定性。
@@ -140,12 +150,19 @@ component StartPageTitleBar inherits Rectangle {
     callback maximize-clicked();
     callback close-clicked();
 
+    in property <int> theme-index: 0;
+    property <int> ti: (root.theme-index >= 0 && root.theme-index <= 3) ? root.theme-index : 0;
+    property <bool> dark-bar: root.ti != 0;
+    property <color> bar-solid: root.ti == 1 ? #3F4189 : root.ti == 2 ? #2b2d3a : #8f2f4b;
+    property <color> fg: root.dark-bar ? #ffffff : #3b3e55;
+
     height: 36px;
     background: #f1f1f8;
 
     // 浅色顶栏:Teams 风格淡紫灰渐变 + 底部 1px 分隔线;窗口按钮图标染深色
-    Rectangle { width: parent.width; height: parent.height; background: @linear-gradient(90deg, #efeff6 0%, #f5f5fa 55%, #eef1fb 100%); }
-    Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: #e0e0ec; }
+    Rectangle { visible: root.dark-bar; width: parent.width; height: parent.height; background: root.bar-solid; }
+    Rectangle { visible: !root.dark-bar; width: parent.width; height: parent.height; background: @linear-gradient(90deg, #efeff6 0%, #f5f5fa 55%, #eef1fb 100%); }
+    Rectangle { visible: !root.dark-bar; y: parent.height - 1px; width: parent.width; height: 1px; background: #e0e0ec; }
 
     // 拖拽区（标题栏空白处，排除右侧窗口按钮区）
     TouchArea {
@@ -173,7 +190,7 @@ component StartPageTitleBar inherits Rectangle {
     // 居中标题
     Text {
         text: "roe-office";
-        color: #27273a;
+        color: root.dark-bar ? #ffffff : #27273a;
         font-size: 13px;
         x: (parent.width - self.width) / 2;
         vertical-alignment: center;
@@ -191,16 +208,16 @@ component StartPageTitleBar inherits Rectangle {
             width: 46px; height: 36px;
             clicked => { root.minimize-clicked(); }
             Rectangle {
-                background: min-btn.has-hover ? #dcdcea : transparent;
-                Image { source: @image-url("icons/fluent/win_minimize.svg"); width: 16px; height: 16px; colorize: #3b3e55; }
+                background: min-btn.has-hover ? (root.dark-bar ? #ffffff30 : #dcdcea) : transparent;
+                Image { source: @image-url("icons/fluent/win_minimize.svg"); width: 16px; height: 16px; colorize: root.fg; }
             }
         }
         max-btn := TouchArea {
             width: 46px; height: 36px;
             clicked => { root.maximize-clicked(); }
             Rectangle {
-                background: max-btn.has-hover ? #dcdcea : transparent;
-                Image { source: @image-url("icons/fluent/win_maximize.svg"); width: 16px; height: 16px; colorize: #3b3e55; }
+                background: max-btn.has-hover ? (root.dark-bar ? #ffffff30 : #dcdcea) : transparent;
+                Image { source: @image-url("icons/fluent/win_maximize.svg"); width: 16px; height: 16px; colorize: root.fg; }
             }
         }
         close-btn := TouchArea {
@@ -208,7 +225,7 @@ component StartPageTitleBar inherits Rectangle {
             clicked => { root.close-clicked(); }
             Rectangle {
                 background: close-btn.has-hover ? #c42b1c : transparent;
-                Image { source: @image-url("icons/fluent/win_close.svg"); width: 16px; height: 16px; colorize: close-btn.has-hover ? white : #3b3e55; }
+                Image { source: @image-url("icons/fluent/win_close.svg"); width: 16px; height: 16px; colorize: close-btn.has-hover ? white : root.fg; }
             }
         }
     }
@@ -219,6 +236,18 @@ component TitleBar inherits Rectangle {
     in property <bool> auto-save-on: true;
     in property <string> file-name: "";
     in property <bool> settings-mode: false;
+    in property <int> theme-index: 0;
+    in property <int> settings-nav: 0;
+    callback back-clicked();
+    // Agent 模式顶栏控件状态(由 app 根持有,与 AgentView 共用)
+    in-out property <bool> sidebar-collapsed: false;
+    in-out property <bool> model-dropdown-open: false;
+    in property <bool> ai-configured: false;
+    in property <[string]> ai-profile-names: [];
+    in property <int> ai-active-profile: -1;
+    in property <[AgentConversation]> agent-history: [];
+    in property <string> agent-active-id: "";
+    callback agent-open-settings();
 
     callback drag-started(length, length);
     callback drag-moved(length, length);
@@ -244,13 +273,18 @@ component TitleBar inherits Rectangle {
     height: 36px;
 
     property <bool> light-mode: root.doc-type == "agent" || root.settings-mode;
+    property <int> ti: (root.theme-index >= 0 && root.theme-index <= 3) ? root.theme-index : 0;
+    property <bool> dark-bar: root.light-mode && root.ti != 0;
+    property <color> bar-solid: root.ti == 1 ? #3F4189 : root.ti == 2 ? #2b2d3a : #8f2f4b;
+    property <color> fg: root.dark-bar ? #ffffff : #3b3e55;
+    property <bool> agent-mode: root.doc-type == "agent" && !root.settings-mode;
 
     background: root.light-mode ? #f1f1f8 : root.doc-type == "calc" ? #217346 : root.doc-type == "impress" ? #c43e1b : #2b579a;
 
     function accent-light() -> color {
         return root.doc-type == "calc" ? #32ae6a
             : root.doc-type == "impress" ? #e66746
-            : root.doc-type == "agent" ? #dcdcea
+            : root.doc-type == "agent" ? (root.dark-bar ? #ffffff30 : #dcdcea)
             : #467bcb;
     }
     function divider-color() -> color {
@@ -258,8 +292,9 @@ component TitleBar inherits Rectangle {
     }
 
     // 浅色模式(Agent/设置):淡紫灰渐变底 + 底部分隔线
-    Rectangle { visible: root.light-mode; width: parent.width; height: parent.height; background: @linear-gradient(90deg, #efeff6 0%, #f5f5fa 55%, #eef1fb 100%); }
-    Rectangle { visible: root.light-mode; y: parent.height - 1px; width: parent.width; height: 1px; background: #e0e0ec; }
+    Rectangle { visible: root.dark-bar; width: parent.width; height: parent.height; background: root.bar-solid; }
+    Rectangle { visible: root.light-mode && !root.dark-bar; width: parent.width; height: parent.height; background: @linear-gradient(90deg, #efeff6 0%, #f5f5fa 55%, #eef1fb 100%); }
+    Rectangle { visible: root.light-mode && !root.dark-bar; y: parent.height - 1px; width: parent.width; height: 1px; background: #e0e0ec; }
 
     // 拖拽区（标题栏空白处，排除右侧按钮区）
     drag-area := TouchArea {
@@ -312,11 +347,12 @@ component TitleBar inherits Rectangle {
                 }
                 Image {
                     source: root.auto-save-on
-                        ? @image-url("icons/fluent/toggle_right.svg")
-                        : @image-url("icons/fluent/toggle_left.svg");
+                        ? @image-url("icons/office_mono/mono/autosave_on.svg")
+                        : @image-url("icons/office_mono/mono/autosave_off.svg");
                     width: 32px;
                     height: 20px;
                     image-fit: contain;
+                    colorize: root.light-mode ? root.fg : white;
                 }
             }
         }
@@ -392,13 +428,118 @@ component TitleBar inherits Rectangle {
         }
     }
 
+    // ── Agent 顶栏控件:侧栏折叠按钮 + 模型胶囊(原 AgentView 第二行工具条搬来)──
+    // ── 设置页顶栏:返回按钮 ──
+    if root.settings-mode : Rectangle {
+        x: 8px; y: 0px;
+        width: 72px; height: root.height;
+        settings-back-ta := TouchArea {
+            clicked => { root.back-clicked(); }
+            Rectangle {
+                y: 6px; width: 64px; height: 24px;
+                border-radius: 4px;
+                background: settings-back-ta.has-hover ? root.accent-light() : transparent;
+                HorizontalLayout {
+                    alignment: center; spacing: 4px;
+                    Text { text: "‹"; color: root.fg; font-size: 16px; vertical-alignment: center; }
+                    Text { text: @tr("返回"); color: root.fg; font-size: 12px; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+    // ── Agent 顶栏:首页按钮(最左) ──
+    if root.agent-mode : Rectangle {
+        x: 8px; y: 0px;
+        width: 32px; height: root.height;
+        home-ta := TouchArea {
+            clicked => { root.model-dropdown-open = false; root.home-clicked(); }
+            Rectangle {
+                x: 2px; y: 6px;
+                width: 28px; height: 24px;
+                border-radius: 4px;
+                background: home-ta.has-hover ? root.accent-light() : transparent;
+                Image {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    source: @image-url("icons/fluent/home.svg");
+                    width: 16px; height: 16px;
+                    colorize: root.dark-bar ? #ffffff : (home-ta.has-hover ? #3F4189 : #6b7280);
+                }
+            }
+        }
+    }
+    if root.agent-mode : Rectangle {
+        x: 40px; y: 0px;
+        width: 32px; height: root.height;
+        collapse-ta := TouchArea {
+            clicked => { root.sidebar-collapsed = !root.sidebar-collapsed; }
+            Rectangle {
+                x: 2px; y: 6px;
+                width: 28px; height: 24px;
+                border-radius: 4px;
+                background: collapse-ta.has-hover ? root.accent-light() : transparent;
+                Image {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    source: @image-url("icons/fluent/sidebar_toggle.svg");
+                    width: 16px; height: 16px;
+                    colorize: root.dark-bar ? (root.sidebar-collapsed ? #ffffff90 : #ffffff) : (root.sidebar-collapsed ? #9ca3af : #3F4189);
+                }
+            }
+        }
+    }
+    if root.agent-mode : AiStatusPill {
+        x: root.width - 138px - 8px - self.width;
+        y: 0px;
+        height: root.height;
+        configured: root.ai-configured;
+        profile-names: root.ai-profile-names;
+        active-profile: root.ai-active-profile;
+        dark: root.dark-bar;
+        toggle-list => { root.model-dropdown-open = !root.model-dropdown-open; }
+        open-settings => { root.model-dropdown-open = false; root.agent-open-settings(); }
+    }
+
+    // ── Agent 顶栏:居中对话标题胶囊 ──
+    if root.agent-mode : Rectangle {
+        width: max(120px, min(360px, root.width - 600px));
+        height: 24px;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: 6px;
+        background: root.dark-bar ? #ffffff26 : #e6e6f2;
+        clip: true;
+        Text {
+            width: parent.width - 20px; x: 10px;
+            height: parent.height;
+            text: @tr("新对话");
+            color: root.dark-bar ? #ffffffb0 : #6b7280; font-size: 12px;
+            horizontal-alignment: center; vertical-alignment: center;
+            overflow: elide;
+        }
+        for c in root.agent-history : Rectangle {
+            visible: c.id == root.agent-active-id;
+            width: parent.width; height: parent.height;
+            background: root.dark-bar ? root.bar-solid : #e6e6f2;
+            Rectangle { visible: root.dark-bar; width: parent.width; height: parent.height; background: #ffffff26; }
+            Text {
+                width: parent.width - 20px; x: 10px;
+                height: parent.height;
+                text: c.title;
+                color: root.dark-bar ? #ffffff : #27273a; font-size: 12px;
+                horizontal-alignment: center; vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+
     // 居中标题
     Text {
-        text: root.settings-mode ? @tr("设置") : (root.file-name != "" && root.doc-type != "agent") ? root.file-name : root.doc-type == "calc" ? "office-calc-rs"
+        text: root.settings-mode ? (root.settings-nav == 1 ? @tr("设置 · AI 配置") : @tr("设置 · 常用")) : (root.file-name != "" && root.doc-type != "agent") ? root.file-name : root.doc-type == "calc" ? "office-calc-rs"
             : root.doc-type == "impress" ? "office-impress-rs"
-            : root.doc-type == "agent" ? @tr("AI Agent - 对话1")
+            : root.doc-type == "agent" ? ""
             : "office-writer-rs";
-        color: root.light-mode ? #27273a : white;
+        color: (root.light-mode && !root.dark-bar) ? #27273a : white;
         font-size: 13px;
         x: (parent.width - self.width) / 2;
         vertical-alignment: center;
@@ -419,7 +560,7 @@ component TitleBar inherits Rectangle {
             HorizontalLayout {
                 alignment: center;
                 spacing: 4px;
-                Image { source: @image-url("icons/lucide/sparkle.svg"); colorize: white; width: 14px; height: 14px; y: (parent.height - self.height) / 2; }
+                Image { source: @image-url("icons/office_mono/mono/ai_sparkle.svg"); colorize: white; width: 14px; height: 14px; y: (parent.height - self.height) / 2; }
                 Text { text: "AI"; color: white; font-size: 12px; font-weight: 600; vertical-alignment: center; }
             }
         }
@@ -437,7 +578,7 @@ component TitleBar inherits Rectangle {
             clicked => { root.minimize-clicked(); }
             Rectangle {
                 background: min-btn.has-hover ? root.accent-light() : transparent;
-                Image { source: @image-url("icons/fluent/win_minimize.svg"); width: 16px; height: 16px; colorize: root.light-mode ? #3b3e55 : transparent; }
+                Image { source: @image-url("icons/fluent/win_minimize.svg"); width: 16px; height: 16px; colorize: root.light-mode ? root.fg : transparent; }
             }
         }
         max-btn := TouchArea {
@@ -445,7 +586,7 @@ component TitleBar inherits Rectangle {
             clicked => { root.maximize-clicked(); }
             Rectangle {
                 background: max-btn.has-hover ? root.accent-light() : transparent;
-                Image { source: @image-url("icons/fluent/win_maximize.svg"); width: 16px; height: 16px; colorize: root.light-mode ? #3b3e55 : transparent; }
+                Image { source: @image-url("icons/fluent/win_maximize.svg"); width: 16px; height: 16px; colorize: root.light-mode ? root.fg : transparent; }
             }
         }
         close-btn := TouchArea {
@@ -453,7 +594,7 @@ component TitleBar inherits Rectangle {
             clicked => { root.close-clicked(); }
             Rectangle {
                 background: close-btn.has-hover ? #c42b1c : transparent;
-                Image { source: @image-url("icons/fluent/win_close.svg"); width: 16px; height: 16px; colorize: close-btn.has-hover ? white : (root.light-mode ? #3b3e55 : transparent); }
+                Image { source: @image-url("icons/fluent/win_close.svg"); width: 16px; height: 16px; colorize: close-btn.has-hover ? white : (root.light-mode ? root.fg : transparent); }
             }
         }
     }
@@ -606,6 +747,8 @@ component WriterImeInput inherits TextInput {
     callback tab-pressed(bool) -> bool;
 }
 
+export struct ColorSchemeItem { id: string, name: string, cat: string, a1: color, a2: color, a3: color, a4: color, a5: color, a6: color }
+export struct FontSchemeItem { id: string, name: string, face: string }
 export struct FontItem { label: string, value: string }
 // Calc 图表覆盖层:x/y/w/h=数据区容器内逻辑px;cx/cy/cw/ch=位图源像素裁剪
 export struct FloatPic { x: length, y: length, w: length, h: length, cx: int, cy: int, cw: int, ch: int }
@@ -660,6 +803,26 @@ export component AppWindow inherits Window {
     // ══════════ Agent 模式数据（假数据阶段，Rust侧填充） ══════════
     in-out property <string> activity-active-item: "home";
     in-out property <bool> agent-sidebar-collapsed: false;
+    in-out property <bool> agent-model-dropdown-open: false;
+    in-out property <int> settings-nav: 0;
+    function do-settings-back() {
+            root.ai-save-misc(root.ai-hf-cache-dir, root.ui-language-index, root.ui-theme-index);
+            if (root.settings-from-agent) {
+                // 从 Agent 页进来的设置:回 Agent
+                root.settings-from-agent = false;
+                root.shell-view = "agent";
+                root.show-start-page = false;
+                root.activity-active-item = "agent";
+            } else if (root.settings-from-doc) {
+                // 从文档里的 AI 面板进来:回到文档(session 与对话流都还在)
+                root.shell-view = "document";
+                root.show-start-page = false;
+            } else {
+                root.show-start-page = true;
+                root.shell-view = "start";
+                root.activity-active-item = "home";
+            }
+    }
     in-out property <bool> agent-projects-expanded: false;
     in property <[AgentConversation]> agent-history: [];
     in property <[AgentProject]> agent-projects: [];
@@ -801,7 +964,7 @@ export component AppWindow inherits Window {
     property <length> border-menu-x: 0px;
     property <length> border-menu-y: 0px;
     // 边框笔色:color-menu-palette 第一行的下标(默认 0 = 黑色)
-    property <int> border-pen-idx: 0;
+    property <int> border-pen-idx: 1; // 新色板第 0 格是 lt1(白),1 才是 dk1(黑)
     property <[{label: string, mode: string, sep: bool}]> border-menu-items: [
         { label: @tr("底部边框"), mode: "bottom", sep: false },
         { label: @tr("顶部边框"), mode: "top", sep: false },
@@ -878,6 +1041,29 @@ export component AppWindow inherits Window {
     property <bool> wstyle-menu-open: false;
     property <length> wstyle-menu-x: 0px;
     property <length> wstyle-menu-y: 0px;
+    // ── Impress 动画效果弹层(只做 UI，暂不接线)──
+    property <bool> anim-menu-open: false;
+    property <length> anim-menu-x: 0px;
+    property <length> anim-menu-y: 0px;
+    property <int> anim-selected: 0;
+    // 0=无 / 1-6=进入 / 7-10=强调 / 11-14=退出
+    property <[RibbonEffectItem]> anim-items: [
+        { label: @tr("无效果"), icon-source: @image-url("icons/motion/none.svg") },
+        { label: @tr("出现"),   icon-source: @image-url("icons/motion/entrance/appear.svg") },
+        { label: @tr("淡入"),   icon-source: @image-url("icons/motion/entrance/fade-in.svg") },
+        { label: @tr("飞入"),   icon-source: @image-url("icons/motion/entrance/fly-in.svg") },
+        { label: @tr("缩放"),   icon-source: @image-url("icons/motion/entrance/zoom-in.svg") },
+        { label: @tr("擦除"),   icon-source: @image-url("icons/motion/entrance/wipe-in.svg") },
+        { label: @tr("劈裂"),   icon-source: @image-url("icons/motion/entrance/split-in.svg") },
+        { label: @tr("脉冲"),   icon-source: @image-url("icons/motion/emphasis/pulse.svg") },
+        { label: @tr("旋转"),   icon-source: @image-url("icons/motion/emphasis/rotate.svg") },
+        { label: @tr("透明度"), icon-source: @image-url("icons/motion/emphasis/opacity.svg") },
+        { label: @tr("变色"),   icon-source: @image-url("icons/motion/emphasis/color-change.svg") },
+        { label: @tr("消失"),   icon-source: @image-url("icons/motion/exit/disappear.svg") },
+        { label: @tr("淡出"),   icon-source: @image-url("icons/motion/exit/fade-out.svg") },
+        { label: @tr("飞出"),   icon-source: @image-url("icons/motion/exit/fly-out.svg") },
+        { label: @tr("缩小"),   icon-source: @image-url("icons/motion/exit/zoom-out.svg") },
+    ];
     property <[string]> wstyle-names: [@tr("正文"), @tr("标题 1"), @tr("标题 2"), @tr("标题 3"), @tr("标题 4"), @tr("标题"), @tr("副标题")];
     property <[string]> list-bullet-labels: [@tr("无"), @tr("●  实心圆"), @tr("○  空心圆"), @tr("■  实心方"), @tr("–  短横线"), @tr("✓  勾选")];
     property <[string]> list-multi-labels: [@tr("无"), "a", "b", "c", "d", "e"];
@@ -893,6 +1079,73 @@ export component AppWindow inherits Window {
     // popup-armed：鼠标至少进入过一次浮层后才启用自动关闭，避免从触发器移向浮层途中被误关
     property <int> popup-hover-count: 0;
     property <bool> popup-armed: false;
+    // ── v440 Impress 设计 Tab 弹层(gallery/colors/fonts/layout/slidesize)──
+    // UNWIRED: 弹层内容全是静态数据(14 配色/5 字体来自 roe theme_presets.rs 的一次性拷贝,会过期),
+    //          点选只改本地选中态,不改文档,也不改 ribbon 上"颜色"小按钮的色块。
+    // UNWIRED: design-master-sel / design-variant-sel 与 ImpressRibbonDesign 双向绑定,只是 UI 选中态。
+    property <string> design-menu-kind: "";
+    property <bool> any-menu-open: (root.design-menu-kind != "" || root.color-menu-kind != "" || root.font-menu-open || root.size-menu-open || root.num-menu-open || root.border-menu-open || root.cf-menu-open || root.df-menu-open || root.stat-menu-open || root.anim-menu-open || root.style-menu-open || root.tstyle-menu-open || root.fn-menu-open || root.list-menu-kind != "" || root.wstyle-menu-open || root.shape-fill-menu-open || root.shape-line-menu-open || root.shape-grad-menu-open || root.shape-pat-menu-open || root.shape-tex-menu-open || root.writer-fill-menu-open || root.writer-line-menu-open || root.writer-pat-menu-open || root.writer-tex-menu-open || root.impress-fill-menu-open || root.impress-line-menu-open || root.impress-grad-menu-open || root.impress-pat-menu-open || root.impress-tex-menu-open || root.impress-bgc-menu-open || root.impress-bgg-menu-open || root.impress-bgp-menu-open || root.impress-bgt-menu-open || root.impress-php-menu-open || root.impress-shape-menu-open || root.calc-shape-menu-open || root.writer-shape-menu-open || root.writer-grad-menu-open || root.chart-kind-menu-open)
+                && root.popup-hover-count <= 0;
+    callback swatches-sync();
+    changed any-menu-open => { root.swatches-sync(); }
+    property <length> design-menu-x: 0px;
+    property <length> design-menu-y: 0px;
+    in-out property <string> design-master-sel: "apple_minimal";
+    in-out property <string> design-variant-sel: "light";
+    in-out property <string> design-color-sel: "";
+    in-out property <string> design-font-sel: "";
+    in-out property <string> writer-color-sel: "cloud_ocean";
+    in-out property <string> writer-font-sel: "modern_sans";
+    in-out property <string> calc-color-sel: "";
+    in-out property <string> calc-font-sel: "";
+    property <string> cur-color-sel: root.doc-type == "impress" ? root.design-color-sel : root.writer-color-sel;
+    property <string> cur-font-sel: root.doc-type == "impress" ? root.design-font-sel : root.writer-font-sel;
+    property <int> design-layout-sel: 0;
+    property <int> design-bg-seg: 0;
+    // ── v441 Writer 设计 Tab ──
+    // UNWIRED: 以下三项只是 UI 选中态,不改文档;Writer 的颜色/字体(writer-*-sel)同样未接线。
+    in-out property <string> writer-style-set-sel: "modern_notion";
+    property <string> design-spacing-sel: "default";
+    property <string> design-pagecolor-sel: "white";
+    // UNWIRED: 样式集数据写死 6 套占位(后续由 Gemini 设计更多,最终应来自后端),ribbon 与展开弹层共用这一份。
+    property <[WriterStyleThumb]> writer-style-sets: [
+        { id: "modern_notion", title: "Notion" },
+        { id: "consult_report", title: "咨询报告" },
+        { id: "tech_spec", title: "技术白皮书" },
+        { id: "editorial_essay", title: "人文长文" },
+        { id: "minimal_memo", title: "备忘录" },
+        { id: "executive_brief", title: "简报" },
+    ];
+    // UNWIRED: 数值取规范 §9.4(与 v3 稿预览用的 lh 不同,以规范为准),静态数据。
+    property <[{id: string, name: string, desc: string}]> design-spacings: [
+        { id: "none", name: "无段落间距", desc: "1.0× · 段后 0pt" },
+        { id: "compact", name: "紧凑", desc: "1.15× · 段后 4pt" },
+        { id: "default", name: "默认", desc: "1.35× · 段后 8pt" },
+        { id: "relaxed", name: "宽松", desc: "1.5× · 段后 10pt" },
+        { id: "double", name: "双倍", desc: "2.0× · 段后 12pt" },
+    ];
+    // UNWIRED: 色块写死(白/暖纸/夜间),不跟随配色方案的 lt2 / dk2。
+    property <[{id: string, name: string, sw: color}]> design-pagecolors: [
+        { id: "white", name: "纯白(默认)", sw: #ffffff },
+        { id: "tint", name: "护眼暖纸(跟随 lt2)", sw: #f1f5f9 },
+        { id: "dark", name: "深色夜间(跟随 dk2)", sw: #111827 },
+    ];
+    property <[color]> design-demo-accents: [#2563eb, #0ea5e9, #10b981, #f59e0b, #8b5cf6, #ec4899];
+    property <[{id: string, name: string}]> design-masters-all: [
+        { id: "apple_minimal", name: "极简" }, { id: "notion_block", name: "文档" },
+        { id: "bento_grid", name: "Bento" }, { id: "modern_flat", name: "扁平" },
+        { id: "consult_grid", name: "咨询" }, { id: "left_pillar", name: "左柱" },
+        { id: "linear_tech", name: "斜切" }, { id: "editorial_frame", name: "画框" },
+    ];
+    in property <[ColorSchemeItem]> design-color-schemes; // 启动时由内核预设填充
+    in property <[FontSchemeItem]> design-font-schemes; // 启动时由内核预设填充
+    property <[{name: string, hero: bool}]> design-layouts: [
+        { name: "01 封面页 Title", hero: true }, { name: "02 章节过渡 Section", hero: true },
+        { name: "03 单栏正文 TitleContent", hero: false }, { name: "04 双栏对比 TwoColumn", hero: false },
+        { name: "05 三指标卡 ThreeKPI", hero: false }, { name: "06 图表结论 ChartInsight", hero: false },
+        { name: "07 金句数字 BigNumber", hero: false }, { name: "08 图文混排 ImageText", hero: false },
+        { name: "09 致谢结尾 Closing", hero: true }, { name: "10 空白画布 Blank", hero: false },
+    ];
     function popup-hover-changed(h: bool) {
         if (h) {
             root.popup-armed = true;
@@ -901,16 +1154,7 @@ export component AppWindow inherits Window {
             root.popup-hover-count -= 1;
         }
     }
-    property <[{hex: string, c: color}]> color-menu-palette: [
-        { hex: "#000000", c: #000000 }, { hex: "#7f7f7f", c: #7f7f7f }, { hex: "#c00000", c: #c00000 }, { hex: "#ff0000", c: #ff0000 }, { hex: "#ffc000", c: #ffc000 },
-        { hex: "#ffff00", c: #ffff00 }, { hex: "#92d050", c: #92d050 }, { hex: "#00b050", c: #00b050 }, { hex: "#00b0f0", c: #00b0f0 }, { hex: "#0070c0", c: #0070c0 },
-        { hex: "#ffffff", c: #ffffff }, { hex: "#d9d9d9", c: #d9d9d9 }, { hex: "#f4cccc", c: #f4cccc }, { hex: "#f8cbad", c: #f8cbad }, { hex: "#fff2cc", c: #fff2cc },
-        { hex: "#ffffcc", c: #ffffcc }, { hex: "#e2efda", c: #e2efda }, { hex: "#c6efce", c: #c6efce }, { hex: "#ddebf7", c: #ddebf7 }, { hex: "#dae3f3", c: #dae3f3 },
-        { hex: "#bfbfbf", c: #bfbfbf }, { hex: "#a6a6a6", c: #a6a6a6 }, { hex: "#e06666", c: #e06666 }, { hex: "#f4b183", c: #f4b183 }, { hex: "#ffd966", c: #ffd966 },
-        { hex: "#ffe699", c: #ffe699 }, { hex: "#a9d18e", c: #a9d18e }, { hex: "#70ad47", c: #70ad47 }, { hex: "#9dc3e6", c: #9dc3e6 }, { hex: "#8faadc", c: #8faadc },
-        { hex: "#404040", c: #404040 }, { hex: "#595959", c: #595959 }, { hex: "#990000", c: #990000 }, { hex: "#c55a11", c: #c55a11 }, { hex: "#bf9000", c: #bf9000 },
-        { hex: "#7f6000", c: #7f6000 }, { hex: "#548235", c: #548235 }, { hex: "#375623", c: #375623 }, { hex: "#2f5597", c: #2f5597 }, { hex: "#002060", c: #002060 },
-    ];
+    property <[FillSwatch]> color-menu-palette: ThemeSwatches.palette;
     in-out property <string> active-impress-tab: "home";
     in-out property <bool> impress-master-mode: false;
     in-out property <[image]> impress-master-thumbs: [];
@@ -1082,6 +1326,14 @@ export component AppWindow inherits Window {
     callback writer-shape-style(string);
     callback writer-shape-image-fill();
     callback impress-style(string);
+    callback impress-theme-apply(string, string);
+    callback writer-theme-apply(string, string);
+    callback writer-style-set-apply(string);
+    writer-style-set-apply(s) => { root.ribbon-action("writer.styleset:" + s); }
+    writer-theme-apply(c, f) => { root.ribbon-action("writer.theme:" + c + "," + f); }
+    callback impress-variant-apply(string);
+    callback impress-master-decor-apply(string);
+    callback impress-theme-sync();
     callback impress-bg-image();
     callback impress-shape-image-fill();
     in-out property <bool> impress-table-menu-open: false;
@@ -1096,6 +1348,13 @@ export component AppWindow inherits Window {
     in-out property <bool> impress-text-selecting: false;
     callback impress-text-drag(float, float);
     changed writer-obj-sel => { root.writer-obj-sel-changed(root.writer-obj-sel); }
+    // 打开颜色/字体弹层时按文档真实主题刷新高亮(覆盖打开文件、撤销、重做)
+    changed active-impress-tab => {
+        if (root.doc-type == "impress" && root.active-impress-tab == "design") { root.impress-theme-sync(); }
+    }
+    changed design-menu-kind => {
+        if (root.doc-type == "impress" && (root.design-menu-kind == "colors" || root.design-menu-kind == "fonts")) { root.impress-theme-sync(); }
+    }
     // v304: 鼠标按下时是否按着Shift（Shift+点击扩选用）
     in-out property <bool> writer-shift-down: false;
     callback writer-drag-start(float, float);
@@ -1547,6 +1806,7 @@ export component AppWindow inherits Window {
     in-out property <string> ai-ig-key: "";
     in-out property <string> ai-ig-model: "";
     in-out property <bool> settings-from-doc: false;
+    in-out property <bool> settings-from-agent: false;
     in-out property <[string]> ai-profile-names;
     in-out property <[bool]> ai-profile-vision;
     in-out property <int> ui-language-index: 0;
@@ -1930,6 +2190,7 @@ export component AppWindow inherits Window {
 
     VerticalLayout {
         if root.show-start-page : StartPageTitleBar {
+            theme-index: root.ui-theme-index;
             drag-started(x, y) => { root.window-drag-started(x, y); }
             drag-moved(dx, dy) => { root.window-drag-moved(dx, dy); }
             double-clicked => { root.window-double-clicked(); }
@@ -1941,6 +2202,17 @@ export component AppWindow inherits Window {
             ai-panel-visible <=> root.ai-panel-visible;
             doc-type: (root.shell-view == "agent" || root.shell-view == "settings") ? "agent" : root.doc-type;
             settings-mode: root.shell-view == "settings";
+            theme-index: root.ui-theme-index;
+            settings-nav: root.settings-nav;
+            back-clicked => { root.do-settings-back(); }
+            sidebar-collapsed <=> root.agent-sidebar-collapsed;
+            model-dropdown-open <=> root.agent-model-dropdown-open;
+            ai-configured: root.ai-configured;
+            ai-profile-names: root.ai-profile-names;
+            ai-active-profile: root.ai-active-profile;
+            agent-open-settings => { root.ai-open-settings(); root.settings-from-doc = false; root.settings-from-agent = true; }
+            agent-history: root.agent-history;
+            agent-active-id: root.agent-active-id;
             file-name: root.doc-file-name;
             auto-save-on: root.auto-save-on;
             drag-started(x, y) => { root.window-drag-started(x, y); }
@@ -1975,6 +2247,7 @@ export component AppWindow inherits Window {
                     root.show-start-page = false;
                 } else if (item == "settings") {
                     root.settings-from-doc = false;
+                    root.settings-from-agent = false;
                     root.shell-view = "settings";
                     root.show-start-page = false;
                 }
@@ -2077,7 +2350,7 @@ export component AppWindow inherits Window {
                         alignment: start;
 
                         // 9个普通tab：开始/插入/绘图/页面布局/公式/数据/审阅/视图/告诉我
-                        for tab-label[idx] in [{ key: "home", name: @tr("开始") }, { key: "insert", name: @tr("插入") }, { key: "draw", name: @tr("绘图") }, { key: "layout", name: @tr("页面布局") }, { key: "formula", name: @tr("公式") }, { key: "data", name: @tr("数据") }, { key: "review", name: @tr("审阅") }, { key: "view", name: @tr("视图") }, { key: "tellme", name: @tr("告诉我") }] :
+                        for tab-label[idx] in [{ key: "home", name: @tr("开始") }, { key: "insert", name: @tr("插入") }, { key: "draw", name: @tr("绘图") }, { key: "layout", name: @tr("页面布局") }, { key: "formula", name: @tr("公式") }, { key: "data", name: @tr("数据") }, { key: "review", name: @tr("审阅") }, { key: "view", name: @tr("视图") }] :
                         calc-tab-btn := TouchArea {
                             width: calc-tab-label.width + 16px;
                             height: root.tabbar-height();
@@ -2213,7 +2486,7 @@ export component AppWindow inherits Window {
                         spacing: 0px;
                         alignment: start;
 
-                        for tab-label[idx] in [{ key: "master", name: @tr("幻灯片母版") }, { key: "home", name: @tr("开始") }, { key: "insert", name: @tr("插入") }, { key: "animation", name: @tr("动画") }, { key: "transition", name: @tr("切换") }, { key: "slideshow", name: @tr("幻灯片放映") }, { key: "review", name: @tr("审阅") }, { key: "view", name: @tr("视图") }, { key: "design", name: @tr("设计") }, { key: "shape", name: @tr("形状格式") }, { key: "chart", name: @tr("图表设计") }] :
+                        for tab-label[idx] in [{ key: "master", name: @tr("幻灯片母版") }, { key: "home", name: @tr("开始") }, { key: "insert", name: @tr("插入") }, { key: "design", name: @tr("设计") }, { key: "transition", name: @tr("切换") }, { key: "animation", name: @tr("动画") }, { key: "slideshow", name: @tr("幻灯片放映") }, { key: "review", name: @tr("审阅") }, { key: "view", name: @tr("视图") }, { key: "shape", name: @tr("形状格式") }, { key: "chart", name: @tr("图表设计") }] :
                         impress-tab-btn := TouchArea {
                             visible: !(root.impress-master-mode ? (tab-label.key != "master" && !(tab-label.key == "shape" && root.impress-sel-id >= 0 && !root.impress-sel-no-shape-format)) : (tab-label.key == "master" || (tab-label.key == "shape" && (root.impress-sel-id < 0 || root.impress-sel-no-shape-format)) || (tab-label.key == "chart" && !root.impress-sel-is-chart)));
                             width: (root.impress-master-mode ? (tab-label.key != "master" && !(tab-label.key == "shape" && root.impress-sel-id >= 0 && !root.impress-sel-no-shape-format)) : (tab-label.key == "master" || (tab-label.key == "shape" && (root.impress-sel-id < 0 || root.impress-sel-no-shape-format)) || (tab-label.key == "chart" && !root.impress-sel-is-chart))) ? 0px : impress-tab-label.width + 16px;
@@ -2386,7 +2659,7 @@ export component AppWindow inherits Window {
                             if (root.writer-shape-menu-open) { root.impress-shape-menu-prepare(); }
                         }
                     }
-                    if root.active-ribbon-tab == "design": WriterRibbonDesign { width: parent.width; }
+                    if root.active-ribbon-tab == "design": WriterRibbonDesign { width: parent.width; active-style-set <=> root.writer-style-set-sel; style-sets: root.writer-style-sets; apply-style-set(s) => { root.writer-style-set-apply(s); } open-menu: root.design-menu-kind; request-menu(k, x, y) => { root.popup-hover-count = 0; root.popup-armed = false; root.design-menu-x = x; root.design-menu-y = y; root.design-menu-kind = ((k == "themes" || k == "colors" || k == "fonts" || k == "spacing" || k == "pagecolor" || k == "stylesets") && root.design-menu-kind != k) ? k : ""; } }
                     if root.active-ribbon-tab == "layout": WriterRibbonLayout { width: parent.width; action(cmd) => { root.ribbon-action(cmd); } }
                     if root.active-ribbon-tab == "reference": WriterRibbonReference { width: parent.width; action(c) => { root.ribbon-action(c); } }
                     if root.active-ribbon-tab == "mail": WriterRibbonMail { width: parent.width; }
@@ -2703,6 +2976,8 @@ export component AppWindow inherits Window {
                         }
                     }
                     if root.active-calc-tab == "view": CalcRibbonView { width: parent.width; gridlines-on <=> root.calc-gridlines-on; action(cmd) => { root.ribbon-action(cmd); } }
+                    if root.active-calc-tab == "layout": CalcRibbonPageLayout { width: parent.width; open-menu: root.design-menu-kind; request-menu(k, x, y) => { root.popup-hover-count = 0; root.popup-armed = false; root.design-menu-x = x; root.design-menu-y = y; root.design-menu-kind = root.design-menu-kind == k ? "" : k; } gridlines-on <=> root.calc-gridlines-on; action(cmd) => { root.ribbon-action(cmd); } }
+                    if root.active-calc-tab == "review": CalcRibbonReview { width: parent.width; }
                     if root.active-calc-tab == "pivot": CalcRibbonPivotTable {
                         width: parent.width;
                         subtotal-row-on: root.pivot-subtotal-row-on;
@@ -2962,10 +3237,20 @@ export component AppWindow inherits Window {
                             if (root.impress-shape-menu-open) { root.impress-shape-menu-prepare(); }
                         }
                     }
-                    if root.active-impress-tab == "animation": ImpressRibbonAnimation { width: parent.width; }
+                    if root.active-impress-tab == "animation": ImpressRibbonAnimation {
+                        width: parent.width;
+                        items: root.anim-items;
+                        selected-index <=> root.anim-selected;
+                        request-popup(x, y) => {
+                            root.popup-hover-count = 0; root.popup-armed = false;
+                            root.anim-menu-x = x;
+                            root.anim-menu-y = y;
+                            root.anim-menu-open = !root.anim-menu-open;
+                        }
+                    }
                     if root.active-impress-tab == "transition": ImpressRibbonTransition { width: parent.width; }
                     if root.active-impress-tab == "slideshow": ImpressRibbonSlideShow { width: parent.width; play-from-start() => { root.impress-show-start(false); } play-from-current() => { root.impress-show-start(true); } slide-hidden: root.impress-hidden-slides[root.impress-current-slide - 1]; hide-slide-clicked() => { root.impress-slide-toggle-hidden(root.impress-current-slide - 1); } }
-                    if root.active-impress-tab == "design": ImpressRibbonDesign { width: parent.width; open-menu: root.impress-bgc-menu-open ? "bgc" : root.impress-bgg-menu-open ? "bgg" : root.impress-bgp-menu-open ? "bgp" : root.impress-bgt-menu-open ? "bgt" : ""; apply(s) => { root.impress-style(s); } pick-image() => { root.impress-bg-image(); } request-menu(k, x, y) => { root.popup-hover-count = 0; root.popup-armed = false; if ((k == "bgc" && root.impress-bgc-menu-open) || (k == "bgg" && root.impress-bgg-menu-open) || (k == "bgp" && root.impress-bgp-menu-open) || (k == "bgt" && root.impress-bgt-menu-open)) { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; } else { root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; if (k == "bgc") { root.impress-bgc-menu-x = x; root.impress-bgc-menu-y = y; root.impress-bgc-menu-open = true; } if (k == "bgg") { root.impress-bgg-menu-x = x; root.impress-bgg-menu-y = y; root.impress-bgg-menu-open = true; } if (k == "bgp") { root.impress-bgp-menu-x = x; root.impress-bgp-menu-y = y; root.impress-bgp-menu-open = true; } if (k == "bgt") { root.impress-bgt-menu-x = x; root.impress-bgt-menu-y = y; root.impress-bgt-menu-open = true; } } } }
+                    if root.active-impress-tab == "design": ImpressRibbonDesign { sync => { root.swatches-sync(); } width: parent.width; active-master <=> root.design-master-sel; active-variant <=> root.design-variant-sel; apply-variant(v) => { root.impress-variant-apply(v); } apply-master(m) => { root.impress-master-decor-apply(m); } open-menu: root.design-menu-kind; request-menu(k, x, y) => { root.popup-hover-count = 0; root.popup-armed = false; root.design-menu-x = x; root.design-menu-y = y; root.impress-bgc-menu-open = false; root.impress-bgg-menu-open = false; root.impress-bgp-menu-open = false; root.impress-bgt-menu-open = false; root.design-menu-kind = ((k == "gallery" || k == "colors" || k == "fonts" || k == "layout" || k == "slidesize" || k == "bg") && root.design-menu-kind != k) ? k : ""; } }
                     if root.active-impress-tab == "shape": ImpressRibbonShapeFormat { width: parent.width; pick-shape-image() => { root.impress-shape-image-fill(); } tex-menu-open: root.impress-tex-menu-open; fill-menu-open: root.impress-fill-menu-open; line-menu-open: root.impress-line-menu-open; grad-menu-open: root.impress-grad-menu-open; pat-menu-open: root.impress-pat-menu-open; request-fill-menu(x, y) => { if (root.impress-fill-menu-open) { root.impress-fill-menu-open = false; } else { root.impress-tex-menu-open = false; root.impress-fill-menu-x = x; root.impress-fill-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-fill-menu-open = true; root.impress-line-menu-open = false; root.impress-grad-menu-open = false; root.impress-pat-menu-open = false; } } request-line-menu(x, y) => { if (root.impress-line-menu-open) { root.impress-line-menu-open = false; } else { root.impress-tex-menu-open = false; root.impress-line-menu-x = x; root.impress-line-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-line-menu-open = true; root.impress-fill-menu-open = false; root.impress-grad-menu-open = false; root.impress-pat-menu-open = false; } } request-grad-menu(x, y) => { if (root.impress-grad-menu-open) { root.impress-grad-menu-open = false; } else { root.impress-tex-menu-open = false; root.impress-grad-menu-x = x; root.impress-grad-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-grad-menu-open = true; root.impress-fill-menu-open = false; root.impress-line-menu-open = false; root.impress-pat-menu-open = false; } } request-tex-menu(x, y) => { if (root.impress-tex-menu-open) { root.impress-tex-menu-open = false; } else { root.impress-tex-menu-x = x; root.impress-tex-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-tex-menu-open = true; root.impress-fill-menu-open = false; root.impress-line-menu-open = false; root.impress-grad-menu-open = false; root.impress-pat-menu-open = false; } } request-pat-menu(x, y) => { if (root.impress-pat-menu-open) { root.impress-pat-menu-open = false; } else { root.impress-tex-menu-open = false; root.impress-pat-menu-x = x; root.impress-pat-menu-y = y; root.popup-hover-count = 0; root.popup-armed = false; root.impress-pat-menu-open = true; root.impress-fill-menu-open = false; root.impress-line-menu-open = false; root.impress-grad-menu-open = false; } } zorder(op) => { root.impress-zorder(op); } apply(s) => { root.impress-style(s); } open-gradient() => { root.impress-grad-target = "shape"; root.impress-grad-visible = true; } open-color(t) => { root.impress-color-target = t; root.impress-color-visible = true; } }
                     if root.active-impress-tab == "chart": ChartDesignTab {
                         accent-color: #c43e1b;
@@ -2999,8 +3284,7 @@ export component AppWindow inherits Window {
         popup-close-timer := Timer {
             // 未进入过浮层：2s 宽限（点开后一直没动也会收起）；进入过浮层后离开：500ms
             interval: root.popup-armed ? 500ms : 2s;
-            running: (root.color-menu-kind != "" || root.font-menu-open || root.size-menu-open || root.num-menu-open || root.border-menu-open || root.cf-menu-open || root.df-menu-open || root.stat-menu-open || root.style-menu-open || root.tstyle-menu-open || root.fn-menu-open || root.list-menu-kind != "" || root.wstyle-menu-open || root.shape-fill-menu-open || root.shape-line-menu-open || root.shape-grad-menu-open || root.shape-pat-menu-open || root.shape-tex-menu-open || root.writer-fill-menu-open || root.writer-line-menu-open || root.writer-pat-menu-open || root.writer-tex-menu-open || root.impress-fill-menu-open || root.impress-line-menu-open || root.impress-grad-menu-open || root.impress-pat-menu-open || root.impress-tex-menu-open || root.impress-bgc-menu-open || root.impress-bgg-menu-open || root.impress-bgp-menu-open || root.impress-bgt-menu-open || root.impress-php-menu-open || root.impress-shape-menu-open || root.calc-shape-menu-open || root.writer-shape-menu-open || root.writer-grad-menu-open || root.chart-kind-menu-open)
-                && root.popup-hover-count <= 0;
+            running: root.any-menu-open;
             triggered => {
                 root.color-menu-kind = "";
                 root.font-menu-open = false;
@@ -3015,6 +3299,7 @@ export component AppWindow inherits Window {
                 root.popup-hover-count = 0;
                 root.popup-armed = false;
                 root.df-menu-open = false;
+                root.anim-menu-open = false;
                 root.stat-menu-open = false;
                 root.shape-fill-menu-open = false;
                 root.shape-line-menu-open = false;
@@ -3040,6 +3325,7 @@ export component AppWindow inherits Window {
                 root.impress-shape-menu-open = false;
                 root.calc-shape-menu-open = false;
                 root.writer-shape-menu-open = false;
+                root.design-menu-kind = "";
             }
         }
         if root.status-message != "" && root.doc-type != "" : Rectangle {
@@ -3572,6 +3858,415 @@ export component AppWindow inherits Window {
                 picked(s) => { root.impress-bgc-menu-open = false; root.impress-style(s); }
             }
         }
+        // ── v440 Impress 设计 Tab 弹层(骨架同动画弹层:z:150、外层 height:0、x 夹取、hover 接 popup-close-timer)──
+        // UNWIRED: 静态数据 + 本地选中态,见 design-menu-kind 处的说明。
+        if root.design-menu-kind != "" : Rectangle {
+            z: 150;
+            height: 0px;
+            width: 100%;
+
+            // 母版画廊(8 套)
+            if root.design-menu-kind == "gallery" : MasterGallery {
+                z: 150;
+                x: min(root.design-menu-x, root.width - 392px) - parent.absolute-position.x;
+                y: root.design-menu-y - parent.absolute-position.y;
+                masters: root.design-masters-all;
+                current: root.design-master-sel;
+                variant: root.design-variant-sel;
+                hover-changed(h) => { root.popup-hover-changed(h); }
+                picked(id) => { root.design-menu-kind = ""; root.design-master-sel = id; root.impress-master-decor-apply(id); }
+            }
+
+            // 颜色:14 套配色长列表
+            Rectangle {
+                visible: root.design-menu-kind == "colors";
+                z: 150;
+                x: min(root.design-menu-x, root.width - 290px) - parent.absolute-position.x;
+                y: root.design-menu-y - parent.absolute-position.y;
+                width: 278px;
+                height: 440px;
+                background: white;
+                border-color: #c8c8c8;
+                border-width: 1px;
+                border-radius: 3px;
+                drop-shadow-blur: 8px;
+                drop-shadow-color: #00000030;
+                TouchArea { changed has-hover => { root.popup-hover-changed(self.has-hover); } }
+                Text { text: @tr("14 套内置配色方案"); font-size: 12px; font-weight: 600; color: #333333; x: 12px; y: 8px; }
+                Flickable {
+                    x: 0px;
+                    y: 30px;
+                    width: parent.width;
+                    height: parent.height - 30px;
+                    viewport-height: root.design-color-schemes.length * 32px + 8px;
+                    for cs[idx] in root.design-color-schemes : Rectangle {
+                        x: 6px;
+                        y: 4px + idx * 32px;
+                        width: 266px;
+                        height: 30px;
+                        border-radius: 4px;
+                        border-width: 1px;
+                        border-color: cs.id == root.cur-color-sel ? #c43e1b : transparent;
+                        background: cs.id == root.cur-color-sel ? #fbeae6 : dcRowTouch.has-hover ? #f3f4f6 : transparent;
+                        Rectangle { x: 8px; y: 8px; width: 12px; height: 13px; background: cs.a1; border-width: 1px; border-color: #00000020; border-radius: 1px; }
+                        Rectangle { x: 22px; y: 8px; width: 12px; height: 13px; background: cs.a2; border-width: 1px; border-color: #00000020; border-radius: 1px; }
+                        Rectangle { x: 36px; y: 8px; width: 12px; height: 13px; background: cs.a3; border-width: 1px; border-color: #00000020; border-radius: 1px; }
+                        Rectangle { x: 50px; y: 8px; width: 12px; height: 13px; background: cs.a4; border-width: 1px; border-color: #00000020; border-radius: 1px; }
+                        Rectangle { x: 64px; y: 8px; width: 12px; height: 13px; background: cs.a5; border-width: 1px; border-color: #00000020; border-radius: 1px; }
+                        Rectangle { x: 78px; y: 8px; width: 12px; height: 13px; background: cs.a6; border-width: 1px; border-color: #00000020; border-radius: 1px; }
+                        Text { x: 98px; y: (parent.height - self.height) / 2; text: cs.name; font-size: 12px; color: #262626; font-weight: cs.id == root.cur-color-sel ? 600 : 400; }
+                        Text { x: parent.width - self.width - 8px; y: (parent.height - self.height) / 2; text: cs.cat; font-size: 10px; color: #9ca3af; }
+                        dcRowTouch := TouchArea {
+                            changed has-hover => { root.popup-hover-changed(self.has-hover); }
+                            clicked => { if (root.doc-type == "impress") { root.impress-theme-apply(cs.id, ""); } else { root.writer-theme-apply(cs.id, ""); } }
+                        }
+                    }
+                }
+            }
+
+            // 字体:5 组
+            Rectangle {
+                visible: root.design-menu-kind == "fonts";
+                z: 150;
+                x: min(root.design-menu-x, root.width - 242px) - parent.absolute-position.x;
+                y: root.design-menu-y - parent.absolute-position.y;
+                width: 230px;
+                height: 192px;
+                background: white;
+                border-color: #c8c8c8;
+                border-width: 1px;
+                border-radius: 3px;
+                drop-shadow-blur: 8px;
+                drop-shadow-color: #00000030;
+                TouchArea { changed has-hover => { root.popup-hover-changed(self.has-hover); } }
+                Text { text: @tr("5 组跨平台字体对"); font-size: 12px; font-weight: 600; color: #333333; x: 12px; y: 8px; }
+                for fs[idx] in root.design-font-schemes : Rectangle {
+                    x: 6px;
+                    y: 32px + idx * 30px;
+                    width: 218px;
+                    height: 28px;
+                    border-radius: 4px;
+                    border-width: 1px;
+                    border-color: fs.id == root.cur-font-sel ? #c43e1b : transparent;
+                    background: fs.id == root.cur-font-sel ? #fbeae6 : dfRowTouch.has-hover ? #f3f4f6 : transparent;
+                    Text { x: 8px; y: (parent.height - self.height) / 2; text: fs.name; font-size: 12px; color: #262626; font-family: fs.face; }
+                    Text { x: parent.width - self.width - 8px; y: (parent.height - self.height) / 2; text: "汉Aa"; font-size: 13px; font-weight: 700; color: #262626; font-family: fs.face; }
+                    dfRowTouch := TouchArea {
+                        changed has-hover => { root.popup-hover-changed(self.has-hover); }
+                        clicked => { if (root.doc-type == "impress") { root.impress-theme-apply("", fs.id); } else { root.writer-theme-apply("", fs.id); } root.design-menu-kind = ""; }
+                    }
+                }
+            }
+
+            if root.design-menu-kind == "themes" : ThemeList {
+                accent: root.doc-type == "calc" ? #217346 : #2b579a;
+                z: 150;
+                x: min(root.design-menu-x, root.width - 300px) - parent.absolute-position.x;
+                y: root.design-menu-y - parent.absolute-position.y;
+                current-color: root.doc-type == "calc" ? root.calc-color-sel : root.cur-color-sel;
+                current-font: root.doc-type == "calc" ? root.calc-font-sel : root.cur-font-sel;
+                hover-changed(h) => { root.popup-hover-changed(h); }
+                picked(c, f) => { root.design-menu-kind = ""; if (root.doc-type == "calc") { root.ribbon-action("calc.theme:" + c + "," + f); } else { root.writer-theme-apply(c, f); } }
+            }
+
+            // 背景:五合一(纯色/渐变/图案/纹理/图片),顶部分段条 + 下方按段切换 RibbonFillMenu
+            // UNWIRED: 图片段的"AI 生成当前页背景图"是灰显占位。旧的四个背景弹层(impress-bg*-menu-*)已无入口,待确认 Rust 侧无引用后删除。
+            Rectangle {
+                visible: root.design-menu-kind == "bg";
+                z: 150;
+                x: min(root.design-menu-x, root.width - 228px) - parent.absolute-position.x;
+                y: root.design-menu-y - parent.absolute-position.y;
+                width: 216px;
+                height: 34px;
+                background: #fdfdfd;
+                border-color: #b8b8b8;
+                border-width: 1px;
+                border-radius: 3px;
+                drop-shadow-blur: 8px;
+                drop-shadow-color: #00000030;
+                TouchArea { changed has-hover => { root.popup-hover-changed(self.has-hover); } }
+                RibbonSegmentedControl {
+                    x: 6px;
+                    y: 6px;
+                    labels: [@tr("纯色"), @tr("渐变"), @tr("图案"), @tr("纹理"), @tr("图片")];
+                    current: root.design-bg-seg;
+                    cell-w: 34px;
+                    accent-color: #c43e1b;
+                    selected(i) => { root.design-bg-seg = i; }
+                    hover-changed(h) => { root.popup-hover-changed(h); }
+                }
+                Rectangle {
+                    x: 180px;
+                    y: 5px;
+                    width: 30px;
+                    height: 24px;
+                    border-radius: 3px;
+                    border-width: 1px;
+                    border-color: #c43e1b;
+                    background: bgResetTouch.has-hover ? #fbeae6 : transparent;
+                    Text { width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; text: @tr("重置"); font-size: 11px; color: #c43e1b; }
+                    bgResetTouch := TouchArea {
+                        changed has-hover => { root.popup-hover-changed(self.has-hover); }
+                        clicked => { root.design-menu-kind = ""; root.impress-style("bg:none"); }
+                    }
+                }
+            }
+            if root.design-menu-kind == "bg" && root.design-bg-seg == 0 : RibbonFillMenu {
+                x: -parent.absolute-position.x;
+                y: -parent.absolute-position.y;
+                width: root.width;
+                height: root.height;
+                px: min(root.design-menu-x, root.width - 228px);
+                py: root.design-menu-y + 33px;
+                accent-color: #c43e1b;
+                hover-changed(h) => { root.popup-hover-changed(h); }
+                prefix: "bg";
+                none-label: @tr("无背景");
+                show-other: true;
+                other() => { root.design-menu-kind = ""; root.impress-color-target = "bg"; root.impress-color-visible = true; }
+                picked(s) => { root.design-menu-kind = ""; root.impress-style(s); }
+            }
+            if root.design-menu-kind == "bg" && root.design-bg-seg == 1 : RibbonFillMenu {
+                x: -parent.absolute-position.x;
+                y: -parent.absolute-position.y;
+                width: root.width;
+                height: root.height;
+                px: min(root.design-menu-x, root.width - 228px);
+                py: root.design-menu-y + 33px;
+                accent-color: #c43e1b;
+                hover-changed(h) => { root.popup-hover-changed(h); }
+                show-colors: false;
+                show-other: false;
+                show-gradients: true;
+                show-custom-grad: true;
+                grad-prefix: "bg";
+                custom-gradient() => { root.design-menu-kind = ""; root.impress-grad-target = "bg"; root.impress-grad-visible = true; }
+                picked(s) => { root.design-menu-kind = ""; root.impress-style(s); }
+            }
+            if root.design-menu-kind == "bg" && root.design-bg-seg == 2 : RibbonFillMenu {
+                x: -parent.absolute-position.x;
+                y: -parent.absolute-position.y;
+                width: root.width;
+                height: root.height;
+                px: min(root.design-menu-x, root.width - 228px);
+                py: root.design-menu-y + 33px;
+                accent-color: #c43e1b;
+                hover-changed(h) => { root.popup-hover-changed(h); }
+                show-colors: false;
+                show-other: false;
+                show-patterns: true;
+                pat-fg: root.impress-pattern-fg-color;
+                pat-bg: root.impress-pattern-bg-color;
+                pattern-picked(name) => { root.design-menu-kind = ""; root.impress-pattern-apply("bg", name, root.impress-pattern-fg-hex, root.impress-pattern-bg-hex); }
+                more-patterns() => { root.design-menu-kind = ""; root.impress-pattern-target = "bg"; root.impress-pattern-visible = true; }
+            }
+            if root.design-menu-kind == "bg" && root.design-bg-seg == 3 : RibbonFillMenu {
+                x: -parent.absolute-position.x;
+                y: -parent.absolute-position.y;
+                width: root.width;
+                height: root.height;
+                px: min(root.design-menu-x, root.width - 228px);
+                py: root.design-menu-y + 33px;
+                accent-color: #c43e1b;
+                hover-changed(h) => { root.popup-hover-changed(h); }
+                show-colors: false;
+                show-other: false;
+                show-textures: true;
+                picked(s) => { root.design-menu-kind = ""; root.impress-style(s); }
+                more-textures() => { root.design-menu-kind = ""; root.impress-texture-target = "bg"; root.impress-texture-visible = true; }
+            }
+            if root.design-menu-kind == "bg" && root.design-bg-seg == 4 : Rectangle {
+                x: min(root.design-menu-x, root.width - 228px) - parent.absolute-position.x;
+                y: root.design-menu-y + 33px - parent.absolute-position.y;
+                width: 216px;
+                height: 72px;
+                background: #fdfdfd;
+                border-color: #b8b8b8;
+                border-width: 1px;
+                border-radius: 3px;
+                drop-shadow-blur: 8px;
+                drop-shadow-color: #00000030;
+                TouchArea { changed has-hover => { root.popup-hover-changed(self.has-hover); } }
+                Rectangle {
+                    x: 6px;
+                    y: 8px;
+                    width: parent.width - 12px;
+                    height: 26px;
+                    border-radius: 4px;
+                    background: bgImgTouch.has-hover ? #f3f4f6 : transparent;
+                    Text { x: 8px; y: (parent.height - self.height) / 2; text: @tr("选择本地图片…"); font-size: 12px; color: #262626; }
+                    bgImgTouch := TouchArea {
+                        changed has-hover => { root.popup-hover-changed(self.has-hover); }
+                        clicked => { root.design-menu-kind = ""; root.impress-bg-image(); }
+                    }
+                }
+                Rectangle {
+                    x: 6px;
+                    y: 38px;
+                    width: parent.width - 12px;
+                    height: 26px;
+                    Text { x: 8px; y: (parent.height - self.height) / 2; text: @tr("✦ AI 生成当前页背景图"); font-size: 12px; color: #aaaaaa; }
+                }
+            }
+
+            // Writer 样式集画廊展开:3 列网格,可滚动
+            Rectangle {
+                visible: root.design-menu-kind == "stylesets";
+                z: 150;
+                x: min(root.design-menu-x, root.width - 282px) - parent.absolute-position.x;
+                y: root.design-menu-y - parent.absolute-position.y;
+                width: 270px;
+                height: min(330px, 42px + Math.floor((root.writer-style-sets.length + 2) / 3) * 56px);
+                background: white;
+                border-color: #c8c8c8;
+                border-width: 1px;
+                border-radius: 3px;
+                drop-shadow-blur: 8px;
+                drop-shadow-color: #00000030;
+                TouchArea { changed has-hover => { root.popup-hover-changed(self.has-hover); } }
+                Text { text: @tr("文档样式集"); font-size: 12px; font-weight: 600; color: #333333; x: 12px; y: 8px; }
+                Flickable {
+                    x: 0px;
+                    y: 30px;
+                    width: parent.width;
+                    height: parent.height - 30px;
+                    viewport-height: Math.floor((root.writer-style-sets.length + 2) / 3) * 56px + 8px;
+                    for ss[idx] in root.writer-style-sets : WriterStyleCard {
+                        x: 10px + Math.mod(idx, 3) * 86px;
+                        y: 4px + Math.floor(idx / 3) * 56px;
+                        width: 78px; height: 48px;
+                        title: ss.title;
+                        selected: ss.id == root.writer-style-set-sel;
+                        hover-changed(h) => { root.popup-hover-changed(h); }
+                        clicked => { root.design-menu-kind = ""; root.writer-style-set-apply(ss.id); }
+                    }
+                }
+            }
+
+            // 段落间距:5 档(Writer)
+            Rectangle {
+                visible: root.design-menu-kind == "spacing";
+                z: 150;
+                x: min(root.design-menu-x, root.width - 252px) - parent.absolute-position.x;
+                y: root.design-menu-y - parent.absolute-position.y;
+                width: 240px;
+                height: 180px;
+                background: white;
+                border-color: #c8c8c8;
+                border-width: 1px;
+                border-radius: 3px;
+                drop-shadow-blur: 8px;
+                drop-shadow-color: #00000030;
+                TouchArea { changed has-hover => { root.popup-hover-changed(self.has-hover); } }
+                Text { text: @tr("段落间距预设"); font-size: 12px; font-weight: 600; color: #333333; x: 12px; y: 8px; }
+                for sp[idx] in root.design-spacings : Rectangle {
+                    x: 6px;
+                    y: 32px + idx * 28px;
+                    width: 228px;
+                    height: 26px;
+                    border-radius: 4px;
+                    border-width: 1px;
+                    border-color: sp.id == root.design-spacing-sel ? #c43e1b : transparent;
+                    background: sp.id == root.design-spacing-sel ? #fbeae6 : dsRowTouch.has-hover ? #f3f4f6 : transparent;
+                    Text { x: 8px; y: (parent.height - self.height) / 2; text: sp.name; font-size: 12px; color: #262626; }
+                    Text { x: parent.width - self.width - 8px; y: (parent.height - self.height) / 2; text: sp.desc; font-size: 10px; color: #9ca3af; }
+                    dsRowTouch := TouchArea {
+                        changed has-hover => { root.popup-hover-changed(self.has-hover); }
+                        clicked => { root.design-spacing-sel = sp.id; root.design-menu-kind = ""; }
+                    }
+                }
+            }
+
+            // 页面颜色:3 项(Writer)
+            Rectangle {
+                visible: root.design-menu-kind == "pagecolor";
+                z: 150;
+                x: min(root.design-menu-x, root.width - 242px) - parent.absolute-position.x;
+                y: root.design-menu-y - parent.absolute-position.y;
+                width: 230px;
+                height: 124px;
+                background: white;
+                border-color: #c8c8c8;
+                border-width: 1px;
+                border-radius: 3px;
+                drop-shadow-blur: 8px;
+                drop-shadow-color: #00000030;
+                TouchArea { changed has-hover => { root.popup-hover-changed(self.has-hover); } }
+                Text { text: @tr("页面颜色"); font-size: 12px; font-weight: 600; color: #333333; x: 12px; y: 8px; }
+                for pc[idx] in root.design-pagecolors : Rectangle {
+                    x: 6px;
+                    y: 32px + idx * 28px;
+                    width: 218px;
+                    height: 26px;
+                    border-radius: 4px;
+                    border-width: 1px;
+                    border-color: pc.id == root.design-pagecolor-sel ? #c43e1b : transparent;
+                    background: pc.id == root.design-pagecolor-sel ? #fbeae6 : dpRowTouch.has-hover ? #f3f4f6 : transparent;
+                    Rectangle { x: 8px; y: 6px; width: 14px; height: 14px; background: pc.sw; border-width: 1px; border-color: #00000030; border-radius: 2px; }
+                    Text { x: 30px; y: (parent.height - self.height) / 2; text: pc.name; font-size: 12px; color: #262626; }
+                    dpRowTouch := TouchArea {
+                        changed has-hover => { root.popup-hover-changed(self.has-hover); }
+                        clicked => { root.design-pagecolor-sel = pc.id; root.design-menu-kind = ""; }
+                    }
+                }
+            }
+
+            // 版式切换:10 个
+            Rectangle {
+                visible: root.design-menu-kind == "layout";
+                z: 150;
+                x: min(root.design-menu-x, root.width - 262px) - parent.absolute-position.x;
+                y: root.design-menu-y - parent.absolute-position.y;
+                width: 250px;
+                height: 318px;
+                background: white;
+                border-color: #c8c8c8;
+                border-width: 1px;
+                border-radius: 3px;
+                drop-shadow-blur: 8px;
+                drop-shadow-color: #00000030;
+                TouchArea { changed has-hover => { root.popup-hover-changed(self.has-hover); } }
+                Text { text: @tr("10 大标准语义版式"); font-size: 12px; font-weight: 600; color: #333333; x: 12px; y: 8px; }
+                for ly[idx] in root.design-layouts : Rectangle {
+                    x: 6px;
+                    y: 32px + idx * 28px;
+                    width: 238px;
+                    height: 26px;
+                    border-radius: 4px;
+                    border-width: 1px;
+                    border-color: idx == root.design-layout-sel ? #c43e1b : transparent;
+                    background: idx == root.design-layout-sel ? #fbeae6 : dlRowTouch.has-hover ? #f3f4f6 : transparent;
+                    Text { x: 8px; y: (parent.height - self.height) / 2; text: ly.name; font-size: 12px; color: #262626; }
+                    Text { x: parent.width - self.width - 8px; y: (parent.height - self.height) / 2; text: ly.hero ? "Hero" : "Content"; font-size: 10px; color: #9ca3af; }
+                    dlRowTouch := TouchArea {
+                        changed has-hover => { root.popup-hover-changed(self.has-hover); }
+                        clicked => { root.design-layout-sel = idx; root.design-menu-kind = ""; }
+                    }
+                }
+            }
+
+            // 幻灯片大小:全部灰显,占位
+            Rectangle {
+                visible: root.design-menu-kind == "slidesize";
+                z: 150;
+                x: min(root.design-menu-x, root.width - 222px) - parent.absolute-position.x;
+                y: root.design-menu-y - parent.absolute-position.y;
+                width: 210px;
+                height: 122px;
+                background: white;
+                border-color: #c8c8c8;
+                border-width: 1px;
+                border-radius: 3px;
+                drop-shadow-blur: 8px;
+                drop-shadow-color: #00000030;
+                TouchArea { changed has-hover => { root.popup-hover-changed(self.has-hover); } }
+                Text { text: @tr("幻灯片大小"); font-size: 12px; font-weight: 600; color: #333333; x: 12px; y: 8px; }
+                // UNWIRED: 三项都是占位,不可点;4:3 / 自定义未实现,16:9(1600×900)是当前唯一尺寸。
+                Text { x: 14px; y: 38px; text: @tr("标准 (4:3)"); font-size: 12px; color: #aaaaaa; }
+                Text { x: 14px; y: 66px; text: @tr("✓ 宽屏 (16:9)  1600×900"); font-size: 12px; color: #262626; }
+                Text { x: 14px; y: 94px; text: @tr("自定义幻灯片大小…"); font-size: 12px; color: #aaaaaa; }
+            }
+        }
         if root.impress-bgg-menu-open : Rectangle {
             z: 150;
             height: 0px;
@@ -3880,7 +4575,7 @@ export component AppWindow inherits Window {
                 x: root.color-menu-x - parent.absolute-position.x;
                 y: root.color-menu-y - parent.absolute-position.y;
                 width: 212px;
-                height: 22px + 4 * 20px + 16px + ((root.color-menu-kind == "i_fg" || root.color-menu-kind == "i_bg") ? 24px : 0px);
+                height: 206px + ((root.color-menu-kind == "i_fg" || root.color-menu-kind == "i_bg") ? 26px : 0px);
                 colorMenuBgTouch := TouchArea {
                     changed has-hover => { root.popup-hover-changed(self.has-hover); }
                 }
@@ -3921,11 +4616,15 @@ export component AppWindow inherits Window {
                 }
             }
 
-            VerticalLayout {
+            Rectangle {
                 x: 6px;
                 y: 28px;
-                spacing: 2px;
-                for row in [0, 1, 2, 3]: HorizontalLayout {
+                width: 200px;
+                Text { x: 2px; y: 0px; text: @tr("主题颜色"); font-size: 10px; color: #888888; }
+                Text { x: 2px; y: 140px; text: @tr("标准色"); font-size: 10px; color: #888888; }
+                for row in [0, 1, 2, 3, 4, 5, 6]: HorizontalLayout {
+                    y: row < 6 ? 16px + row * 20px : 156px;
+                    width: 200px;
                     spacing: 2px;
                     height: 18px;
                     for col in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]: Rectangle {
@@ -3954,7 +4653,7 @@ export component AppWindow inherits Window {
             Rectangle {
                 visible: root.color-menu-kind == "i_fg" || root.color-menu-kind == "i_bg";
                 x: 6px;
-                y: 110px;
+                y: 206px;
                 width: 200px;
                 height: 20px;
                 border-radius: 2px;
@@ -4648,6 +5347,74 @@ export component AppWindow inherits Window {
             }
         }
 
+        // ── Impress 动画效果弹层(骨架同 Writer 样式浮层，hover 接 popup-close-timer)──
+        if root.doc-type == "impress" : Rectangle {
+            z: 150;
+            height: 0px;
+            width: 100%;
+
+            Rectangle {
+                visible: root.anim-menu-open;
+                z: 150;
+                x: min(root.anim-menu-x, root.width - 340px) - parent.absolute-position.x;
+                y: root.anim-menu-y - parent.absolute-position.y;
+                width: 328px;
+                height: 316px;
+                animMenuBgTouch := TouchArea {
+                    changed has-hover => { root.popup-hover-changed(self.has-hover); }
+                }
+                background: white;
+                border-color: #c8c8c8;
+                border-width: 1px;
+                border-radius: 3px;
+                drop-shadow-blur: 8px;
+                drop-shadow-color: #00000030;
+
+                Text { text: @tr("无"); font-size: 11px; color: #666666; x: 6px; y: 4px; }
+                Text { text: @tr("进入"); font-size: 11px; color: #666666; x: 6px; y: 82px; }
+                Text { text: @tr("强调"); font-size: 11px; color: #666666; x: 6px; y: 160px; }
+                Text { text: @tr("退出"); font-size: 11px; color: #666666; x: 6px; y: 238px; }
+
+                for it[idx] in root.anim-items: animCell := Rectangle {
+                    property <int> a-sec: idx == 0 ? 0 : idx <= 6 ? 1 : idx <= 10 ? 2 : 3;
+                    property <int> a-col: idx == 0 ? 0 : idx <= 6 ? idx - 1 : idx <= 10 ? idx - 7 : idx - 11;
+                    x: (self.a-col * 54 + 4) * 1px;
+                    y: (self.a-sec * 78 + 22) * 1px;
+                    width: 50px;
+                    height: 56px;
+                    border-radius: 3px;
+                    border-width: 1px;
+                    border-color: idx == root.anim-selected ? #2b579a : #d0d0d0;
+                    background: idx == root.anim-selected ? #dde8f8
+                        : animCellTouch.has-hover ? #ebebeb
+                        : #f7f7f7;
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            alignment: center;
+                            Image {
+                                source: it.icon-source;
+                                width: 24px;
+                                height: 24px;
+                                image-fit: contain;
+                            }
+                        }
+                        Text { text: it.label; font-size: 10px; color: #555555; horizontal-alignment: center; }
+                    }
+
+                    animCellTouch := TouchArea {
+                        changed has-hover => { root.popup-hover-changed(self.has-hover); }
+                        clicked => {
+                            root.anim-selected = idx;
+                            root.anim-menu-open = false;
+                        }
+                    }
+                }
+            }
+        }
+
         // ── Writer 样式浮层 ──
         if root.doc-type == "writer" : Rectangle {
             z: 150;
@@ -5051,7 +5818,7 @@ export component AppWindow inherits Window {
                                 width: 14px;
                                 height: 14px;
                                 Image {
-                                    source: @image-url("icons/fluent/comment_edit.svg");
+                                    source: @image-url("icons/office_mono/mono/comment_edit.svg");
                                     width: parent.width;
                                     height: parent.height;
                                 }
@@ -5064,7 +5831,7 @@ export component AppWindow inherits Window {
                                 width: 14px;
                                 height: 14px;
                                 Image {
-                                    source: @image-url("icons/fluent/comment_delete.svg");
+                                    source: @image-url("icons/office_mono/mono/comment_delete.svg");
                                     width: parent.width;
                                     height: parent.height;
                                 }
@@ -5077,7 +5844,7 @@ export component AppWindow inherits Window {
                                 width: 14px;
                                 height: 14px;
                                 Image {
-                                    source: @image-url("icons/fluent/comment_accept.svg");
+                                    source: @image-url("icons/office_mono/mono/comment_accept.svg");
                                     width: parent.width;
                                     height: parent.height;
                                 }
@@ -5159,7 +5926,7 @@ export component AppWindow inherits Window {
                                             width: 14px;
                                             height: 14px;
                                             Image {
-                                                source: @image-url("icons/fluent/comment_edit.svg");
+                                                source: @image-url("icons/office_mono/mono/comment_edit.svg");
                                                 width: parent.width;
                                                 height: parent.height;
                                             }
@@ -5172,7 +5939,7 @@ export component AppWindow inherits Window {
                                             width: 14px;
                                             height: 14px;
                                             Image {
-                                                source: @image-url("icons/fluent/comment_delete.svg");
+                                                source: @image-url("icons/office_mono/mono/comment_delete.svg");
                                                 width: parent.width;
                                                 height: parent.height;
                                             }
@@ -5240,7 +6007,7 @@ export component AppWindow inherits Window {
                 // v411 IME 气泡：预编辑时显示白底 + 底部 1px 横线（无边框）。
                 // 仅在 writer-ime-input 有预编辑（preferred-width > 0）时可见。
                 Rectangle {
-                    visible: writer-ime-input.preferred-width > 5px;
+                    visible: writer-ime-input.preferred-width > max(5px, writer-ime-input.font-size * 0.4);
                     x: writer-ime-input.x;
                     y: writer-ime-input.y;
                     width: writer-ime-input.width;
@@ -5263,7 +6030,7 @@ export component AppWindow inherits Window {
                     height: root.writer-cursor-h * root.writer-scale * 1px;
                     font-size: root.writer-cursor-h * root.writer-scale * 0.75px;
                     color: #000000;
-                    opacity: self.preferred-width > 5px ? 1.0 : 0.0;
+                    opacity: self.preferred-width > max(5px, self.font-size * 0.4) ? 1.0 : 0.0;
                     text-cursor-width: 0px;
                     vertical-alignment: center;
                     selection-background-color: transparent;
@@ -7241,8 +8008,8 @@ accept
         StatusBar {
             height: 24px;
             doc-type: root.doc-type;
-            page-current: root.page-current;
-            page-total: root.page-total;
+            page-current: root.doc-type == "impress" ? root.impress-current-slide : root.page-current;
+            page-total: root.doc-type == "impress" ? root.impress-slide-count : root.page-total;
             word-count-text: root.word-count-text;
             zoom-level: root.doc-type == "calc" ? root.calc-scale : root.zoom-level;
             zoom-changed(z) => { root.zoom-changed(z); }
@@ -7289,7 +8056,7 @@ accept
                                     HorizontalLayout {
                                         x: 12px; width: parent.width - 24px; height: parent.height;
                                         spacing: 10px; alignment: start;
-                                        Image { source: @image-url("icons/fluent/document.svg"); width: 22px; height: 22px; colorize: #2b579a; y: (parent.height - self.height) / 2; }
+                                        Image { source: @image-url("icons/office_mono/mono/document.svg"); width: 22px; height: 22px; colorize: #2b579a; y: (parent.height - self.height) / 2; }
                                         Text { text: @tr("Writer 文档"); font-size: 13px; color: #374151; vertical-alignment: center; }
                                     }
                                 }
@@ -7306,7 +8073,7 @@ accept
                                     HorizontalLayout {
                                         x: 12px; width: parent.width - 24px; height: parent.height;
                                         spacing: 10px; alignment: start;
-                                        Image { source: @image-url("icons/fluent/table_calculator.svg"); width: 22px; height: 22px; colorize: #217346; y: (parent.height - self.height) / 2; }
+                                        Image { source: @image-url("icons/office_mono/mono/table_calculator.svg"); width: 22px; height: 22px; colorize: #217346; y: (parent.height - self.height) / 2; }
                                         Text { text: @tr("Calc 表格"); font-size: 13px; color: #374151; vertical-alignment: center; }
                                     }
                                 }
@@ -7323,7 +8090,7 @@ accept
                                     HorizontalLayout {
                                         x: 12px; width: parent.width - 24px; height: parent.height;
                                         spacing: 10px; alignment: start;
-                                        Image { source: @image-url("icons/fluent/slide_multiple.svg"); width: 22px; height: 22px; colorize: #c43e1b; y: (parent.height - self.height) / 2; }
+                                        Image { source: @image-url("icons/office_mono/mono/slide_multiple.svg"); width: 22px; height: 22px; colorize: #c43e1b; y: (parent.height - self.height) / 2; }
                                         Text { text: @tr("Impress 演示"); font-size: 13px; color: #374151; vertical-alignment: center; }
                                     }
                                 }
@@ -7355,7 +8122,7 @@ accept
                                     HorizontalLayout {
                                         x: 14px; width: parent.width - 28px; height: parent.height;
                                         spacing: 12px; alignment: start;
-                                        Image { source: @image-url("icons/fluent/ic_fluent_folder_open_20_filled.svg"); width: 24px; height: 24px; colorize: #6b7280; y: (parent.height - self.height) / 2; }
+                                        Image { source: @image-url("icons/office_mono/mono/ic_fluent_folder_open_20_filled.svg"); width: 24px; height: 24px; colorize: #6b7280; y: (parent.height - self.height) / 2; }
                                         Text { text: @tr("打开文件..."); font-size: 14px; color: #374151; vertical-alignment: center; }
                                     }
                                 }
@@ -7391,6 +8158,7 @@ accept
             width: parent.width;
             height: parent.height;
             sidebar-collapsed <=> root.agent-sidebar-collapsed;
+            model-dropdown-open <=> root.agent-model-dropdown-open;
             projects-expanded <=> root.agent-projects-expanded;
             history: root.agent-history;
             projects: root.agent-projects;
@@ -7406,7 +8174,7 @@ accept
             profile-vision: root.ai-profile-vision;
             active-profile: root.ai-active-profile;
             profile-selected(i) => { root.ai-activate-profile(i); }
-            open-settings => { root.ai-open-settings(); }
+            open-settings => { root.ai-open-settings(); root.settings-from-doc = false; root.settings-from-agent = true; }
 
             new-chat-clicked => { root.agent-new-chat-clicked(); }
             new-project-clicked => { root.agent-new-project-clicked(); }
@@ -7480,18 +8248,8 @@ accept
         save-image-gen(en, kd, ep, k, m) => { root.ai-save-image-gen(en, kd, ep, k, m); }
         language-index <=> root.ui-language-index;
         theme-index <=> root.ui-theme-index;
-        back-clicked => {
-            root.ai-save-misc(root.ai-hf-cache-dir, root.ui-language-index, root.ui-theme-index);
-            if (root.settings-from-doc) {
-                // 从文档里的 AI 面板进来:回到文档(session 与对话流都还在)
-                root.shell-view = "document";
-                root.show-start-page = false;
-            } else {
-                root.show-start-page = true;
-                root.shell-view = "start";
-                root.activity-active-item = "home";
-            }
-        }
+        nav <=> root.settings-nav;
+        back-clicked => { root.do-settings-back(); }
         language-changed(i) => { root.ai-save-misc(root.ai-hf-cache-dir, i, root.ui-theme-index); }
         save-profile(i, n, e, k, m, pv, v) => { root.ai-save-profile(i, n, e, k, m, pv, v); }
         vision-capable(p, m) => { return root.ai-vision-capable(p, m); }
@@ -7540,7 +8298,7 @@ accept
         undo-script => { root.ai-undo-script(); }
         send-message(s) => { root.ai-send-message(s); }
         copy-all => { root.ai-copy-all(); }
-        open-settings => { root.ai-open-settings(); }
+        open-settings => { root.settings-from-agent = false; root.ai-open-settings(); }
         privacy-changed(l) => { root.ai-privacy-level = l; }
     }
 

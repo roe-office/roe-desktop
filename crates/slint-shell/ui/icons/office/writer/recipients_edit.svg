@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <circle cx="19" cy="15" r="5.8" fill="__BLUE_FILL__" stroke="__INK__" stroke-width="2.0"/>
+  <path d="M7 38 C7 29 12 25 19 25 C26 25 31 29 31 38" fill="__BLUE_FILL__" stroke="__INK__" stroke-width="2.0"/>
+  <path d="M22 42 L24 34 L36 22 L42 28 L30 40 Z" fill="__SURFACE__"/>
+  <path d="M36 23 L41 28 L29 40 L24 40 L24 35 Z" fill="__BLUE_FILL__" stroke="__BLUE__" stroke-width="2.0" stroke-linejoin="miter"/>
+  <path d="M33 26 L38 31" stroke="__INK__" stroke-width="1.8"/>
+</svg>

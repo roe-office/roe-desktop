@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <rect x="6" y="7" width="32" height="30" rx="1.8" fill="__SURFACE__"/>
+  <rect x="8" y="9" width="7" height="7" rx="0" fill="__ROW_WASH__"/>
+  <rect x="22" y="9" width="7" height="7" rx="0" fill="__ROW_WASH__"/>
+  <rect x="15" y="16" width="7" height="7" rx="0" fill="__ROW_WASH__"/>
+  <rect x="29" y="16" width="7" height="7" rx="0" fill="__ROW_WASH__"/>
+  <path d="M15 9 V27 M22 9 V27 M29 9 V27 M8 16 H36 M8 23 H36" stroke="__MUTED__" stroke-width="1.1"/>
+  <path d="M8 35 L18 22 L25 29 L31 24 L36 30 V35 H8 Z" fill="__SURFACE__"/>
+  <path d="M8 35 L18 22 L25 29 L31 24 L36 30 V35 H8 Z" fill="__BLUE_FILL__" stroke="__BLUE__" stroke-width="2.0" stroke-linejoin="miter"/>
+  <rect x="6" y="7" width="32" height="30" rx="1.8" stroke="__INK__" stroke-width="2.0"/>
+  <circle cx="35" cy="34" r="8.5" fill="__SURFACE__"/>
+  <circle cx="35" cy="34" r="7.5" fill="__RED_FILL__" stroke="__RED__" stroke-width="2.0"/>
+  <path d="M32 31 L38 37 M38 31 L32 37" stroke="__RED__" stroke-width="2.0" stroke-linejoin="miter"/>
+</svg>

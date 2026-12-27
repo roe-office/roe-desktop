@@ -43,7 +43,7 @@ export component RibbonFrameFormat inherits Rectangle {
                             alignment: center;
                             spacing: 4px;
                             Image {
-                                source: @image-url("../icons/fluent/shapes.svg");
+                                source: @image-url("../icons/office_mac/common/shapes.svg");
                                 width: 26px;
                                 height: 26px;
                                 horizontal-alignment: center;
@@ -150,14 +150,14 @@ export component RibbonFrameFormat inherits Rectangle {
                     RibbonButton {
                         show-label: true;
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/frame.svg");
+                        icon-source: @image-url("../icons/office_mac/common/edit_shape.svg");
                         label: @tr("编辑形状");
                         tooltip: @tr("编辑形状顶点");
                     }
                     RibbonButton {
                         show-label: true;
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/textbox.svg");
+                        icon-source: @image-url("../icons/office_mac/common/textbox_horizontal.svg");
                         label: @tr("文本框");
                         tooltip: @tr("插入横排文本框");
                     }
@@ -223,21 +223,21 @@ export component RibbonFrameFormat inherits Rectangle {
                     RibbonButton {
                         show-label: true;
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/shapes.svg");
+                        icon-source: @image-url("../icons/office_mac/common/shape_fill.svg");
                         label: @tr("形状填充");
                         tooltip: @tr("设置形状填充颜色");
                     }
                     RibbonButton {
                         show-label: true;
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/insert_image.svg");
+                        icon-source: @image-url("../icons/office_mac/common/shape_outline.svg");
                         label: @tr("形状轮廓");
                         tooltip: @tr("设置形状边框颜色和宽度");
                     }
                     RibbonButton {
                         show-label: true;
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/insert_image.svg");
+                        icon-source: @image-url("../icons/office_mac/common/shape_effects.svg");
                         label: @tr("形状效果");
                         tooltip: @tr("阴影、发光、柔化边缘等");
                     }
@@ -306,21 +306,21 @@ export component RibbonFrameFormat inherits Rectangle {
                     RibbonButton {
                         show-label: true;
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/text_effects.svg");
+                        icon-source: @image-url("../icons/office_mac/common/text_fill.svg");
                         label: @tr("文本填充");
                         tooltip: @tr("文字填充颜色");
                     }
                     RibbonButton {
                         show-label: true;
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/text_effects.svg");
+                        icon-source: @image-url("../icons/office_mac/common/text_outline.svg");
                         label: @tr("文本轮廓");
                         tooltip: @tr("文字轮廓颜色和宽度");
                     }
                     RibbonButton {
                         show-label: true;
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/text_effects.svg");
+                        icon-source: @image-url("../icons/office_mac/common/text_effects_shape.svg");
                         label: @tr("文本效果");
                         tooltip: @tr("阴影、发光、映像等文字效果");
                     }
@@ -337,17 +337,17 @@ export component RibbonFrameFormat inherits Rectangle {
                 spacing: 2px;
 
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/text_direction.svg");
+                    icon-source: @image-url("../icons/office_mac/common/text_direction.svg");
                     label: @tr("文字方向");
                     tooltip: @tr("更改文字方向");
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/insert_image.svg");
+                    icon-source: @image-url("../icons/office_mac/common/text_align_box.svg");
                     label: @tr("对齐文字");
                     tooltip: @tr("文字垂直对齐方式");
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/insert_image.svg");
+                    icon-source: @image-url("../icons/office_mac/common/textbox_link.svg");
                     label: @tr("创建链接");
                     tooltip: @tr("链接到另一个文本框");
                 }
@@ -363,7 +363,7 @@ export component RibbonFrameFormat inherits Rectangle {
                 spacing: 2px;
 
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/insert_image.svg");
+                    icon-source: @image-url("../icons/office_mac/common/position.svg");
                     label: @tr("位置");
                     tooltip: @tr("设置形状在页面中的位置");
                 }
@@ -374,7 +374,7 @@ export component RibbonFrameFormat inherits Rectangle {
                     height: 62px;
 
                     fwrap-trigger := RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/text_wrap.svg");
+                        icon-source: @image-url("../icons/office_mac/common/text_wrap_object.svg");
                         label: @tr("文字环绕");
                         tooltip: @tr("设置文字环绕方式");
                         clicked => {
@@ -432,17 +432,17 @@ export component RibbonFrameFormat inherits Rectangle {
                 }
 
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/insert_image.svg");
+                    icon-source: @image-url("../icons/office_mac/common/arrange_forward.svg");
                     label: @tr("上移一层");
                     tooltip: @tr("上移一层");
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/insert_image.svg");
+                    icon-source: @image-url("../icons/office_mac/common/arrange_backward.svg");
                     label: @tr("下移一层");
                     tooltip: @tr("下移一层");
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/insert_image.svg");
+                    icon-source: @image-url("../icons/office_mac/common/selection_pane.svg");
                     label: @tr("选择窗格");
                     tooltip: @tr("显示选择窗格");
                 }
@@ -453,21 +453,21 @@ export component RibbonFrameFormat inherits Rectangle {
                     RibbonButton {
                         show-label: true;
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/insert_image.svg");
+                        icon-source: @image-url("../icons/office_mac/common/align_objects.svg");
                         label: @tr("对齐");
                         tooltip: @tr("对齐所选对象");
                     }
                     RibbonButton {
                         show-label: true;
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/shapes.svg");
+                        icon-source: @image-url("../icons/office_mac/common/group_objects.svg");
                         label: @tr("组合");
                         tooltip: @tr("将多个对象组合");
                     }
                     RibbonButton {
                         show-label: true;
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/insert_image.svg");
+                        icon-source: @image-url("../icons/office_mac/common/rotate_objects.svg");
                         label: @tr("旋转");
                         tooltip: @tr("旋转或翻转对象");
                     }
@@ -544,7 +544,7 @@ export component RibbonFrameFormat inherits Rectangle {
                 spacing: 2px;
 
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/insert_image.svg");
+                    icon-source: @image-url("../icons/office_mac/common/alt_text.svg");
                     label: @tr("替换文字");
                     tooltip: @tr("为形状添加替换文字（Alt Text）");
                 }

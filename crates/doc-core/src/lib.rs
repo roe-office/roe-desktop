@@ -7,3 +7,8 @@ pub use session::*;
 pub fn set_placeholder_lang(en: bool) {
     roe_api::set_placeholder_lang_en(en);
 }
+
+/// 字体菜单的数据源。
+pub fn available_fonts() -> &'static [String] {
+    roe_api::list_available_fonts()
+}

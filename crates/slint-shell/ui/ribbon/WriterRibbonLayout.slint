@@ -34,27 +34,27 @@ export component WriterRibbonLayout inherits Rectangle {
                     spacing: 1px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/margins.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/page_margins.svg");
                         label: @tr("页边距");
                         tooltip: @tr("设置页边距");
                         clicked => { root.action("writer.page_setup_dialog"); }
                     }
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/orientation.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/page_orientation.svg");
                         label: @tr("纸张方向");
                         tooltip: @tr("设置纸张方向");
                         clicked => { root.action("writer.page_setup_dialog"); }
                     }
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/page_size.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/page_size.svg");
                         label: @tr("纸张大小");
                         tooltip: @tr("设置纸张大小");
                         clicked => { root.action("writer.page_setup_dialog"); }
                     }
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/columns.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/page_columns.svg");
                         label: @tr("分栏");
                         tooltip: @tr("点击循环切换 1/2/3 栏");
                         clicked => {
@@ -68,7 +68,7 @@ export component WriterRibbonLayout inherits Rectangle {
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/page_break.svg");
+                            icon-source: @image-url("../icons/office_mac/writer/page_break.svg");
                             label: @tr("分隔符");
                             tooltip: @tr("在光标处插入分栏符（需先设置多栏）");
                             clicked => { root.action("writer.column_break"); }
@@ -76,14 +76,14 @@ export component WriterRibbonLayout inherits Rectangle {
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/list_number.svg");
+                            icon-source: @image-url("../icons/office_mac/writer/line_numbers.svg");
                             label: @tr("行号");
                             tooltip: @tr("添加行号（需页面对话框设置）");
                         }
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/text_direction_rotate_90.svg");
+                            icon-source: @image-url("../icons/office_mac/writer/hyphenation.svg");
                             label: @tr("断字");
                             tooltip: @tr("自动断字设置");
                         }
@@ -215,17 +215,17 @@ export component WriterRibbonLayout inherits Rectangle {
                     spacing: 1px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/frame.svg");
+                        icon-source: @image-url("../icons/office_mac/common/position.svg");
                         label: @tr("位置");
                         tooltip: @tr("设置对象位置");
                     }
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/text_wrap.svg");
+                        icon-source: @image-url("../icons/office_mac/common/text_wrap_object.svg");
                         label: @tr("文字环绕");
                         tooltip: @tr("设置文字环绕方式");
                     }
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/position_to_front.svg");
+                        icon-source: @image-url("../icons/office_mac/common/arrange_forward.svg");
                         label: @tr("上移一层");
                         tooltip: @tr("将对象上移一层");
                     }
@@ -235,21 +235,21 @@ export component WriterRibbonLayout inherits Rectangle {
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/align_center_horizontal.svg");
+                            icon-source: @image-url("../icons/office_mac/common/align_objects.svg");
                             label: @tr("对齐");
                             tooltip: @tr("对齐对象");
                         }
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/group.svg");
+                            icon-source: @image-url("../icons/office_mac/common/group_objects.svg");
                             label: @tr("组合");
                             tooltip: @tr("组合对象");
                         }
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/arrow_rotate_clockwise.svg");
+                            icon-source: @image-url("../icons/office_mac/common/rotate_objects.svg");
                             label: @tr("旋转");
                             tooltip: @tr("旋转对象");
                         }

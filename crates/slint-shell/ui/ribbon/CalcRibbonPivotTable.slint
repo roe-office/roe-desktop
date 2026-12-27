@@ -124,11 +124,11 @@ export component CalcRibbonPivotTable inherits Rectangle {
                     spacing: 2px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/arrow_rotate_clockwise.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/data_refresh_all.svg");
                         label: @tr("全部刷新");
                     }
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/data_bar_vertical.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/pivot_data_source.svg");
                         label: @tr("更改数据源");
                     }
                 }
@@ -142,11 +142,11 @@ export component CalcRibbonPivotTable inherits Rectangle {
                     spacing: 2px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/document.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/pivot_move.svg");
                         label: @tr("移动透视表");
                     }
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/document_search.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/pivot_show_detail.svg");
                         label: @tr("显示详情");
                     }
                 }
@@ -160,7 +160,7 @@ export component CalcRibbonPivotTable inherits Rectangle {
                     spacing: 2px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/filter.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/insert_slicer.svg");
                         label: @tr("插入切片器");
                         clicked => { root.insert-slicer-requested(); }
                     }
@@ -273,7 +273,7 @@ export component CalcRibbonPivotTable inherits Rectangle {
                     spacing: 2px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/filter.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/slicer.svg");
                         label: @tr("插入切片器");
                         clicked => { root.action("calc.pivot_insert_slicer"); }
                     }

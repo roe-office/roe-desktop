@@ -61,7 +61,7 @@ export component ChartDesignTab inherits Rectangle {
                 width: 76px; height: 56px;
                 kind-btn := RibbonBigButton {
                     width: parent.width; height: parent.height;
-                    icon-source: @image-url("../icons/fluent/data_bar_vertical_regular.svg");
+                    icon-source: @image-url("../icons/office_mac/common/chart_column.svg");
                     label: root.kind-label;
                     tooltip: @tr("更改图表类型");
                     clicked => { root.request-kind-menu(self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
@@ -73,7 +73,7 @@ export component ChartDesignTab inherits Rectangle {
             label: @tr("图表选项");
             RibbonBigButton {
                 width: 76px; height: 56px;
-                icon-source: @image-url("../icons/fluent/chart_title_axes.svg");
+                icon-source: @image-url("../icons/office_mac/calc/chart_titles_axes.svg");
                 label: @tr("标题与坐标轴");
                 tooltip: @tr("编辑图表标题、坐标轴标题与系列选项");
                 clicked => { root.open-labels(); }
@@ -83,7 +83,7 @@ export component ChartDesignTab inherits Rectangle {
             label: @tr("数据");
             RibbonBigButton {
                 width: 60px; height: 56px;
-                icon-source: @image-url("../icons/fluent/chart_source.svg");
+                icon-source: @image-url("../icons/office_mac/calc/chart_source.svg");
                 label: @tr("数据源");
                 tooltip: @tr("修改图表引用的单元格区域");
                 clicked => { root.open-source(); }
@@ -93,7 +93,7 @@ export component ChartDesignTab inherits Rectangle {
             label: @tr("样式");
             RibbonBigButton {
                 width: 76px; height: 56px;
-                icon-source: @image-url("../icons/fluent/chart_reset.svg");
+                icon-source: @image-url("../icons/office_mac/calc/chart_reset.svg");
                 label: @tr("恢复默认");
                 tooltip: @tr("恢复默认样式(不重置标题/轴标题)");
                 clicked => {

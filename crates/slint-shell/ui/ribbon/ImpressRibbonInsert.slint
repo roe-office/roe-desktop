@@ -24,7 +24,7 @@ export component ImpressRibbonInsert inherits Rectangle {
         RibbonGroup {
             label: @tr("新建");
             RibbonBigButton {
-                icon-source: @image-url("../icons/fluent/document_add.svg");
+                icon-source: @image-url("../icons/office_mac/impress/slide_new.svg");
                 label: @tr("新建幻灯片");
                 clicked => { root.request-new-slide(); }
             }
@@ -37,26 +37,26 @@ export component ImpressRibbonInsert inherits Rectangle {
             HorizontalLayout {
                 y: 2px; spacing: 4px; alignment: start;
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/text_direction_horizontal.svg");
+                    icon-source: @image-url("../icons/office_mac/common/textbox_horizontal.svg");
                     label: @tr("文本框");
                     clicked => { root.request-textbox(); }
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/text_direction_vertical.svg");
+                    icon-source: @image-url("../icons/office_mac/common/textbox_vertical.svg");
                     label: @tr("竖排文本框");
                     clicked => { root.request-textbox-v(); }
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/insert_table.svg");
+                    icon-source: @image-url("../icons/office_mac/common/table.svg");
                     label: @tr("表格");
                     clicked => { root.request-table-menu(self.absolute-position.x, self.absolute-position.y + self.height); }
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/calendar.svg");
+                    icon-source: @image-url("../icons/office_mac/common/datetime.svg");
                     label: @tr("日期时间");
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/page_number.svg");
+                    icon-source: @image-url("../icons/office_mac/impress/slide_number.svg");
                     label: @tr("幻灯片编号");
                 }
             }
@@ -69,21 +69,21 @@ export component ImpressRibbonInsert inherits Rectangle {
             HorizontalLayout {
                 y: 2px; spacing: 4px; alignment: start;
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/insert_image.svg");
+                    icon-source: @image-url("../icons/office_mac/common/insert_picture.svg");
                     label: @tr("图片");
                     clicked => { root.request-insert-image(); }
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/screenshot.svg");
+                    icon-source: @image-url("../icons/office_mac/common/screenshot.svg");
                     label: @tr("截图");
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/shapes.svg");
+                    icon-source: @image-url("../icons/office_mac/common/shapes.svg");
                     label: @tr("形状");
                     clicked => { root.request-shape-menu(parent.absolute-position.x + self.x, self.absolute-position.y + self.height); }
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/data_bar_vertical.svg");
+                    icon-source: @image-url("../icons/office_mac/common/chart_column.svg");
                     label: @tr("图表");
                     clicked => { root.request-insert-chart(); }
                 }
@@ -95,7 +95,7 @@ export component ImpressRibbonInsert inherits Rectangle {
         RibbonGroup {
             label: @tr("批注");
             RibbonBigButton {
-                icon-source: @image-url("../icons/fluent/comment.svg");
+                icon-source: @image-url("../icons/office_mac/common/comment_new.svg");
                 label: @tr("批注");
             }
         }
@@ -105,7 +105,7 @@ export component ImpressRibbonInsert inherits Rectangle {
         RibbonGroup {
             label: @tr("页眉和页脚");
             RibbonBigButton {
-                icon-source: @image-url("../icons/fluent/header_footer.svg");
+                icon-source: @image-url("../icons/office_mac/common/header_footer.svg");
                 label: @tr("页眉页脚");
             }
         }
@@ -117,11 +117,11 @@ export component ImpressRibbonInsert inherits Rectangle {
             HorizontalLayout {
                 y: 2px; spacing: 4px; alignment: start;
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/equation.svg");
+                    icon-source: @image-url("../icons/office_mac/common/equation.svg");
                     label: @tr("公式");
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/symbol.svg");
+                    icon-source: @image-url("../icons/office_mac/common/symbol.svg");
                     label: @tr("符号");
                 }
             }

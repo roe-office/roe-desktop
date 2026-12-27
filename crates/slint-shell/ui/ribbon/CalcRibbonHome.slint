@@ -58,7 +58,7 @@ export component CalcRibbonHome inherits Rectangle {
                 spacing: 2px;
 
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/paste.svg");
+                    icon-source: @image-url("../icons/office_mac/common/paste.svg");
                     label: @tr("粘贴");
                     tooltip: @tr("粘贴 (Ctrl+V)");
                     clicked => { root.paste-clicked(); }
@@ -72,7 +72,7 @@ export component CalcRibbonHome inherits Rectangle {
                         min-w: 72px;
                         height: 20px;
                         label: @tr("剪切");
-                        icon-source: @image-url("../icons/fluent/cut.svg");
+                        icon-source: @image-url("../icons/office_mac/common/cut.svg");
                         clicked => { root.cut-clicked(); }
                     }
                     RibbonButton {
@@ -81,7 +81,7 @@ export component CalcRibbonHome inherits Rectangle {
                         min-w: 72px;
                         height: 20px;
                         label: @tr("复制");
-                        icon-source: @image-url("../icons/fluent/copy.svg");
+                        icon-source: @image-url("../icons/office_mac/common/copy.svg");
                         clicked => { root.copy-clicked(); }
                     }
                     RibbonButton {
@@ -93,7 +93,7 @@ export component CalcRibbonHome inherits Rectangle {
                         tooltip: @tr("格式刷(单击一次,双击连续)");
                         active: root.painter-active;
                         clicked => { root.action("calc.format_painter"); }
-                        icon-source: @image-url("../icons/fluent/format_painter.svg");
+                        icon-source: @image-url("../icons/office_mac/common/format_painter.svg");
                     }
                 }
             }
@@ -154,13 +154,13 @@ export component CalcRibbonHome inherits Rectangle {
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/font_increase.svg");
+                        icon-source: @image-url("../icons/office_mac/common/font_increase.svg");
                         tooltip: @tr("增大字号");
                         clicked => { root.action("calc.font_grow"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/font_decrease.svg");
+                        icon-source: @image-url("../icons/office_mac/common/font_decrease.svg");
                         tooltip: @tr("减小字号");
                         clicked => { root.action("calc.font_shrink"); }
                     }
@@ -172,39 +172,39 @@ export component CalcRibbonHome inherits Rectangle {
 
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/bold.svg");
+                        icon-source: @image-url("../icons/office_mac/common/bold.svg");
                         active: root.bold-active;
                         tooltip: @tr("加粗 (Ctrl+B)");
                         clicked => { root.action("calc.bold"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/italic.svg");
+                        icon-source: @image-url("../icons/office_mac/common/italic.svg");
                         active: root.italic-active;
                         tooltip: @tr("斜体 (Ctrl+I)");
                         clicked => { root.action("calc.italic"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/underline.svg");
+                        icon-source: @image-url("../icons/office_mac/common/underline.svg");
                         active: root.underline-active;
                         tooltip: @tr("下划线 (Ctrl+U)");
                         clicked => { root.action("calc.underline"); }
                     }
                     borderBtn := RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/border_all.svg");
+                        icon-source: @image-url("../icons/office_mac/common/borders.svg");
                         tooltip: @tr("边框");
                         clicked => { root.request-border-menu(borderBtn.absolute-position.x, borderBtn.absolute-position.y + borderBtn.height + 2px); }
                     }
                     RibbonColorMenu {
-                        icon-source: @image-url("../icons/fluent/color_background.svg");
+                        icon-source: @image-url("../icons/office_mac/common/shading.svg");
                         tooltip: @tr("填充颜色");
                         bar-color: #ffff00;
                         request-open => { root.request-color-menu("bg", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
                     }
                     RibbonColorMenu {
-                        icon-source: @image-url("../icons/fluent/text_color.svg");
+                        icon-source: @image-url("../icons/office_mac/common/text_color.svg");
                         tooltip: @tr("字体颜色");
                         bar-color: #ff0000;
                         request-open => { root.request-color-menu("fg", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
@@ -224,35 +224,35 @@ export component CalcRibbonHome inherits Rectangle {
                     spacing: 1px;
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/align_top.svg");
+                        icon-source: @image-url("../icons/office_mac/common/align_top.svg");
                         active: root.align-v == "top";
                         tooltip: @tr("顶端对齐");
                         clicked => { root.action("calc.align_top"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/align_middle.svg");
+                        icon-source: @image-url("../icons/office_mac/common/align_middle.svg");
                         active: root.align-v == "middle";
                         tooltip: @tr("垂直居中");
                         clicked => { root.action("calc.align_middle"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/align_bottom.svg");
+                        icon-source: @image-url("../icons/office_mac/common/align_bottom.svg");
                         active: root.align-v == "bottom";
                         tooltip: @tr("底端对齐");
                         clicked => { root.action("calc.align_bottom"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/text_wrap.svg");
+                        icon-source: @image-url("../icons/office_mac/common/text_wrap_cell.svg");
                         active: root.wrap-active;
                         tooltip: @tr("自动换行");
                         clicked => { root.action("calc.wrap"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/text_direction.svg");
+                        icon-source: @image-url("../icons/office_mac/common/text_direction.svg");
                     }
                 }
 
@@ -260,38 +260,38 @@ export component CalcRibbonHome inherits Rectangle {
                     spacing: 1px;
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/align_left.svg");
+                        icon-source: @image-url("../icons/office_mac/common/align_left.svg");
                         active: root.align-h == "left";
                         tooltip: @tr("左对齐");
                         clicked => { root.action("calc.align_left"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/align_center.svg");
+                        icon-source: @image-url("../icons/office_mac/common/align_center.svg");
                         active: root.align-h == "center";
                         tooltip: @tr("居中");
                         clicked => { root.action("calc.align_center"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/align_right.svg");
+                        icon-source: @image-url("../icons/office_mac/common/align_right.svg");
                         active: root.align-h == "right";
                         tooltip: @tr("右对齐");
                         clicked => { root.action("calc.align_right"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/indent_decrease.svg");
+                        icon-source: @image-url("../icons/office_mac/common/indent_decrease.svg");
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/indent_increase.svg");
+                        icon-source: @image-url("../icons/office_mac/common/indent_increase.svg");
                     }
                     RibbonButton {
                         show-label: true;
                         has-icon: true;
                         label: @tr("合并");
-                        icon-source: @image-url("../icons/fluent/table_cells_merge.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/merge_cells.svg");
                         tooltip: @tr("合并单元格");
                         clicked => { root.action("calc.merge"); }
                     }
@@ -332,31 +332,31 @@ export component CalcRibbonHome inherits Rectangle {
                     spacing: 1px;
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/currency.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/number_currency.svg");
                         tooltip: @tr("货币格式");
                         clicked => { root.action("calc.num_format:2"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/percent.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/number_percent.svg");
                         tooltip: @tr("百分比格式");
                         clicked => { root.action("calc.num_format:4"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/comma.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/number_comma.svg");
                         tooltip: @tr("千分位格式");
                         clicked => { root.action("calc.num_code:#,##0"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/decimal_increase.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/decimal_increase.svg");
                         tooltip: @tr("增加小数位");
                         clicked => { root.action("calc.decimal_inc"); }
                     }
                     RibbonButton {
                         has-icon: true;
-                        icon-source: @image-url("../icons/fluent/decimal_decrease.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/decimal_decrease.svg");
                         tooltip: @tr("减少小数位");
                         clicked => { root.action("calc.decimal_dec"); }
                     }
@@ -376,7 +376,7 @@ export component CalcRibbonHome inherits Rectangle {
                     min-w: 88px;
                     height: 20px;
                     label: @tr("条件格式");
-                    icon-source: @image-url("../icons/fluent/highlight.svg");
+                    icon-source: @image-url("../icons/office_mac/calc/conditional_format.svg");
                     clicked => { root.request-cf-menu(cfBtn.absolute-position.x, cfBtn.absolute-position.y + cfBtn.height + 2px); }
                 }
                 tstyleBtn := RibbonButton {
@@ -385,7 +385,7 @@ export component CalcRibbonHome inherits Rectangle {
                     min-w: 88px;
                     height: 20px;
                     label: @tr("套用格式");
-                    icon-source: @image-url("../icons/fluent/style_guide.svg");
+                    icon-source: @image-url("../icons/office_mac/calc/table_styles.svg");
                     clicked => { root.request-tstyle-menu(tstyleBtn.absolute-position.x, tstyleBtn.absolute-position.y + tstyleBtn.height + 2px); }
                 }
                 styleBtn := RibbonButton {
@@ -394,7 +394,7 @@ export component CalcRibbonHome inherits Rectangle {
                     min-w: 88px;
                     height: 20px;
                     label: @tr("单元格样式");
-                    icon-source: @image-url("../icons/fluent/text_effects.svg");
+                    icon-source: @image-url("../icons/office_mac/calc/cell_styles.svg");
                     clicked => { root.request-style-menu(styleBtn.absolute-position.x, styleBtn.absolute-position.y + styleBtn.height + 2px); }
                 }
             }
@@ -414,7 +414,7 @@ export component CalcRibbonHome inherits Rectangle {
                         min-w: 80px;
                         height: 20px;
                         label: @tr("插入行");
-                        icon-source: @image-url("../icons/fluent/document_add.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/row_insert.svg");
                         tooltip: @tr("在选区上方插入一行");
                         clicked => { root.action("calc.insert_row"); }
                     }
@@ -424,7 +424,7 @@ export component CalcRibbonHome inherits Rectangle {
                         min-w: 80px;
                         height: 20px;
                         label: @tr("删除行");
-                        icon-source: @image-url("../icons/fluent/dismiss.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/row_delete.svg");
                         tooltip: @tr("删除选区所在行");
                         clicked => { root.action("calc.delete_row"); }
                     }
@@ -434,7 +434,7 @@ export component CalcRibbonHome inherits Rectangle {
                         min-w: 80px;
                         height: 20px;
                         label: @tr("格式");
-                        icon-source: @image-url("../icons/fluent/border_all.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/cell_format.svg");
                     }
                 }
                 VerticalLayout {
@@ -445,7 +445,7 @@ export component CalcRibbonHome inherits Rectangle {
                         min-w: 80px;
                         height: 20px;
                         label: @tr("插入列");
-                        icon-source: @image-url("../icons/fluent/document_add.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/col_insert.svg");
                         tooltip: @tr("在选区左侧插入一列");
                         clicked => { root.action("calc.insert_col"); }
                     }
@@ -455,7 +455,7 @@ export component CalcRibbonHome inherits Rectangle {
                         min-w: 80px;
                         height: 20px;
                         label: @tr("删除列");
-                        icon-source: @image-url("../icons/fluent/dismiss.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/col_delete.svg");
                         tooltip: @tr("删除选区所在列");
                         clicked => { root.action("calc.delete_col"); }
                     }
@@ -475,7 +475,7 @@ export component CalcRibbonHome inherits Rectangle {
                     min-w: 118px;
                     height: 20px;
                     label: @tr("自动求和");
-                    icon-source: @image-url("../icons/fluent/data_bar_vertical.svg");
+                    icon-source: @image-url("../icons/office_mac/calc/formula_autosum.svg");
                     clicked => { root.action("calc.autosum"); }
                 }
                 RibbonButton {
@@ -484,7 +484,7 @@ export component CalcRibbonHome inherits Rectangle {
                     min-w: 118px;
                     height: 20px;
                     label: @tr("排序和筛选");
-                    icon-source: @image-url("../icons/fluent/text_sort.svg");
+                    icon-source: @image-url("../icons/office_mac/calc/sort_filter.svg");
                 }
                 RibbonButton {
                     show-label: true;
@@ -492,7 +492,7 @@ export component CalcRibbonHome inherits Rectangle {
                     min-w: 118px;
                     height: 20px;
                     label: @tr("查找和选择");
-                    icon-source: @image-url("../icons/fluent/document_search.svg");
+                    icon-source: @image-url("../icons/office_mac/common/find.svg");
                     clicked => { root.action("calc.find_replace"); }
                 }
             }

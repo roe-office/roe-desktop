@@ -3,6 +3,9 @@
 use super::RibbonCtx;
 
 pub fn handle(cmd: &str, ctx: &RibbonCtx) {
+    if let Some(v) = cmd.strip_prefix("theme:") {
+        return apply_theme(ctx, v);
+    }
     // 带参数的命令:"bg_color:#RRGGBB" / "fg_color:#RRGGBB",空参数 = 清除
     if let Some(hex) = cmd.strip_prefix("bg_color:") {
         return set_color(ctx, "bg_color", hex);
@@ -153,6 +156,24 @@ fn set_color(ctx: &RibbonCtx, field: &str, hex: &str) {
     }
     eprintln!("[ribbon] calc.{} ({},{})-({},{}) = {:?}", field, r1, c1, r2, c2, value);
     refresh_view(&app, sess);
+}
+
+/// 主题:"配色,字体"
+fn apply_theme(ctx: &RibbonCtx, arg: &str) {
+    let Some((color, font)) = arg.split_once(',') else { return };
+    let Some(app) = ctx.app_weak.upgrade() else { return };
+    {
+        let mut s = ctx.state.borrow_mut();
+        let Some(sess) = s.session.as_mut() else { return };
+        if let Err(e) = sess.calc_apply_theme(color, font) {
+            eprintln!("[ribbon] calc.theme 失败: {}", e);
+            return;
+        }
+        app.set_calc_color_sel(color.into());
+        app.set_calc_font_sel(font.into());
+        refresh_view(&app, sess);
+    }
+    app.invoke_swatches_sync();
 }
 
 /// 字体名:非空则整区设置,空串则清除(回落默认字体)。

@@ -73,6 +73,8 @@ pub fn handle(sub: &str, ctx: &RibbonCtx) {
 }
 
 fn handle_inner(sub: &str, ctx: &RibbonCtx) {
+    if let Some(v) = sub.strip_prefix("theme:") { return apply_theme(v, ctx); }
+    if let Some(v) = sub.strip_prefix("styleset:") { return apply_style_set(v, ctx); }
     if let Some(n) = sub.strip_prefix("font_family:") { return set_font_family(n, ctx); }
     if let Some(v) = sub.strip_prefix("font_size:") { return set_font_size(v, ctx); }
     if let Some(v) = sub.strip_prefix("fg_color:") { return set_color("fg", v, ctx); }
@@ -1097,42 +1099,18 @@ fn step_font_size(delta: f32, ctx: &RibbonCtx) {
     });
 }
 
-/// v318x: 读取本机已装字体（fc-list）。失败返回空，调用方退回内置列表。
-fn system_font_names_v318x() -> Vec<String> {
-    let out = match std::process::Command::new("fc-list").arg(":").arg("family").output() {
-        Ok(o) if o.status.success() => o,
-        _ => return Vec::new(),
-    };
-    let text = String::from_utf8_lossy(&out.stdout);
-    let mut set = std::collections::BTreeSet::new();
-    for line in text.lines() {
-        let first = line.split(',').next().unwrap_or("").trim().replace('\\', "");
-        if first.is_empty() || first.contains("Nerd Font") || first.starts_with("icomoon") { continue; }
-        set.insert(first);
-    }
-    set.into_iter().take(300).collect()
-}
-
-/// 字体下拉列表：Calc 已加载过则复用，否则用内置常用字体
+/// 字体下拉列表:与 Calc 同一来源(引擎枚举的本机字体)
 fn load_font_list(ctx: &RibbonCtx) {
     use slint::Model;
     let Some(app) = ctx.app_weak.upgrade() else { return };
     if app.get_font_menu_list().row_count() > 0 {
         return;
     }
-    let names = [
-        "等线", "宋体", "黑体", "楷体", "仿宋", "微软雅黑",
-        "Noto Sans CJK SC", "Noto Serif CJK SC",
-        "Arial", "Times New Roman", "Calibri", "Carlito",
-        "Courier New", "Liberation Sans", "Liberation Serif", "DejaVu Sans",
-    ];
-    let sys_names = system_font_names_v318x();
-    let names: Vec<&str> = if sys_names.is_empty() { names.to_vec() } else { sys_names.iter().map(|s| s.as_str()).collect() };
-    let items: Vec<crate::FontItem> = names
+    let items: Vec<crate::FontItem> = doc_core::available_fonts()
         .iter()
         .map(|n| crate::FontItem {
-            label: if *n == "Carlito" { "Carlito (默认)".into() } else { (*n).into() },
-            value: (*n).into(),
+            label: if n == "Carlito" { "Carlito (默认)".into() } else { n.as_str().into() },
+            value: n.as_str().into(),
         })
         .collect();
     app.set_font_menu_list(slint::ModelRc::new(slint::VecModel::from(items)));
@@ -1932,6 +1910,56 @@ fn column_break(ctx: &RibbonCtx) {
         }
         Some(Err(e)) => say(ctx, &format!("插入分栏符失败: {}", e)),
         None => {}
+    }
+}
+
+/// 套用样式集;成功后才移动选中框
+fn apply_style_set(id: &str, ctx: &RibbonCtx) {
+    if id != "modern_notion" && id != "consult_report" {
+        return say(ctx, "该样式集尚未实现");
+    }
+    let res = {
+        let s = ctx.state.borrow();
+        match s.session.as_ref() {
+            Some(sess) => sess.writer_apply_style_set(id),
+            None => return,
+        }
+    };
+    match res {
+        Err(e) => say(ctx, &format!("应用样式集失败: {}", e)),
+        Ok(()) => {
+            if let Some(app) = ctx.app_weak.upgrade() {
+                app.set_writer_style_set_sel(id.into());
+                app.set_writer_needs_render(true);
+            }
+            refresh_canvas(ctx);
+            refresh_selection(ctx);
+        }
+    }
+}
+
+/// 换主题/配色/字体,参数 "配色,字体"
+fn apply_theme(arg: &str, ctx: &RibbonCtx) {
+    let Some((color, font)) = arg.split_once(',') else { return };
+    let res = {
+        let s = ctx.state.borrow();
+        match s.session.as_ref() {
+            Some(sess) => sess.writer_apply_theme(color, font),
+            None => return,
+        }
+    };
+    match res {
+        Err(e) => say(ctx, &format!("应用主题失败: {}", e)),
+        Ok(()) => {
+            if let Some(app) = ctx.app_weak.upgrade() {
+                if !color.is_empty() { app.set_writer_color_sel(color.into()); }
+                if !font.is_empty() { app.set_writer_font_sel(font.into()); }
+                app.set_writer_needs_render(true);
+                app.invoke_swatches_sync();
+            }
+            refresh_canvas(ctx);
+            refresh_selection(ctx);
+        }
     }
 }
 

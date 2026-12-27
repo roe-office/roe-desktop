@@ -1,0 +1,149 @@
+// Calc「页面布局」:纯 UI 空壳。后端尚无页面设置与打印支持,相关按钮灰态;
+// 只有"网格线-查看"接了现有开关。打印区域图标暂用 view_page 占位。
+
+import { RibbonPopoverButton } from "RibbonPopoverButton.slint";
+import { RibbonGroup } from "RibbonGroup.slint";
+import { RibbonButton } from "RibbonButton.slint";
+import { RibbonBigButton } from "RibbonBigButton.slint";
+import { RibbonCheckBox } from "RibbonCheckBox.slint";
+
+export component CalcRibbonPageLayout inherits Rectangle {
+    height: 88px;
+    callback action(string);
+    callback request-menu(string, length, length);
+    in property <string> open-menu: "";
+    in-out property <bool> gridlines-on: true;
+
+    Flickable {
+        width: root.width;
+        height: root.height;
+        viewport-width: max(root.width, row.preferred-width + 8px);
+        viewport-height: root.height;
+        row := HorizontalLayout {
+            width: max(root.width, self.preferred-width + 8px);
+            height: root.height;
+            x: 4px;
+            alignment: start;
+
+            RibbonGroup {
+                label: @tr("主题");
+                RibbonPopoverButton {
+                    icon-source: @image-url("../icons/office_mac/writer/design_theme.svg");
+                    label: @tr("主题");
+                    open: root.open-menu == "themes";
+                    request-open(x, y) => { root.request-menu("themes", x, y); }
+                }
+            }
+
+            RibbonGroup {
+                label: @tr("页面设置");
+                HorizontalLayout {
+                    spacing: 4px;
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/writer/page_margins.svg");
+                        label: @tr("页边距");
+                        tooltip: @tr("页边距（开发中）");
+                        enabled: false;
+                    }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/writer/page_orientation.svg");
+                        label: @tr("纸张方向");
+                        tooltip: @tr("纸张方向（开发中）");
+                        enabled: false;
+                    }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/writer/page_size.svg");
+                        label: @tr("纸张大小");
+                        tooltip: @tr("纸张大小（开发中）");
+                        enabled: false;
+                    }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/writer/view_page.svg");
+                        label: @tr("打印区域");
+                        tooltip: @tr("打印区域（开发中）");
+                        enabled: false;
+                    }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/writer/page_break.svg");
+                        label: @tr("分页符");
+                        tooltip: @tr("分页符（开发中）");
+                        enabled: false;
+                    }
+                }
+            }
+
+            RibbonGroup {
+                label: @tr("缩放适配");
+                VerticalLayout {
+                    spacing: 2px;
+                        RibbonButton {
+                            show-label: true;
+                            has-icon: false;
+                            min-w: 72px;
+                            height: 20px;
+                            label: @tr("宽度: 自动");
+                            tooltip: @tr("宽度: 自动（开发中）");
+                            enabled: false;
+                        }
+                        RibbonButton {
+                            show-label: true;
+                            has-icon: false;
+                            min-w: 72px;
+                            height: 20px;
+                            label: @tr("高度: 自动");
+                            tooltip: @tr("高度: 自动（开发中）");
+                            enabled: false;
+                        }
+                        RibbonButton {
+                            show-label: true;
+                            has-icon: false;
+                            min-w: 72px;
+                            height: 20px;
+                            label: @tr("比例: 100%");
+                            tooltip: @tr("比例: 100%（开发中）");
+                            enabled: false;
+                        }
+                }
+            }
+
+            RibbonGroup {
+                label: @tr("工作表选项");
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        spacing: 4px;
+                        Text { text: @tr("网格线"); font-size: 12px; color: #444444; }
+                        RibbonCheckBox {
+                            accent-color: #217346;
+                            text: @tr("查看");
+                            checked <=> root.gridlines-on;
+                            toggled(v) => { root.action(v ? "calc.gridlines_on" : "calc.gridlines_off"); }
+                        }
+                        RibbonCheckBox {
+                            accent-color: #217346;
+                            text: @tr("打印");
+                            checked: false;
+                            enabled: false;
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 4px;
+                        Text { text: @tr("行列标题"); font-size: 12px; color: #444444; }
+                        RibbonCheckBox {
+                            accent-color: #217346;
+                            text: @tr("查看");
+                            checked: true;
+                            enabled: false;
+                        }
+                        RibbonCheckBox {
+                            accent-color: #217346;
+                            text: @tr("打印");
+                            checked: false;
+                            enabled: false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

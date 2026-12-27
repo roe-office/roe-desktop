@@ -48,102 +48,59 @@ export component CalcRibbonFormula inherits Rectangle {
                     spacing: 6px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/math_formula.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/formula_insert.svg");
                         label: @tr("插入函数");
                         tooltip: @tr("插入函数向导 (Shift+F3)");
                     }
 
 
-                    VerticalLayout {
-                        spacing: 1px;
-                        RibbonButton {
-                            show-label: true;
-                            has-icon: true;
-                            min-w: 88px;
-                            height: 20px;
-                            icon-source: @image-url("../icons/fluent/autosum.svg");
-                            label: @tr("自动求和");
-                            tooltip: @tr("SUM — 对选定区域求和");
-                            clicked => { root.action("calc.autosum"); }
-                        }
-                        RibbonButton {
-                            show-label: true;
-                            has-icon: true;
-                            min-w: 88px;
-                            height: 20px;
-                            icon-source: @image-url("../icons/fluent/dollar.svg");
-                            label: @tr("财务"); dropdown: true;
-                            tooltip: @tr("财务函数");
-                            clicked => { root.request-fn-menu("financial", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
-                        }
-                        RibbonButton {
-                            show-label: true;
-                            has-icon: true;
-                            min-w: 88px;
-                            height: 20px;
-                            icon-source: @image-url("../icons/fluent/logic.svg");
-                            label: @tr("逻辑"); dropdown: true;
-                            tooltip: @tr("逻辑函数");
-                            clicked => { root.request-fn-menu("logical", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
-                        }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/calc/formula_autosum.svg");
+                        label: @tr("自动求和");
+                        tooltip: @tr("SUM — 对选定区域求和");
+                        clicked => { root.action("calc.autosum"); }
                     }
-
-                    VerticalLayout {
-                        spacing: 1px;
-                        RibbonButton {
-                            show-label: true;
-                            has-icon: true;
-                            min-w: 88px;
-                            height: 20px;
-                            icon-source: @image-url("../icons/fluent/symbol.svg");
-                            label: @tr("文本"); dropdown: true;
-                            tooltip: @tr("文本函数");
-                            clicked => { root.request-fn-menu("text", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
-                        }
-                        RibbonButton {
-                            show-label: true;
-                            has-icon: true;
-                            min-w: 88px;
-                            height: 20px;
-                            icon-source: @image-url("../icons/fluent/calendar.svg");
-                            label: @tr("日期和时间"); dropdown: true;
-                            tooltip: @tr("日期和时间函数");
-                            clicked => { root.request-fn-menu("datetime", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
-                        }
-                        RibbonButton {
-                            show-label: true;
-                            has-icon: true;
-                            min-w: 88px;
-                            height: 20px;
-                            icon-source: @image-url("../icons/fluent/document_search.svg");
-                            label: @tr("查找与引用"); dropdown: true;
-                            tooltip: @tr("查找与引用函数");
-                            clicked => { root.request-fn-menu("lookup", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
-                        }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/calc/formula_financial.svg");
+                        label: @tr("财务"); dropdown: true;
+                        tooltip: @tr("财务函数");
+                        clicked => { root.request-fn-menu("financial", self.absolute-position.x - self.x, self.absolute-position.y - self.y + self.height + 2px); }
                     }
-
-                    VerticalLayout {
-                        spacing: 1px;
-                        RibbonButton {
-                            show-label: true;
-                            has-icon: true;
-                            min-w: 88px;
-                            height: 20px;
-                            icon-source: @image-url("../icons/fluent/math_symbols.svg");
-                            label: @tr("数学和三角"); dropdown: true;
-                            tooltip: @tr("数学和三角函数");
-                            clicked => { root.request-fn-menu("math", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
-                        }
-                        RibbonButton {
-                            show-label: true;
-                            has-icon: true;
-                            min-w: 88px;
-                            height: 20px;
-                            icon-source: @image-url("../icons/fluent/grid_dots.svg");
-                            label: @tr("其他函数"); dropdown: true;
-                            tooltip: @tr("统计/工程/信息等其他函数");
-                            clicked => { root.request-fn-menu("other", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
-                        }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/calc/formula_logical.svg");
+                        label: @tr("逻辑"); dropdown: true;
+                        tooltip: @tr("逻辑函数");
+                        clicked => { root.request-fn-menu("logical", self.absolute-position.x - self.x, self.absolute-position.y - self.y + self.height + 2px); }
+                    }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/calc/formula_text.svg");
+                        label: @tr("文本"); dropdown: true;
+                        tooltip: @tr("文本函数");
+                        clicked => { root.request-fn-menu("text", self.absolute-position.x - self.x, self.absolute-position.y - self.y + self.height + 2px); }
+                    }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/calc/formula_datetime.svg");
+                        label: @tr("日期和时间"); dropdown: true;
+                        tooltip: @tr("日期和时间函数");
+                        clicked => { root.request-fn-menu("datetime", self.absolute-position.x - self.x, self.absolute-position.y - self.y + self.height + 2px); }
+                    }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/calc/formula_lookup.svg");
+                        label: @tr("查找与引用"); dropdown: true;
+                        tooltip: @tr("查找与引用函数");
+                        clicked => { root.request-fn-menu("lookup", self.absolute-position.x - self.x, self.absolute-position.y - self.y + self.height + 2px); }
+                    }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/calc/formula_math_trig.svg");
+                        label: @tr("数学和三角"); dropdown: true;
+                        tooltip: @tr("数学和三角函数");
+                        clicked => { root.request-fn-menu("math", self.absolute-position.x - self.x, self.absolute-position.y - self.y + self.height + 2px); }
+                    }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/calc/formula_more.svg");
+                        label: @tr("其他函数"); dropdown: true;
+                        tooltip: @tr("统计/工程/信息等其他函数");
+                        clicked => { root.request-fn-menu("other", self.absolute-position.x - self.x, self.absolute-position.y - self.y + self.height + 2px); }
                     }
                 }
             }
@@ -156,7 +113,7 @@ export component CalcRibbonFormula inherits Rectangle {
                     spacing: 6px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/rename.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/formula_name_manager.svg");
                         label: @tr("名称管理器");
                         tooltip: @tr("管理命名区域 (Ctrl+F3)");
                         clicked => { root.action("calc.name_manager"); }
@@ -170,7 +127,7 @@ export component CalcRibbonFormula inherits Rectangle {
                             has-icon: true;
                             min-w: 88px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/rename.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/name_define.svg");
                             label: @tr("定义名称");
                             tooltip: @tr("为单元格区域定义名称");
                         }
@@ -179,7 +136,7 @@ export component CalcRibbonFormula inherits Rectangle {
                             has-icon: true;
                             min-w: 88px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/autosum.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/name_use.svg");
                             label: @tr("在公式中使用");
                             tooltip: @tr("在公式中插入已定义的名称");
                         }
@@ -188,7 +145,7 @@ export component CalcRibbonFormula inherits Rectangle {
                             has-icon: true;
                             min-w: 88px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/table_cells_merge.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/name_from_selection.svg");
                             label: @tr("由所选区域创建");
                             tooltip: @tr("根据选定区域自动创建名称");
                         }
@@ -210,7 +167,7 @@ export component CalcRibbonFormula inherits Rectangle {
                             has-icon: true;
                             min-w: 112px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/arrow_trending_lines_filled.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/formula_trace_precedents.svg");
                             label: @tr("追踪引用单元格");
                             tooltip: @tr("显示影响当前单元格的单元格");
                         }
@@ -219,7 +176,7 @@ export component CalcRibbonFormula inherits Rectangle {
                             has-icon: true;
                             min-w: 112px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/arrow_trending_lines_filled.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/formula_trace_dependents.svg");
                             label: @tr("追踪从属单元格");
                             tooltip: @tr("显示依赖当前单元格的单元格");
                         }
@@ -228,7 +185,7 @@ export component CalcRibbonFormula inherits Rectangle {
                             has-icon: true;
                             min-w: 112px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/dismiss.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/formula_remove_arrows.svg");
                             label: @tr("删除箭头");
                             tooltip: @tr("删除所有追踪箭头");
                         }
@@ -242,7 +199,7 @@ export component CalcRibbonFormula inherits Rectangle {
                             has-icon: true;
                             min-w: 80px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/math_formula.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/formula_show.svg");
                             label: @tr("显示公式");
                             tooltip: @tr("切换显示公式/值 (Ctrl+`)");
                         }
@@ -251,7 +208,7 @@ export component CalcRibbonFormula inherits Rectangle {
                             has-icon: true;
                             min-w: 80px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/spell_check.svg");
+                            icon-source: @image-url("../icons/office_mac/common/spell_check.svg");
                             label: @tr("错误检查");
                             tooltip: @tr("检查公式错误");
                         }
@@ -260,7 +217,7 @@ export component CalcRibbonFormula inherits Rectangle {
                             has-icon: true;
                             min-w: 80px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/window_new.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/watch_window.svg");
                             label: @tr("监视窗口");
                             tooltip: @tr("监视单元格值变化");
                         }
@@ -276,7 +233,7 @@ export component CalcRibbonFormula inherits Rectangle {
                     spacing: 6px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/arrow_rotate_clockwise.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/formula_calc_options.svg");
                         label: @tr("计算选项");
                         tooltip: @tr("设置自动/手动计算模式（占位，未接列表）");
                     }
@@ -289,7 +246,7 @@ export component CalcRibbonFormula inherits Rectangle {
                             has-icon: true;
                             min-w: 80px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/arrow_rotate_clockwise.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/calc_now.svg");
                             label: @tr("立即计算");
                             tooltip: @tr("立即重新计算所有公式 (F9)");
                         }
@@ -298,7 +255,7 @@ export component CalcRibbonFormula inherits Rectangle {
                             has-icon: true;
                             min-w: 80px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/document.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/calc_sheet.svg");
                             label: @tr("计算工作表");
                             tooltip: @tr("计算当前工作表 (Shift+F9)");
                         }

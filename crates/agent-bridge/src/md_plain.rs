@@ -56,7 +56,7 @@ fn convert_line(line: &str) -> Option<String> {
 }
 
 /// 行内:去 ** 和反引号,链接改成"文字 (url)"。
-fn inline(s: &str) -> String {
+pub fn inline(s: &str) -> String {
     strip_links(&s.replace("**", "").replace('`', ""))
 }
 

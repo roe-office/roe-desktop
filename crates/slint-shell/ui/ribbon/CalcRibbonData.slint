@@ -47,7 +47,7 @@ export component CalcRibbonData inherits Rectangle {
                     spacing: 2px;
 
                     df-btn := RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/database.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/data_get_polars.svg");
                         label: @tr("获取数据(Polars)");
                         tooltip: @tr("导入 CSV / Parquet(含 Hive 目录) / Excel 为数据集");
                         clicked => { root.request-df-menu(df-btn.absolute-position.x, df-btn.absolute-position.y + df-btn.height + 2px); }
@@ -56,7 +56,7 @@ export component CalcRibbonData inherits Rectangle {
                     Rectangle {
                         opacity: 0.5;
                         RibbonBigButton {
-                            icon-source: @image-url("../icons/fluent/screenshot.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/data_from_image.svg");
                             label: @tr("来自图片的数据");
                             tooltip: @tr("从图片OCR提取数据（开发中）");
                         }
@@ -64,14 +64,14 @@ export component CalcRibbonData inherits Rectangle {
 
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/document_search.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/data_sql.svg");
                         label: @tr("SQL查询");
                         tooltip: @tr("使用SQL查询当前表格数据（Polars SQLContext）");
                         clicked => { root.open-sql-panel(); }
                     }
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/data_bar_vertical.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/data_df_analysis.svg");
                         label: @tr("DF分析");
                         tooltip: @tr("Polars数据分析脚本（df_info/pivot/sql/unique_values）");
                         clicked => { root.open-df-panel(); }
@@ -87,7 +87,7 @@ export component CalcRibbonData inherits Rectangle {
                     spacing: 6px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/arrow_rotate_clockwise.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/data_refresh_all.svg");
                         label: @tr("全部刷新");
                         tooltip: @tr("刷新所有数据连接");
                     }
@@ -100,7 +100,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 80px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/database.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/connections.svg");
                             label: @tr("查询&连接");
                             tooltip: @tr("查看查询和连接");
                         }
@@ -109,7 +109,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 80px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/document.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/connection_props.svg");
                             label: @tr("属性");
                             tooltip: @tr("数据连接属性");
                         }
@@ -118,7 +118,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 80px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/insert_link.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/edit_links.svg");
                             label: @tr("编辑链接");
                             tooltip: @tr("编辑外部链接");
                         }
@@ -140,7 +140,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 72px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/arrow_sort_up.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/sort_asc.svg");
                             label: @tr("升序");
                             tooltip: @tr("升序排序 (A→Z)");
                             clicked => { root.action("calc.sort_asc"); }
@@ -150,7 +150,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 72px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/arrow_sort_down.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/sort_desc.svg");
                             label: @tr("降序");
                             tooltip: @tr("降序排序 (Z→A)");
                             clicked => { root.action("calc.sort_desc"); }
@@ -158,14 +158,14 @@ export component CalcRibbonData inherits Rectangle {
                     }
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/arrow_sort.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/sort_custom.svg");
                         label: @tr("自定义排序");
                         tooltip: @tr("自定义排序");
                         clicked => { root.action("calc.sort_custom"); }
                     }
 
                     filter-trigger := RibbonBigButton {
-                        icon-source: @image-url("../icons/lucide/funnel.svg");
+                        icon-source: @image-url("../icons/office_mac/common/filter.svg");
                         label: @tr("筛选");
                         tooltip: @tr("自动筛选(开/关)");
                         active: root.filter-active;
@@ -179,7 +179,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 72px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/dismiss.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/filter_clear.svg");
                             label: @tr("清除");
                             tooltip: @tr("清除筛选");
                             clicked => { root.action("calc.filter_clear"); }
@@ -189,7 +189,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 72px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/arrow_rotate_clockwise.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/filter_reapply.svg");
                             label: @tr("重新应用");
                             tooltip: @tr("重新应用筛选");
                             clicked => { root.action("calc.filter_reapply"); }
@@ -199,7 +199,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 72px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/filter.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/filter_advanced.svg");
                             label: @tr("高级");
                             tooltip: @tr("高级筛选");
                         }
@@ -221,7 +221,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 88px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/table_cells_split.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/text_to_columns.svg");
                             label: @tr("文本拆分为列");
                             tooltip: @tr("将文本按分隔符拆分为多列");
                             clicked => { root.action("calc.text_to_columns"); }
@@ -231,7 +231,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 88px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/flash.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/flash_fill.svg");
                             label: @tr("快速填充");
                             tooltip: @tr("Flash Fill — 智能识别填充规律");
                         }
@@ -240,7 +240,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 88px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/table_dismiss.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/remove_duplicates.svg");
                             label: @tr("删除重复值");
                             tooltip: @tr("删除重复行");
                             clicked => { root.action("calc.delete_dups"); }
@@ -254,7 +254,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 80px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/checkmark.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/data_validation.svg");
                             label: @tr("数据验证");
                             tooltip: @tr("设置单元格输入规则和下拉列表");
                             clicked => { root.action("calc.data_validation"); }
@@ -264,7 +264,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 80px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/table_calculator.svg");
+                            icon-source: @image-url("../icons/office_mac/calc/consolidate.svg");
                             label: @tr("合并计算");
                             tooltip: @tr("合并多个区域的数据");
                         }
@@ -275,7 +275,7 @@ export component CalcRibbonData inherits Rectangle {
                                 has-icon: true;
                                 min-w: 80px;
                                 height: 20px;
-                                icon-source: @image-url("../icons/fluent/data_bar_vertical.svg");
+                                icon-source: @image-url("../icons/office_mac/calc/what_if.svg");
                                 label: @tr("模拟分析");
                                 tooltip: @tr("模拟分析工具（开发中）");
                             }
@@ -289,7 +289,7 @@ export component CalcRibbonData inherits Rectangle {
                 label: @tr("数据分析");
 
                 stat-btn := RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/table_calculator.svg");
+                    icon-source: @image-url("../icons/office_mac/common/data_analysis.svg");
                     label: @tr("数据分析");
                     tooltip: @tr("描述性统计 / 相关 / 检验 / 方差分析 / 回归 / 移动平均 / 指数平滑");
                     clicked => { root.request-stat-menu(stat-btn.absolute-position.x, stat-btn.absolute-position.y + stat-btn.height + 2px); }
@@ -304,19 +304,19 @@ export component CalcRibbonData inherits Rectangle {
                     spacing: 2px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/group.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/group_outline.svg");
                         label: @tr("组合");
                         tooltip: @tr("将行列组合为分级显示");
                     }
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/group_dismiss.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/ungroup_outline.svg");
                         label: @tr("取消组合");
                         tooltip: @tr("取消行列组合");
                     }
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/lucide/diagram-flow-vertical.svg");
+                        icon-source: @image-url("../icons/office_mac/calc/subtotal.svg");
                         label: @tr("分类汇总");
                         tooltip: @tr("按分类汇总数据");
                         clicked => { root.action("calc.subtotal"); }
@@ -330,7 +330,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 72px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/indent_increase.svg");
+                            icon-source: @image-url("../icons/office_mac/common/indent_increase.svg");
                             label: @tr("显示详细");
                             tooltip: @tr("展开分组");
                         }
@@ -339,7 +339,7 @@ export component CalcRibbonData inherits Rectangle {
                             has-icon: true;
                             min-w: 72px;
                             height: 20px;
-                            icon-source: @image-url("../icons/fluent/indent_decrease.svg");
+                            icon-source: @image-url("../icons/office_mac/common/indent_decrease.svg");
                             label: @tr("隐藏详细");
                             tooltip: @tr("折叠分组");
                         }

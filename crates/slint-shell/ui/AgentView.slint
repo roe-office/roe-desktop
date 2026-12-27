@@ -632,22 +632,9 @@ export component AgentView inherits Rectangle {
                         x: 0px; y: 0px;
                         width: parent.width;
                         height: parent.height;
-                        padding-left: 8px;
+                        padding-left: 16px;
                         spacing: 6px;
                         alignment: start;
-
-                        agent-home-btn := TouchArea {
-                            width: 32px;
-                            clicked => { root.home-clicked(); }
-                            Image {
-                                x: (parent.width - self.width) / 2;
-                                y: (parent.height - self.height) / 2;
-                                source: @image-url("icons/fluent/home.svg");
-                                width: 16px;
-                                height: 16px;
-                                colorize: agent-home-btn.has-hover ? #3F4189 : #9ca3af;
-                            }
-                        }
 
                         Text {
                             vertical-alignment: center;
@@ -717,7 +704,7 @@ export component AgentView inherits Rectangle {
                                     Image {
                                         x: 0px;
                                         y: (parent.height - self.height) / 2;
-                                        source: @image-url("icons/fluent/folder.svg");
+                                        source: @image-url("icons/office_mono/mono/folder.svg");
                                         width: 16px;
                                         height: 16px;
                                         colorize: #3F4189;
@@ -914,7 +901,7 @@ export component AgentView inherits Rectangle {
                                     y: (parent.height - self.height) / 2;
                                     width: 16px;
                                     height: 16px;
-                                    source: @image-url("icons/fluent/edit.svg");
+                                    source: @image-url("icons/office_mono/mono/edit.svg");
                                     colorize: (conv-touch.mouse-x >= parent.width - 52px && conv-touch.mouse-x < parent.width - 28px) ? #3F4189 : #9ca3af;
                                     visible: parent.show-tools;
                                 }
@@ -923,7 +910,7 @@ export component AgentView inherits Rectangle {
                                     y: (parent.height - self.height) / 2;
                                     width: 16px;
                                     height: 16px;
-                                    source: @image-url("icons/fluent/delete.svg");
+                                    source: @image-url("icons/office_mono/mono/delete.svg");
                                     colorize: conv-touch.mouse-x >= parent.width - 28px ? #dc2626 : #9ca3af;
                                     visible: parent.show-tools;
                                 }
@@ -987,49 +974,6 @@ export component AgentView inherits Rectangle {
                 width: parent.width;
                 height: parent.height;
 
-                // 顶部小工具条：折叠侧栏按钮 + 模型/隐私下拉
-                Rectangle {
-                    height: 36px;
-
-                    Rectangle {
-                        y: parent.height - 1px;
-                        width: parent.width;
-                        height: 1px;
-                        background: #f0f0f3;
-                    }
-
-                    HorizontalLayout {
-                        x: 0px; y: 0px;
-                        width: parent.width;
-                        height: parent.height;
-
-                        collapse-btn := TouchArea {
-                            width: 40px;
-                            clicked => { root.sidebar-collapsed = !root.sidebar-collapsed; root.sidebar-toggle(); }
-                            Image {
-                                x: (parent.width - self.width) / 2;
-                                y: (parent.height - self.height) / 2;
-                                source: @image-url("icons/fluent/sidebar_toggle.svg");
-                                width: 16px;
-                                height: 16px;
-                                colorize: root.sidebar-collapsed ? #9ca3af : #3F4189;
-                            }
-                        }
-
-                        Rectangle { horizontal-stretch: 1; }
-
-                        AiStatusPill {
-                            configured: root.configured;
-                            profile-names: root.profile-names;
-                            active-profile: root.active-profile;
-                            toggle-list => { root.model-dropdown-open = !root.model-dropdown-open; }
-                            open-settings => { root.model-dropdown-open = false; root.open-settings(); }
-                        }
-
-                        Rectangle { width: 14px; }
-                    }
-                }
-
                 // 消息流
                 Rectangle {
                     vertical-stretch: 1;
@@ -1050,7 +994,7 @@ export component AgentView inherits Rectangle {
                                     Image {
                                         x: (parent.width - self.width) / 2;
                                         y: (parent.height - self.height) / 2;
-                                        source: @image-url("icons/lucide/sparkle.svg");
+                                        source: @image-url("icons/office_mono/mono/ai_sparkle.svg");
                                         colorize: #6d28d9; width: 16px; height: 16px;
                                     }
                                 }
@@ -1371,9 +1315,11 @@ export component AgentView inherits Rectangle {
     }
 
     // ══════════ AI 配置下拉(AgentView 根层级,避免被消息流遮挡)══════════
+    // 模型下拉框展开 2 秒后自动收起
+    Timer { interval: 2s; running: root.model-dropdown-open; triggered => { root.model-dropdown-open = false; } }
     if root.model-dropdown-open : AiProfileList {
-        x: root.width - self.width - 14px;
-        y: 36px;
+        x: root.width - 138px - 8px - self.width;
+        y: 2px;
         z: 100;
         profile-names: root.profile-names;
         profile-vision: root.profile-vision;

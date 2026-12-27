@@ -6914,6 +6914,7 @@ dependencies = [
  "base64 0.22.1",
  "ratex-types",
  "serde",
+ "serde_json",
  "slotmap",
  "smallvec",
 ]
@@ -6925,6 +6926,7 @@ dependencies = [
  "base64 0.22.1",
  "csv",
  "encoding_rs",
+ "image",
  "quick-xml 0.36.2",
  "roe-formula",
  "roe-model",

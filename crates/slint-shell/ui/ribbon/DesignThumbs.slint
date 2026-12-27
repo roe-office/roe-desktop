@@ -1,0 +1,180 @@
+// v440: 设计 Tab 用的缩略卡/画廊壳/小弹层按钮(Impress 先用,Writer 样式集卡复用)
+// UNWIRED: 本文件只有外观,数据全由调用方传入。
+import { DropArrow } from "DropArrow.slint";
+
+// 缩略卡:左上标题,底部一行强调色块。尺寸由调用方设置(母版卡 74x48,变体卡 60x48,Writer 样式卡 78x48)。
+export component DesignThumbCard inherits Rectangle {
+    in property <string> title: "";
+    in property <brush> card-bg: #ffffff;
+    in property <color> card-fg: #0f172a;
+    in property <[color]> swatches: [];
+    in property <bool> selected: false;
+    callback clicked();
+    callback hover-changed(bool);
+
+    border-radius: 3px;
+    border-width: root.selected ? 2px : 1px;
+    border-color: root.selected ? #2b579a : ta.has-hover ? #888888 : #d4d4d8;
+    background: root.card-bg;
+    clip: true;
+
+    Text {
+        x: 6px; y: 5px;
+        text: root.title;
+        font-size: 11px;
+        font-weight: 700;
+        color: root.card-fg;
+    }
+    HorizontalLayout {
+        x: 6px;
+        y: parent.height - 12px;
+        width: parent.width - 12px;
+        height: 4px;
+        spacing: 2px;
+        alignment: start;
+        for c in root.swatches : Rectangle {
+            width: 8px; height: 4px; border-radius: 1px; background: c;
+        }
+    }
+    ta := TouchArea {
+        changed has-hover => { root.hover-changed(self.has-hover); }
+        clicked => { root.clicked(); }
+    }
+}
+
+// 画廊壳:圆角边框 + 卡片区(@children)+ 右侧 20px 展开 ▾(expandable=false 则不显示)。
+// expand 的坐标取法与 RibbonPopoverButton 一致(窗口绝对坐标,画廊左下角)。
+export component DockedGallery inherits Rectangle {
+    in property <bool> expandable: true;
+    callback expand(length, length);
+
+    height: 60px;
+    border-width: 1px;
+    border-color: #d4d4d8;
+    border-radius: 5px;
+    background: #fafafa;
+    clip: true;
+
+    HorizontalLayout {
+        spacing: 0px;
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 6px;
+            padding-top: 5px;
+            padding-bottom: 5px;
+            spacing: 6px;
+            alignment: start;
+            @children
+        }
+        if root.expandable : Rectangle {
+            width: 20px;
+            background: eta.has-hover ? #e4e4e7 : #f4f4f5;
+            Rectangle { x: 0px; width: 1px; background: #e4e4e7; }
+            DropArrow {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+            }
+            eta := TouchArea {
+                clicked => {
+                    root.expand(root.absolute-position.x - root.x, root.absolute-position.y + root.height);
+                }
+            }
+        }
+    }
+}
+
+// 24px 高的小弹层按钮:可带前缀(如 Aa)或最多若干个 12x13 色块,右侧 ▾。
+export component DesignSmallPopoverButton inherits Rectangle {
+    in property <string> label: "";
+    in property <string> prefix: "";
+    in property <[color]> swatches: [];
+    in property <bool> open: false;
+    callback request-open(length, length);
+
+    property <length> label-x: root.prefix != "" ? 8px + pfx.width + 5px
+        : root.swatches.length > 0 ? 8px + root.swatches.length * 14px : 8px;
+
+    height: 24px;
+    width: max(64px, lbl.x + lbl.width + 4px + 12px + 6px);
+    border-radius: 3px;
+    background: ta.pressed ? #d6d6d6 : root.open ? #dde8f8 : ta.has-hover ? #ebebeb : transparent;
+
+    HorizontalLayout {
+        x: 8px;
+        y: (parent.height - 13px) / 2;
+        height: 13px;
+        spacing: 2px;
+        alignment: start;
+        for c in root.swatches : Rectangle {
+            width: 12px; height: 13px; border-radius: 1px;
+            background: c;
+            border-width: 1px; border-color: #00000020;
+        }
+    }
+    pfx := Text {
+        x: 8px;
+        y: (parent.height - self.height) / 2;
+        text: root.prefix;
+        font-size: 11px;
+        font-weight: 700;
+        color: #333333;
+    }
+    lbl := Text {
+        x: root.label-x;
+        y: (parent.height - self.height) / 2;
+        text: root.label;
+        font-size: 11px;
+        color: #333333;
+    }
+    DropArrow {
+        x: lbl.x + lbl.width + 4px;
+        y: (parent.height - self.height) / 2;
+    }
+    ta := TouchArea {
+        clicked => {
+            root.request-open(root.absolute-position.x - root.x, root.absolute-position.y + root.height);
+        }
+    }
+}
+
+// v441: Writer 样式集卡(78x48):名称 / Heading 1 / 灰线。
+// UNWIRED: 强调色默认写死 cloud_ocean 的 accent1,不跟随配色方案。
+export component WriterStyleCard inherits Rectangle {
+    in property <string> title: "";
+    in property <color> title-color: #0f172a;
+    in property <color> accent: #2563eb;
+    in property <bool> selected: false;
+    callback clicked();
+    callback hover-changed(bool);
+
+    border-radius: 3px;
+    border-width: root.selected ? 2px : 1px;
+    border-color: root.selected ? #2b579a : ta.has-hover ? #888888 : #d4d4d8;
+    background: #ffffff;
+    clip: true;
+
+    Text {
+        x: 6px; y: 5px;
+        text: root.title;
+        font-size: 11px;
+        font-weight: 700;
+        color: root.title-color;
+    }
+    Text {
+        x: 6px; y: 25px;
+        text: "Heading 1";
+        font-size: 9px;
+        font-weight: 600;
+        color: root.accent;
+    }
+    Rectangle {
+        x: 6px; y: 40px;
+        width: (parent.width - 12px) * 0.85;
+        height: 2px;
+        background: #cbd5e1;
+    }
+    ta := TouchArea {
+        changed has-hover => { root.hover-changed(self.has-hover); }
+        clicked => { root.clicked(); }
+    }
+}

@@ -927,6 +927,36 @@ fn apply_ui_language(idx: i32) {
     doc_core::set_placeholder_lang(!(code.is_empty() || code.starts_with("zh")));
 }
 
+/// 预览 md/txt:在内存里造一个 Writer 文档,按行成段(md 先去标记)。
+/// 第一期只做纯文本,不映射标题/表格。超过 1MB 拒绝,超过 3000 行截断。
+fn build_text_preview_doc(sess: &mut doc_core::TileCacheRust, bytes: &[u8], is_md: bool) -> bool {
+    if bytes.len() > 1_048_576 { return false; }
+    let raw = String::from_utf8_lossy(bytes).to_string();
+    let raw = raw.trim_start_matches('\u{feff}').to_string();
+    let raw = raw.replace("\r\n", "\n").replace('\r', "\n").replace('\t', "    ");
+    let raw: String = raw.chars().filter(|c| *c == '\n' || !c.is_control()).collect();
+    let mut lines: Vec<&str> = raw.split('\n').collect();
+    let truncated = lines.len() > 3000;
+    if truncated { lines.truncate(3000); }
+    let mut src = lines.join("\n");
+    if truncated { src.push_str("\n(内容已截断)"); }
+    // 第一期映射:md 的标题/列表/表格;txt 与其余内容按纯文本段落
+    let blocks = if is_md { agent_bridge::md_blocks::parse_markdown(&src) } else { agent_bridge::md_blocks::parse_text(&src) };
+    let plan = agent_bridge::md_blocks::build_plan(&blocks);
+    if sess.new_document(1) == 0 { return false; }
+    // new_document(1) 自带一个空段落:首块是段落时文字直接填进去
+    if let Some(first) = &plan.first_text {
+        if !first.is_empty() { let _ = sess.insert_text(0, 0, first); }
+    }
+    for script in &plan.scripts {
+        let r = sess.execute_script(script);
+        if !r.contains("\"ok\":true") && !r.contains("\"ok\": true") {
+            eprintln!("[text_preview] 脚本返回: {}", r);
+        }
+    }
+    true
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     // ===== v67新增：window_attributes_hook 探针，先只打印日志验证hook本身能正常工作，不改任何属性 =====
     {
@@ -5051,6 +5081,8 @@ fn main() -> Result<(), slint::PlatformError> {
     let state_iu = state.clone();
     let app_weak_iu = app_weak.clone();
     app.on_impress_undo_redo(move |is_redo| {
+        let theme_sig = || state_iu.borrow_mut().session.as_mut().map(|x| x.theme_swatches_json());
+        let theme_before = theme_sig();
         if let Some(app_m) = app_weak_iu.upgrade() {
             if app_m.get_impress_master_mode() {
                 let ok = {
@@ -5063,6 +5095,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 if ok {
                     let row = app_m.get_impress_master_sel();
                     refresh_master_thumbs(&app_m, &state_iu);
+                    if theme_sig() != theme_before { refresh_all_impress_thumbnails(&app_m, &state_iu); }
                     // v320o: 撤销后行数可能变少，选中行夹到有效范围
                     let cnt = app_m.get_impress_master_li().row_count() as i32;
                     let row = if cnt <= 0 { 0 } else { row.min(cnt - 1).max(0) };
@@ -5125,8 +5158,12 @@ fn main() -> Result<(), slint::PlatformError> {
         {
             let cnt = app.get_impress_slide_count().max(0) as usize;
             let c = idx as usize;
-            for i in c.saturating_sub(1)..=(c + 1) {
-                if i < cnt { refresh_impress_thumbnail(&app, &state_iu, i); }
+            if theme_sig() != theme_before {
+                refresh_all_impress_thumbnails(&app, &state_iu);
+            } else {
+                for i in c.saturating_sub(1)..=(c + 1) {
+                    if i < cnt { refresh_impress_thumbnail(&app, &state_iu, i); }
+                }
             }
         }
     });
@@ -7485,7 +7522,7 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
                     if app.get_active_impress_tab().as_str() == "shape" || app.get_active_impress_tab().as_str() == "chart" {
                         app.set_active_impress_tab("home".into());
                     }
-                } else {
+                } else if matches!(app.get_active_impress_tab().as_str(), "shape" | "chart") {
                     app.set_active_impress_tab(if is_chart { "chart" } else { "shape" }.into());
                 }
             }
@@ -7757,6 +7794,117 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
             };
             if ok { app.invoke_impress_render_viewport(0.0); }
             else { app.set_status_msg("设置图片填充失败".into()); }
+        });
+    }
+    // 设计 Tab:换配色/字体预设(空串表示该项不变)。换色影响所有页,缩略图全量重画。
+    {
+        {
+            let app_weak_m = app_weak.clone();
+            let state_m = state.clone();
+            app.on_impress_master_decor_apply(move |master_id| {
+                let Some(app) = app_weak_m.upgrade() else { return };
+                let ok = {
+                    let mut s = state_m.borrow_mut();
+                    let sess = match s.session.as_mut() { Some(x) => x, None => return };
+                    if sess.get_doc_type() != "impress" { return; }
+                    sess.begin_edit();
+                    let done = sess.impress_apply_master_decor(master_id.as_str());
+                    if done { sess.commit_edit(); } else { sess.discard_edit(); }
+                    done
+                };
+                if !ok { app.set_status_msg("应用母版失败".into()); return; }
+                if app.get_impress_master_mode() {
+                    refresh_master_thumbs(&app, &state_m);
+                    show_master_canvas(&app, &state_m, app.get_impress_master_sel());
+                } else {
+                    app.invoke_impress_render_viewport(0.0);
+                }
+                refresh_all_impress_thumbnails(&app, &state_m);
+            });
+        }
+        {
+            let app_weak_v = app_weak.clone();
+            let state_v = state.clone();
+            app.on_impress_variant_apply(move |variant| {
+                let Some(app) = app_weak_v.upgrade() else { return };
+                let ok = {
+                    let mut s = state_v.borrow_mut();
+                    let sess = match s.session.as_mut() { Some(x) => x, None => return };
+                    if sess.get_doc_type() != "impress" { return; }
+                    sess.begin_edit();
+                    let done = sess.impress_apply_variant(variant.as_str());
+                    if done { sess.commit_edit(); } else { sess.discard_edit(); }
+                    done
+                };
+                if !ok { app.set_status_msg("应用变体失败".into()); app.invoke_impress_theme_sync(); return; }
+                if app.get_impress_master_mode() {
+                    refresh_master_thumbs(&app, &state_v);
+                    show_master_canvas(&app, &state_v, app.get_impress_master_sel());
+                } else {
+                    app.invoke_impress_render_viewport(0.0);
+                }
+                refresh_all_impress_thumbnails(&app, &state_v);
+            });
+        }
+        let app_weak_th = app_weak.clone();
+        let state_th = state.clone();
+        app.on_impress_theme_apply(move |color_id, font_id| {
+            let Some(app) = app_weak_th.upgrade() else { return };
+            let ok = {
+                let mut s = state_th.borrow_mut();
+                let sess = match s.session.as_mut() { Some(x) => x, None => return };
+                if sess.get_doc_type() != "impress" { return; }
+                sess.begin_edit();
+                let done = sess.impress_apply_theme_preset(color_id.as_str(), font_id.as_str());
+                if done { sess.commit_edit(); } else { sess.discard_edit(); }
+                done
+            };
+            if !ok { app.set_status_msg("应用主题失败".into()); return; }
+            if !color_id.is_empty() { app.set_design_color_sel(color_id); }
+            if !font_id.is_empty() { app.set_design_font_sel(font_id); }
+            if app.get_impress_master_mode() {
+                refresh_master_thumbs(&app, &state_th);
+                show_master_canvas(&app, &state_th, app.get_impress_master_sel());
+            } else {
+                app.invoke_impress_render_viewport(0.0);
+            }
+            refresh_all_impress_thumbnails(&app, &state_th);
+        });
+    }
+    // 设计 Tab:弹层高亮取自文档主题,对不上预设时为空串(不高亮)
+    {
+        let app_weak_ts = app_weak.clone();
+        let state_ts = state.clone();
+        app.on_impress_theme_sync(move || {
+            let Some(app) = app_weak_ts.upgrade() else { return };
+            let json = state_ts.borrow_mut().session.as_mut().and_then(|x| x.impress_theme_preset_ids_json());
+            let v: serde_json::Value = json.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
+            app.set_design_color_sel(v["color"].as_str().unwrap_or("").into());
+            app.set_design_font_sel(v["font"].as_str().unwrap_or("").into());
+            app.set_design_variant_sel(v["variant"].as_str().unwrap_or("").into());
+        });
+    }
+    // 任一弹层打开时按文档主题刷新 70 格色板(无文档时保留现值)
+    {
+        let app_weak_sw = app_weak.clone();
+        let state_sw = state.clone();
+        app.on_swatches_sync(move || {
+            let Some(app) = app_weak_sw.upgrade() else { return };
+            let json = state_sw.try_borrow_mut().ok().and_then(|mut s| s.session.as_mut().and_then(|x| x.theme_swatches_json()));
+            let Some(v) = json.and_then(|j| serde_json::from_str::<serde_json::Value>(&j).ok()) else { return };
+            let Some(grid) = v["grid"].as_array() else { return };
+            let list: Vec<FillSwatch> = grid
+                .iter()
+                .filter_map(|x| {
+                    let h = x.as_str()?.to_ascii_lowercase();
+                    let n = u32::from_str_radix(h.strip_prefix('#')?, 16).ok()?;
+                    let c = slint::Color::from_rgb_u8((n >> 16) as u8, (n >> 8) as u8, n as u8);
+                    Some(FillSwatch { hex: h.into(), c })
+                })
+                .collect();
+            if list.len() == 70 {
+                app.global::<ThemeSwatches>().set_palette(slint::ModelRc::new(slint::VecModel::from(list)));
+            }
         });
     }
     // v318o: Impress 形状样式 / 幻灯片背景（fill:#rrggbb fill:none line:#rrggbb line:none width:n bg:#rrggbb bg:none）
@@ -9546,7 +9694,6 @@ let done = match range {
             app.set_writer_cursor_h(ch as i32);
             app.set_writer_cursor_visible(true);
         }
-        writer_ensure_cursor_visible(&app);
 
         // 重新渲染视口：文档内容已经变化（撤销/重做的核心效果），照抄
         // on_writer_cursor_key末尾同一套渲染收尾模式，保持一致。
@@ -10073,8 +10220,15 @@ let done = match range {
                         return;
                     }
                 };
+                let text_ext = std::path::Path::new(&path_str).extension()
+                    .and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).unwrap_or_default();
                 let mut sess = doc_core::new_tile_cache();
-                if sess.open_document_from_bytes(&bytes, 99) == 0 {
+                let opened = if text_ext == "md" || text_ext == "txt" {
+                    build_text_preview_doc(&mut *sess, &bytes, text_ext == "md")
+                } else {
+                    sess.open_document_from_bytes(&bytes, 99) != 0
+                };
+                if !opened {
                     app.set_status_msg("预览：打开文档失败".into());
                     let fname = std::path::Path::new(&path_str).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                     agent_runtime_for_send.send_action(agent_bridge::AgentAction::PreviewFailed(format!("[系统提示] 用户点击预览文件 {} 失败：文档无法打开（文件可能损坏或格式不被支持）。此条仅供你了解，无需单独回复。", fname)));
@@ -12304,6 +12458,26 @@ let done = match range {
         ppp_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(200), move || sync_ppp_t());
     }
 
+    // 设计 Tab 的配色/字体列表取自内核预设
+    if let Some(v) = doc_core::theme_presets_json().and_then(|j| serde_json::from_str::<serde_json::Value>(&j).ok()) {
+        let text = |x: &serde_json::Value| slint::SharedString::from(x.as_str().unwrap_or(""));
+        let color = |x: &serde_json::Value| {
+            let n = x.as_str().and_then(|h| u32::from_str_radix(h.trim_start_matches('#'), 16).ok()).unwrap_or(0);
+            slint::Color::from_rgb_u8((n >> 16) as u8, (n >> 8) as u8, n as u8)
+        };
+        let colors: Vec<ColorSchemeItem> = v["color_schemes"].as_array().into_iter().flatten()
+            .map(|c| ColorSchemeItem {
+                id: text(&c["id"]), name: text(&c["name"]), cat: text(&c["category"]),
+                a1: color(&c["slots"][4]), a2: color(&c["slots"][5]), a3: color(&c["slots"][6]),
+                a4: color(&c["slots"][7]), a5: color(&c["slots"][8]), a6: color(&c["slots"][9]),
+            })
+            .collect();
+        let fonts: Vec<FontSchemeItem> = v["font_schemes"].as_array().into_iter().flatten()
+            .map(|f| FontSchemeItem { id: text(&f["id"]), name: text(&f["name"]), face: text(&f["major_latin"]) })
+            .collect();
+        app.set_design_color_schemes(slint::ModelRc::new(slint::VecModel::from(colors)));
+        app.set_design_font_schemes(slint::ModelRc::new(slint::VecModel::from(fonts)));
+    }
     let run_result = app.run();
     // v319r: close the document before main returns, while TLS is still alive
     if let Ok(mut s) = state.try_borrow_mut() {

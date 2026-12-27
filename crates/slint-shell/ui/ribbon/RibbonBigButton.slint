@@ -1,3 +1,4 @@
+import { DropArrow } from "DropArrow.slint";
 // 大图标(24px)+文字(10px,自动换行,宽度44px)竖排按钮，整体48x62
 // 用于插入/布局等Tab。Tooltip本次未实现，仅占位属性。
 export component RibbonBigButton inherits Rectangle {
@@ -6,9 +7,10 @@ export component RibbonBigButton inherits Rectangle {
     in property <string> tooltip: "";
     in property <bool> active: false;
     in property <bool> enabled: true;
+    in property <bool> dropdown: false;
     callback clicked();
 
-    width: max(48px, min(measure.preferred-width + 10px, 104px));
+    width: max(48px, min(measure.preferred-width + (root.dropdown ? 20px : 10px), 104px));
     height: 62px;
     measure := Text {
         visible: false;
@@ -34,18 +36,24 @@ export component RibbonBigButton inherits Rectangle {
             alignment: center;
             Image {
                 source: root.icon-source;
-                width: 24px;
-                height: 24px;
+                width: 32px;
+                height: 32px;
                 image-fit: contain;
             }
         }
 
-        Text {
+        if !root.dropdown : Text {
             text: root.label;
             font-size: 10px;
             color: #333333;
             horizontal-alignment: center;
             wrap: word-wrap;
+        }
+        if root.dropdown : HorizontalLayout {
+            alignment: center;
+            spacing: 3px;
+            Text { text: root.label; font-size: 10px; color: #333333; }
+            VerticalLayout { alignment: center; DropArrow { } }
         }
     }
 

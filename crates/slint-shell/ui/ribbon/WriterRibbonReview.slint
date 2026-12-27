@@ -35,12 +35,12 @@ export component WriterRibbonReview inherits Rectangle {
                     spacing: 1px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/spell_check.svg");
+                        icon-source: @image-url("../icons/office_mac/common/spell_check.svg");
                         label: @tr("拼写和语法");
                         tooltip: @tr("拼写和语法检查 (F7)");
                     }
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/word_count.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/word_count.svg");
                         label: @tr("字数统计");
                         tooltip: @tr("查看字数统计");
                     }
@@ -56,13 +56,13 @@ export component WriterRibbonReview inherits Rectangle {
                     spacing: 1px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/new_comment.svg");
+                        icon-source: @image-url("../icons/office_mac/common/comment_new.svg");
                         label: @tr("新建批注");
                         tooltip: @tr("插入批注 (Ctrl+Alt+C)");
                         clicked => { root.action("writer.comment_dialog"); }
                     }
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/comment_dismiss.svg");
+                        icon-source: @image-url("../icons/office_mac/common/comment_delete.svg");
                         label: @tr("删除");
                         tooltip: @tr("删除当前批注");
                         clicked => { root.action("writer.comment_delete_current"); }
@@ -73,7 +73,7 @@ export component WriterRibbonReview inherits Rectangle {
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/chevron_up.svg");
+                            icon-source: @image-url("../icons/office_mac/common/nav_prev.svg");
                             label: @tr("上一条");
                             tooltip: @tr("上一条批注");
                             clicked => { root.action("writer.comment_prev"); }
@@ -81,7 +81,7 @@ export component WriterRibbonReview inherits Rectangle {
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/chevron_down.svg");
+                            icon-source: @image-url("../icons/office_mac/common/nav_next.svg");
                             label: @tr("下一条");
                             tooltip: @tr("下一条批注");
                             clicked => { root.action("writer.comment_next"); }
@@ -89,7 +89,7 @@ export component WriterRibbonReview inherits Rectangle {
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/all_comments.svg");
+                            icon-source: @image-url("../icons/office_mac/common/comment_show.svg");
                             label: @tr("显示批注");
                             tooltip: @tr("显示/隐藏批注");
                         }
@@ -106,20 +106,20 @@ export component WriterRibbonReview inherits Rectangle {
                     spacing: 1px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/document_edit.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/track_changes.svg");
                         active: root.track-active;
                         label: @tr("修订");
                         tooltip: @tr("启用/禁用修订跟踪");
                         clicked => { root.action("writer.revision_toggle"); }
                     }
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/accept_change.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/change_accept.svg");
                         label: @tr("接受");
                         tooltip: @tr("接受所有修订");
                         clicked => { root.action("writer.revision_accept_all"); }
                     }
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/reject_change.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/change_reject.svg");
                         label: @tr("拒绝");
                         tooltip: @tr("拒绝所有修订");
                         clicked => { root.action("writer.revision_reject_all"); }
@@ -130,7 +130,7 @@ export component WriterRibbonReview inherits Rectangle {
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/chevron_up.svg");
+                            icon-source: @image-url("../icons/office_mac/common/nav_prev.svg");
                             label: @tr("上一条");
                             tooltip: @tr("上一条修订");
                             clicked => { root.action("writer.revision_prev"); }
@@ -138,7 +138,7 @@ export component WriterRibbonReview inherits Rectangle {
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/chevron_down.svg");
+                            icon-source: @image-url("../icons/office_mac/common/nav_next.svg");
                             label: @tr("下一条");
                             tooltip: @tr("下一条修订");
                             clicked => { root.action("writer.revision_next"); }
@@ -150,7 +150,7 @@ export component WriterRibbonReview inherits Rectangle {
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/accept_change.svg");
+                            icon-source: @image-url("../icons/office_mac/writer/change_accept.svg");
                             label: @tr("接受此条");
                             tooltip: @tr("接受当前这一条修订");
                             clicked => { root.action("writer.revision_accept_one"); }
@@ -158,7 +158,7 @@ export component WriterRibbonReview inherits Rectangle {
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/reject_change.svg");
+                            icon-source: @image-url("../icons/office_mac/writer/change_reject.svg");
                             label: @tr("拒绝此条");
                             tooltip: @tr("拒绝当前这一条修订");
                             clicked => { root.action("writer.revision_reject_one"); }
@@ -176,7 +176,7 @@ export component WriterRibbonReview inherits Rectangle {
                     spacing: 1px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/window_multiple.svg");
+                        icon-source: @image-url("../icons/office_mac/common/compare_docs.svg");
                         label: @tr("比较");
                         tooltip: @tr("比较文档版本");
                     }

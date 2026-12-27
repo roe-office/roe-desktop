@@ -7,6 +7,7 @@ export component RibbonSegmentedControl inherits Rectangle {
     in property <bool> enabled: true;
     in property <length> cell-w: 34px;
     callback selected(int);
+    callback hover-changed(bool);
 
     height: 22px;
     width: root.cell-w * root.labels.length;
@@ -40,6 +41,7 @@ export component RibbonSegmentedControl inherits Rectangle {
         }
         ta := TouchArea {
             enabled: root.enabled;
+            changed has-hover => { root.hover-changed(self.has-hover); }
             clicked => { root.selected(i); }
         }
     }

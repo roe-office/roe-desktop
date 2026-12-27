@@ -43,25 +43,25 @@ export component ImpressRibbonMaster inherits Rectangle {
         RibbonGroup {
             label: @tr("背景样式");
             RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/page_color.svg");
+                icon-source: @image-url("../icons/office_mac/impress/slide_background.svg");
                 label: @tr("背景颜色");
                 open: root.open-menu == "bgc";
                 request-open(x, y) => { root.request-menu("bgc", x, y); }
             }
             RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/color_background_accent.svg");
+                icon-source: @image-url("../icons/office_mac/common/shape_fill_gradient.svg");
                 label: @tr("渐变");
                 open: root.open-menu == "bgg";
                 request-open(x, y) => { root.request-menu("bgg", x, y); }
             }
             RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/color_background.svg");
+                icon-source: @image-url("../icons/office_mac/common/shape_fill_pattern.svg");
                 label: @tr("图案");
                 open: root.open-menu == "bgp";
                 request-open(x, y) => { root.request-menu("bgp", x, y); }
             }
             RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/color_fill.svg");
+                icon-source: @image-url("../icons/office_mac/common/shape_fill_texture.svg");
                 label: @tr("纹理");
                 open: root.open-menu == "bgt";
                 request-open(x, y) => { root.request-menu("bgt", x, y); }
@@ -72,9 +72,9 @@ export component ImpressRibbonMaster inherits Rectangle {
             label: @tr("背景与图片");
             VerticalLayout {
                 spacing: 1px; alignment: center;
-                RibbonButton { label: @tr("插入图片"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/page_color.svg"); clicked => { root.insert-image(); } }
-                RibbonButton { label: @tr("背景图片"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/page_color.svg"); clicked => { root.bg-image(); } }
-                RibbonButton { label: @tr("清除背景"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/undo.svg"); clicked => { root.apply("bg:none"); } }
+                RibbonButton { label: @tr("插入图片"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/insert_picture.svg"); clicked => { root.insert-image(); } }
+                RibbonButton { label: @tr("背景图片"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/shape_fill_image.svg"); clicked => { root.bg-image(); } }
+                RibbonButton { label: @tr("清除背景"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/impress/master_bg_clear.svg"); clicked => { root.apply("bg:none"); } }
             }
         }
 
@@ -82,8 +82,8 @@ export component ImpressRibbonMaster inherits Rectangle {
             label: @tr("编辑母版");
             VerticalLayout {
                 spacing: 1px; alignment: center;
-                RibbonButton { label: @tr("复制版式"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/style_guide.svg"); clicked => { root.duplicate-layout(); } }
-                RibbonButton { label: @tr("删除版式"); show-label: true; min-w: 96px; height: 20px; has-icon: true; opacity: root.can-delete ? 1.0 : 0.35; icon-source: @image-url("../icons/fluent/undo.svg"); clicked => { if (root.can-delete) { root.delete-layout(); } } }
+                RibbonButton { label: @tr("复制版式"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/impress/master_layout_duplicate.svg"); clicked => { root.duplicate-layout(); } }
+                RibbonButton { label: @tr("删除版式"); show-label: true; min-w: 96px; height: 20px; has-icon: true; opacity: root.can-delete ? 1.0 : 0.35; icon-source: @image-url("../icons/office_mac/impress/master_layout_delete.svg"); clicked => { if (root.can-delete) { root.delete-layout(); } } }
             }
         }
         RibbonGroup {
@@ -129,11 +129,11 @@ export component ImpressRibbonMaster inherits Rectangle {
                         spacing: 1px;
                         alignment: start;
                         opacity: root.has-sel ? 1.0 : 0.35;
-                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/bold.svg"); clicked => { root.text-style("bold:toggle"); } }
-                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/italic.svg"); clicked => { root.text-style("italic:toggle"); } }
-                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/font_increase.svg"); clicked => { root.text-style("size:+2"); } }
-                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/font_decrease.svg"); clicked => { root.text-style("size:-2"); } }
-                        RibbonColorMenu { icon-source: @image-url("../icons/fluent/text_color.svg"); tooltip: @tr("字体颜色"); bar-color: #ff0000; request-open => { root.request-color-menu("i_fg", self.absolute-position.x, self.absolute-position.y + self.height + 2px); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/bold.svg"); clicked => { root.text-style("bold:toggle"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/italic.svg"); clicked => { root.text-style("italic:toggle"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/font_increase.svg"); clicked => { root.text-style("size:+2"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/font_decrease.svg"); clicked => { root.text-style("size:-2"); } }
+                        RibbonColorMenu { icon-source: @image-url("../icons/office_mac/common/text_color.svg"); tooltip: @tr("字体颜色"); bar-color: #ff0000; request-open => { root.request-color-menu("i_fg", self.absolute-position.x, self.absolute-position.y + self.height + 2px); } }
                     }
                 }
                 VerticalLayout {
@@ -142,13 +142,13 @@ export component ImpressRibbonMaster inherits Rectangle {
                     opacity: root.has-sel ? 1.0 : 0.35;
                     HorizontalLayout {
                         spacing: 1px;
-                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/align_left.svg"); clicked => { root.para-style("align:left"); } }
-                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/align_center.svg"); clicked => { root.para-style("align:center"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/align_left.svg"); clicked => { root.para-style("align:left"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/align_center.svg"); clicked => { root.para-style("align:center"); } }
                     }
                     HorizontalLayout {
                         spacing: 1px;
-                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/align_right.svg"); clicked => { root.para-style("align:right"); } }
-                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/align_justify.svg"); clicked => { root.para-style("align:justify"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/align_right.svg"); clicked => { root.para-style("align:right"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/align_justify.svg"); clicked => { root.para-style("align:justify"); } }
                     }
                 }
             }
@@ -157,15 +157,15 @@ export component ImpressRibbonMaster inherits Rectangle {
             label: @tr("插入");
             HorizontalLayout {
                 y: 2px; spacing: 4px; alignment: start;
-                RibbonBigButton { label: @tr("文本框"); icon-source: @image-url("../icons/fluent/text_direction_horizontal.svg"); clicked => { root.request-textbox(); } }
-                RibbonBigButton { label: @tr("竖排文本框"); icon-source: @image-url("../icons/fluent/text_direction_vertical.svg"); clicked => { root.request-textbox-v(); } }
-                RibbonBigButton { label: @tr("形状"); icon-source: @image-url("../icons/fluent/shapes.svg"); clicked => { root.request-shape-menu(parent.absolute-position.x + self.x, self.absolute-position.y + self.height); } }
+                RibbonBigButton { label: @tr("文本框"); icon-source: @image-url("../icons/office_mac/common/textbox_horizontal.svg"); clicked => { root.request-textbox(); } }
+                RibbonBigButton { label: @tr("竖排文本框"); icon-source: @image-url("../icons/office_mac/common/textbox_vertical.svg"); clicked => { root.request-textbox-v(); } }
+                RibbonBigButton { label: @tr("形状"); icon-source: @image-url("../icons/office_mac/common/shapes.svg"); clicked => { root.request-shape-menu(parent.absolute-position.x + self.x, self.absolute-position.y + self.height); } }
             }
         }
         RibbonGroup {
             label: @tr("占位符");
             RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/style_guide.svg");
+                icon-source: @image-url("../icons/office_mac/impress/master_placeholder.svg");
                 label: @tr("插入占位符");
                 open: root.open-menu == "php";
                 request-open(x, y) => { root.request-menu("php", x, y); }
@@ -175,14 +175,14 @@ export component ImpressRibbonMaster inherits Rectangle {
             label: @tr("版式");
             HorizontalLayout {
                 y: 2px; alignment: start;
-                RibbonBigButton { label: @tr("重命名版式"); icon-source: @image-url("../icons/fluent/rename.svg"); clicked => { root.rename-layout(); } }
+                RibbonBigButton { label: @tr("重命名版式"); icon-source: @image-url("../icons/office_mac/impress/master_layout_rename.svg"); clicked => { root.rename-layout(); } }
             }
         }
         RibbonGroup {
             label: @tr("关闭");
             HorizontalLayout {
                 y: 2px; alignment: start;
-                RibbonBigButton { label: @tr("关闭母版视图"); icon-source: @image-url("../icons/fluent/arrow_rotate_clockwise.svg"); clicked => { root.close(); } }
+                RibbonBigButton { label: @tr("关闭母版视图"); icon-source: @image-url("../icons/office_mac/impress/master_close.svg"); clicked => { root.close(); } }
             }
         }
     }

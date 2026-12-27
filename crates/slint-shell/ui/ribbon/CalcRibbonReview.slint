@@ -1,0 +1,107 @@
+// Calc「审阅」:纯 UI 空壳。拼写检查、批注、保护均未接后端,全部灰态。
+// 保护组缺图标,暂用纯文字按钮。
+
+import { RibbonGroup } from "RibbonGroup.slint";
+import { RibbonButton } from "RibbonButton.slint";
+import { RibbonBigButton } from "RibbonBigButton.slint";
+
+export component CalcRibbonReview inherits Rectangle {
+    height: 88px;
+
+    Flickable {
+        width: root.width;
+        height: root.height;
+        viewport-width: max(root.width, row.preferred-width + 8px);
+        viewport-height: root.height;
+        row := HorizontalLayout {
+            width: max(root.width, self.preferred-width + 8px);
+            height: root.height;
+            x: 4px;
+            alignment: start;
+
+            RibbonGroup {
+                label: @tr("校对");
+                HorizontalLayout {
+                    spacing: 4px;
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/common/spell_check.svg");
+                        label: @tr("拼写检查");
+                        tooltip: @tr("拼写检查（开发中）");
+                        enabled: false;
+                    }
+                }
+            }
+
+            RibbonGroup {
+                label: @tr("批注");
+                HorizontalLayout {
+                    spacing: 4px;
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/common/comment_new.svg");
+                        label: @tr("新建批注");
+                        tooltip: @tr("新建批注（开发中）");
+                        enabled: false;
+                    }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/common/comment_delete.svg");
+                        label: @tr("删除批注");
+                        tooltip: @tr("删除批注（开发中）");
+                        enabled: false;
+                    }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/common/nav_prev.svg");
+                        label: @tr("上一条");
+                        tooltip: @tr("上一条（开发中）");
+                        enabled: false;
+                    }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/common/nav_next.svg");
+                        label: @tr("下一条");
+                        tooltip: @tr("下一条（开发中）");
+                        enabled: false;
+                    }
+                    RibbonBigButton {
+                        icon-source: @image-url("../icons/office_mac/common/comment_show.svg");
+                        label: @tr("显示批注");
+                        tooltip: @tr("显示批注（开发中）");
+                        enabled: false;
+                    }
+                }
+            }
+
+            RibbonGroup {
+                label: @tr("保护");
+                VerticalLayout {
+                    spacing: 2px;
+                        RibbonButton {
+                            show-label: true;
+                            has-icon: false;
+                            min-w: 92px;
+                            height: 20px;
+                            label: @tr("保护工作表");
+                            tooltip: @tr("保护工作表（开发中）");
+                            enabled: false;
+                        }
+                        RibbonButton {
+                            show-label: true;
+                            has-icon: false;
+                            min-w: 92px;
+                            height: 20px;
+                            label: @tr("保护工作簿");
+                            tooltip: @tr("保护工作簿（开发中）");
+                            enabled: false;
+                        }
+                        RibbonButton {
+                            show-label: true;
+                            has-icon: false;
+                            min-w: 92px;
+                            height: 20px;
+                            label: @tr("允许编辑区域");
+                            tooltip: @tr("允许编辑区域（开发中）");
+                            enabled: false;
+                        }
+                }
+            }
+        }
+    }
+}

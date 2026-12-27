@@ -9,6 +9,7 @@ export component RibbonButton inherits Rectangle {
     in property <string> label: "";
     in property <string> tooltip: "";
     in property <bool> active: false;
+    in property <bool> enabled: true;
     in property <bool> show-label: false;
     in property <bool> dropdown: false;
     // 带文字模式的最小宽度；文字更长时按钮自动变宽
@@ -38,7 +39,10 @@ export component RibbonButton inherits Rectangle {
         border-color: #b8d0f0;
     }
 
-    background: touch.pressed ? #d6d6d6
+    opacity: root.enabled ? 1.0 : 0.4;
+
+    background: !root.enabled ? transparent
+        : touch.pressed ? #d6d6d6
         : (!root.active && touch.has-hover) ? #ebebeb
         : transparent;
 
@@ -46,8 +50,8 @@ export component RibbonButton inherits Rectangle {
     Image {
         visible: root.has-icon && !root.show-label;
         source: root.icon-source;
-        width: 16px;
-        height: 16px;
+        width: 20px;
+        height: 20px;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
     }
@@ -79,8 +83,8 @@ export component RibbonButton inherits Rectangle {
             Image {
                 visible: root.has-icon;
                 source: root.icon-source;
-                width: 14px;
-                height: 14px;
+                width: 18px;
+                height: 18px;
             }
         }
         VerticalLayout {
@@ -101,6 +105,7 @@ export component RibbonButton inherits Rectangle {
     }
 
     touch := TouchArea {
+        enabled: root.enabled;
         clicked => {
             root.clicked();
         }

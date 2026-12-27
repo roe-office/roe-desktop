@@ -47,7 +47,7 @@ export component WriterRibbonHome inherits Rectangle {
 
                     // 粘贴大按钮
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/paste.svg");
+                        icon-source: @image-url("../icons/office_mac/common/paste.svg");
                         label: @tr("粘贴");
                         tooltip: @tr("粘贴 (Ctrl+V)");
                         clicked => { root.action("writer.paste"); }
@@ -60,7 +60,7 @@ export component WriterRibbonHome inherits Rectangle {
                             min-w: 72px;
                             height: 20px;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/cut.svg");
+                            icon-source: @image-url("../icons/office_mac/common/cut.svg");
                             label: @tr("剪切");
                             tooltip: @tr("剪切 (Ctrl+X)");
                             clicked => { root.action("writer.cut"); }
@@ -70,7 +70,7 @@ export component WriterRibbonHome inherits Rectangle {
                             min-w: 72px;
                             height: 20px;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/copy.svg");
+                            icon-source: @image-url("../icons/office_mac/common/copy.svg");
                             label: @tr("复制");
                             tooltip: @tr("复制 (Ctrl+C)");
                             clicked => { root.action("writer.copy"); }
@@ -80,7 +80,7 @@ export component WriterRibbonHome inherits Rectangle {
                             min-w: 72px;
                             height: 20px;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/format_painter.svg");
+                            icon-source: @image-url("../icons/office_mac/common/format_painter.svg");
                             label: @tr("格式刷");
                             tooltip: @tr("格式刷（单击一次，双击连续）");
                             active: root.painter-active;
@@ -147,12 +147,12 @@ export component WriterRibbonHome inherits Rectangle {
                             }
                         }
 
-                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/font_increase.svg"); tooltip: @tr("增大字号 (Ctrl+>)"); clicked => { root.action("writer.font_grow"); } }
-                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/font_decrease.svg"); tooltip: @tr("减小字号 (Ctrl+<)"); clicked => { root.action("writer.font_shrink"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/font_increase.svg"); tooltip: @tr("增大字号 (Ctrl+>)"); clicked => { root.action("writer.font_grow"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/font_decrease.svg"); tooltip: @tr("减小字号 (Ctrl+<)"); clicked => { root.action("writer.font_shrink"); } }
                         RibbonDropdownMenu {
                             width: 28px; height: 24px;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/change_case.svg");
+                            icon-source: @image-url("../icons/office_mac/common/change_case.svg");
                             tooltip: @tr("更改大小写");
                             external: true;
                             request-open => { root.request-menu("case", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
@@ -166,24 +166,24 @@ export component WriterRibbonHome inherits Rectangle {
                             ];
                             item-selected(i) => { root.action("writer.change_case:" + i); }
                         }
-                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/fluent/clear_formatting.svg"); tooltip: @tr("清除格式"); clicked => { root.action("writer.clear_format"); } }
+                        RibbonButton { width: 24px; height: 24px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/clear_formatting.svg"); tooltip: @tr("清除格式"); clicked => { root.action("writer.clear_format"); } }
                     }
 
                     // 行2：B I U S 下标 上标 文字效果 高亮 颜色
                     HorizontalLayout {
                         spacing: 1px;
 
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/bold.svg"); tooltip: @tr("加粗 (Ctrl+B)"); clicked => { root.action("writer.bold"); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/italic.svg"); tooltip: @tr("斜体 (Ctrl+I)"); clicked => { root.action("writer.italic"); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/underline.svg"); tooltip: @tr("下划线 (Ctrl+U)"); clicked => { root.action("writer.underline"); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/strikethrough.svg"); tooltip: @tr("删除线"); clicked => { root.action("writer.strike"); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/subscript.svg"); tooltip: @tr("下标 (Ctrl+=)"); clicked => { root.action("writer.sub"); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/superscript.svg"); tooltip: @tr("上标 (Ctrl+Shift+=)"); clicked => { root.action("writer.super"); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/text_effects.svg"); tooltip: @tr("文字效果"); }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/bold.svg"); tooltip: @tr("加粗 (Ctrl+B)"); clicked => { root.action("writer.bold"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/italic.svg"); tooltip: @tr("斜体 (Ctrl+I)"); clicked => { root.action("writer.italic"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/underline.svg"); tooltip: @tr("下划线 (Ctrl+U)"); clicked => { root.action("writer.underline"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/strikethrough.svg"); tooltip: @tr("删除线"); clicked => { root.action("writer.strike"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/subscript.svg"); tooltip: @tr("下标 (Ctrl+=)"); clicked => { root.action("writer.sub"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/superscript.svg"); tooltip: @tr("上标 (Ctrl+Shift+=)"); clicked => { root.action("writer.super"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/text_effects.svg"); tooltip: @tr("文字效果"); }
 
                         // 高亮颜色组合按钮：占位，色条写死颜色，不接ColorPickerPopup
                         RibbonColorMenu {
-                            icon-source: @image-url("../icons/fluent/highlight.svg");
+                            icon-source: @image-url("../icons/office_mac/common/highlight.svg");
                             tooltip: @tr("文本高亮颜色");
                             bar-color: #ffff00;
                             request-open => { root.request-color-menu("bg", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
@@ -191,7 +191,7 @@ export component WriterRibbonHome inherits Rectangle {
 
                         // 字体颜色组合按钮：占位
                         RibbonColorMenu {
-                            icon-source: @image-url("../icons/fluent/text_color.svg");
+                            icon-source: @image-url("../icons/office_mac/common/text_color.svg");
                             tooltip: @tr("字体颜色");
                             bar-color: #ff0000;
                             request-open => { root.request-color-menu("fg", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
@@ -211,29 +211,29 @@ export component WriterRibbonHome inherits Rectangle {
                     HorizontalLayout {
                         spacing: 1px;
 
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/list_bullet.svg"); tooltip: @tr("项目符号"); clicked => { root.request-list-menu("bullet", self.absolute-position.x, self.absolute-position.y + self.height + 2px); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/list_number.svg"); tooltip: @tr("编号列表"); clicked => { root.request-list-menu("number", self.absolute-position.x, self.absolute-position.y + self.height + 2px); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/list_bar_tree_offset.svg"); tooltip: @tr("多级列表"); clicked => { root.request-list-menu("multi", self.absolute-position.x, self.absolute-position.y + self.height + 2px); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/list_bullet.svg"); tooltip: @tr("项目符号"); clicked => { root.request-list-menu("bullet", self.absolute-position.x, self.absolute-position.y + self.height + 2px); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/list_number.svg"); tooltip: @tr("编号列表"); clicked => { root.request-list-menu("number", self.absolute-position.x, self.absolute-position.y + self.height + 2px); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/list_multilevel.svg"); tooltip: @tr("多级列表"); clicked => { root.request-list-menu("multi", self.absolute-position.x, self.absolute-position.y + self.height + 2px); } }
 
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/indent_decrease.svg"); tooltip: @tr("减少缩进"); clicked => { root.action("writer.indent_dec"); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/indent_increase.svg"); tooltip: @tr("增加缩进"); clicked => { root.action("writer.indent_inc"); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/text_sort.svg"); tooltip: @tr("排序"); clicked => { root.action("writer.sort_dialog"); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/border_all.svg"); tooltip: @tr("边框"); }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/arrow_paragraph.svg"); tooltip: @tr("显示/隐藏段落标记"); active: root.marks-active; clicked => { root.action("writer.show_marks"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/indent_decrease.svg"); tooltip: @tr("减少缩进"); clicked => { root.action("writer.indent_dec"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/indent_increase.svg"); tooltip: @tr("增加缩进"); clicked => { root.action("writer.indent_inc"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/sort_text.svg"); tooltip: @tr("排序"); clicked => { root.action("writer.sort_dialog"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/borders.svg"); tooltip: @tr("边框"); }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/paragraph_marks.svg"); tooltip: @tr("显示/隐藏段落标记"); active: root.marks-active; clicked => { root.action("writer.show_marks"); } }
                     }
 
                     // 行2
                     HorizontalLayout {
                         spacing: 1px;
 
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/align_left.svg"); tooltip: @tr("左对齐 (Ctrl+L)"); active: true; clicked => { root.action("writer.align_left"); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/align_center.svg"); tooltip: @tr("居中 (Ctrl+E)"); clicked => { root.action("writer.align_center"); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/align_right.svg"); tooltip: @tr("右对齐 (Ctrl+R)"); clicked => { root.action("writer.align_right"); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/align_justify.svg"); tooltip: @tr("两端对齐 (Ctrl+J)"); clicked => { root.action("writer.align_justify"); } }
-                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/fluent/align_center_horizontal.svg"); tooltip: @tr("分散对齐"); }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/align_left.svg"); tooltip: @tr("左对齐 (Ctrl+L)"); active: true; clicked => { root.action("writer.align_left"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/align_center.svg"); tooltip: @tr("居中 (Ctrl+E)"); clicked => { root.action("writer.align_center"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/align_right.svg"); tooltip: @tr("右对齐 (Ctrl+R)"); clicked => { root.action("writer.align_right"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/align_justify.svg"); tooltip: @tr("两端对齐 (Ctrl+J)"); clicked => { root.action("writer.align_justify"); } }
+                        RibbonButton { width: 28px; height: 28px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/align_distribute.svg"); tooltip: @tr("分散对齐"); }
                         RibbonDropdownMenu {
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/line_spacing.svg");
+                            icon-source: @image-url("../icons/office_mac/common/line_spacing.svg");
                             tooltip: @tr("行与段落间距");
                             external: true;
                             request-open => { root.request-menu("spacing", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
@@ -256,7 +256,7 @@ export component WriterRibbonHome inherits Rectangle {
                             }
                         }
                         RibbonColorMenu {
-                            icon-source: @image-url("../icons/fluent/color_background.svg");
+                            icon-source: @image-url("../icons/office_mac/common/shading.svg");
                             tooltip: @tr("段落底纹");
                             bar-color: #ffe699;
                             request-open => { root.request-color-menu("shade", self.absolute-position.x, self.absolute-position.y + self.height + 2px); }
@@ -318,9 +318,9 @@ export component WriterRibbonHome inherits Rectangle {
                 VerticalLayout {
                     spacing: 1px;
 
-                    RibbonButton { show-label: true; min-w: 72px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/document_search.svg"); label: @tr("查找"); tooltip: @tr("查找 (Ctrl+F)"); clicked => { root.action("writer.find"); } }
-                    RibbonButton { show-label: true; min-w: 72px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/arrow_rotate_clockwise.svg"); label: @tr("替换"); tooltip: @tr("替换 (Ctrl+H)"); clicked => { root.action("writer.replace"); } }
-                    RibbonButton { show-label: true; min-w: 72px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/cursor.svg"); label: @tr("选择"); tooltip: @tr("选择"); }
+                    RibbonButton { show-label: true; min-w: 72px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/find.svg"); label: @tr("查找"); tooltip: @tr("查找 (Ctrl+F)"); clicked => { root.action("writer.find"); } }
+                    RibbonButton { show-label: true; min-w: 72px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/replace_text.svg"); label: @tr("替换"); tooltip: @tr("替换 (Ctrl+H)"); clicked => { root.action("writer.replace"); } }
+                    RibbonButton { show-label: true; min-w: 72px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/select.svg"); label: @tr("选择"); tooltip: @tr("选择"); }
                 }
             }
         }

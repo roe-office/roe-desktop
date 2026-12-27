@@ -6,6 +6,7 @@ export component AiStatusPill inherits Rectangle {
     in property <bool> configured: false;
     in property <[string]> profile-names: [];
     in property <int> active-profile: -1;
+    in property <bool> dark: false;
     callback toggle-list();
     callback open-settings();
     property <bool> ready: root.configured && root.active-profile >= 0 && root.active-profile < root.profile-names.length;
@@ -31,12 +32,12 @@ export component AiStatusPill inherits Rectangle {
         Text {
             vertical-alignment: center;
             text: root.ready ? root.profile-names[root.active-profile] : @tr("未接线 · 请到设置添加 API Key →");
-            color: root.ready ? #374151 : #dc2626;
+            color: root.ready ? (root.dark ? #ffffff : #374151) : (root.dark ? #fecaca : #dc2626);
             font-size: 12px;
         }
         if root.ready : Rectangle {
             width: 8px;
-            DropArrow { arrow-color: #9ca3af; y: (parent.height - self.height) / 2; }
+            DropArrow { arrow-color: root.dark ? #ffffffb0 : #9ca3af; y: (parent.height - self.height) / 2; }
         }
     }
     TouchArea {

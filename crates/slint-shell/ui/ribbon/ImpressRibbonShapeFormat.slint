@@ -1,8 +1,11 @@
+import { ThemeSwatches } from "RibbonFillMenu.slint";
+import { MasterCard, VariantCard } from "MasterThumb.slint";
 // v318o: Impress「形状格式」「设计」功能区（复用 Writer 的色块与按钮）
 import { RibbonGroup } from "RibbonGroup.slint";
 import { SwatchGrid, FmtBtn } from "WriterRibbonShapeFormat.slint";
 import { RibbonBigButton } from "RibbonBigButton.slint";
 import { RibbonPopoverButton } from "RibbonPopoverButton.slint";
+import { DockedGallery, DesignThumbCard, DesignSmallPopoverButton } from "DesignThumbs.slint";
 
 export component ImpressRibbonShapeFormat inherits Rectangle {
     callback apply(string);
@@ -26,31 +29,31 @@ export component ImpressRibbonShapeFormat inherits Rectangle {
         RibbonGroup {
             label: @tr("填充");
             RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/color_fill.svg");
+                icon-source: @image-url("../icons/office_mac/common/shape_fill.svg");
                 label: @tr("形状填充");
                 open: root.fill-menu-open;
                 request-open(x, y) => { root.request-fill-menu(x, y); }
             }
             RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/color_background_accent.svg");
+                icon-source: @image-url("../icons/office_mac/common/shape_fill_gradient.svg");
                 label: @tr("渐变填充");
                 open: root.grad-menu-open;
                 request-open(x, y) => { root.request-grad-menu(x, y); }
             }
             RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/color_background.svg");
+                icon-source: @image-url("../icons/office_mac/common/shape_fill_pattern.svg");
                 label: @tr("图案填充");
                 open: root.pat-menu-open;
                 request-open(x, y) => { root.request-pat-menu(x, y); }
             }
             RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/texture_fill.svg");
+                icon-source: @image-url("../icons/office_mac/common/shape_fill_texture.svg");
                 label: @tr("纹理填充");
                 open: root.tex-menu-open;
                 request-open(x, y) => { root.request-tex-menu(x, y); }
             }
             RibbonBigButton {
-                icon-source: @image-url("../icons/fluent/insert_image.svg");
+                icon-source: @image-url("../icons/office_mac/common/shape_fill_image.svg");
                 label: @tr("图片填充");
                 clicked => { root.pick-shape-image(); }
             }
@@ -58,7 +61,7 @@ export component ImpressRibbonShapeFormat inherits Rectangle {
         RibbonGroup {
             label: @tr("轮廓");
             RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/border_outside.svg");
+                icon-source: @image-url("../icons/office_mac/common/shape_outline.svg");
                 label: @tr("形状轮廓");
                 open: root.line-menu-open;
                 request-open(x, y) => { root.request-line-menu(x, y); }
@@ -67,22 +70,22 @@ export component ImpressRibbonShapeFormat inherits Rectangle {
         RibbonGroup {
             label: @tr("排列");
             RibbonBigButton {
-                icon-source: @image-url("../icons/fluent/position_to_front.svg");
+                icon-source: @image-url("../icons/office_mac/common/arrange_to_front.svg");
                 label: @tr("置于顶层");
                 clicked => { root.zorder("front"); }
             }
             RibbonBigButton {
-                icon-source: @image-url("../icons/fluent/position_forward.svg");
+                icon-source: @image-url("../icons/office_mac/common/arrange_forward.svg");
                 label: @tr("上移一层");
                 clicked => { root.zorder("forward"); }
             }
             RibbonBigButton {
-                icon-source: @image-url("../icons/fluent/position_backward.svg");
+                icon-source: @image-url("../icons/office_mac/common/arrange_backward.svg");
                 label: @tr("下移一层");
                 clicked => { root.zorder("backward"); }
             }
             RibbonBigButton {
-                icon-source: @image-url("../icons/fluent/position_to_back.svg");
+                icon-source: @image-url("../icons/office_mac/common/arrange_to_back.svg");
                 label: @tr("置于底层");
                 clicked => { root.zorder("back"); }
             }
@@ -90,53 +93,119 @@ export component ImpressRibbonShapeFormat inherits Rectangle {
     }
 }
 
+struct DesignThumb { id: string, title: string, bg: color, fg: color }
+
 export component ImpressRibbonDesign inherits Rectangle {
-    callback pick-image();
-    callback apply(string);
+   // ===== v440 主题/变体/自定义/AI:只有外观,未接线 =====
+   // UNWIRED: apply-master / apply-variant / ai-enhance 在 app.slint 无处理;
+   // UNWIRED: active-master / active-variant 只是本组件内的选中态,不反映文档真实状态。
+   // UNWIRED: 下面所有缩略卡的颜色都写死为 cloud_ocean,不跟随配色方案;母版卡是文字占位,没有矢量装饰。
+   // UNWIRED: 母版只放了前 5 套(设计稿 docked 画廊如此),全部 8 套要等展开弹层时再补。
+   callback apply-master(string);
+   callback apply-variant(string);
+   callback ai-enhance();
+   callback sync();
+   init => { root.sync(); }
+   in-out property <string> active-master: "apple_minimal";
+   in-out property <string> active-variant: "light";
+   property <[color]> demo-accents: [ThemeSwatches.palette[4].c, ThemeSwatches.palette[5].c, ThemeSwatches.palette[6].c, ThemeSwatches.palette[7].c, ThemeSwatches.palette[8].c, ThemeSwatches.palette[9].c];
+   property <[color]> demo-accents5: [ThemeSwatches.palette[4].c, ThemeSwatches.palette[5].c, ThemeSwatches.palette[6].c, ThemeSwatches.palette[7].c, ThemeSwatches.palette[8].c];
+   property <[color]> demo-accents3: [ThemeSwatches.palette[4].c, ThemeSwatches.palette[5].c, ThemeSwatches.palette[6].c];
+   property <[DesignThumb]> masters-docked: [
+      { id: "apple_minimal", title: "极简", bg: #ffffff, fg: #0f172a },
+      { id: "notion_block", title: "文档", bg: #ffffff, fg: #0f172a },
+      { id: "bento_grid", title: "Bento", bg: #ffffff, fg: #0f172a },
+      { id: "modern_flat", title: "扁平", bg: #ffffff, fg: #0f172a },
+      { id: "consult_grid", title: "咨询", bg: #ffffff, fg: #0f172a },
+   ];
+   property <[DesignThumb]> variants: [
+      { id: "light", title: "浅白", bg: ThemeSwatches.palette[0].c, fg: ThemeSwatches.palette[1].c },
+      { id: "tint", title: "浅底", bg: ThemeSwatches.palette[2].c, fg: ThemeSwatches.palette[1].c },
+      { id: "brand", title: "主色", bg: ThemeSwatches.palette[4].c, fg: ThemeSwatches.palette[0].c },
+      { id: "dark", title: "深色", bg: ThemeSwatches.palette[3].c, fg: ThemeSwatches.palette[0].c },
+   ];
+
     callback request-menu(string, length, length);
     in property <string> open-menu: "";
     height: 88px;
     HorizontalLayout {
         x: 4px; spacing: 0px; alignment: start;
         RibbonGroup {
-            label: @tr("背景样式");
-            RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/page_color.svg");
-                label: @tr("背景颜色");
-                open: root.open-menu == "bgc";
-                request-open(x, y) => { root.request-menu("bgc", x, y); }
-            }
-            RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/color_background_accent.svg");
-                label: @tr("渐变");
-                open: root.open-menu == "bgg";
-                request-open(x, y) => { root.request-menu("bgg", x, y); }
-            }
-            RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/color_background.svg");
-                label: @tr("图案");
-                open: root.open-menu == "bgp";
-                request-open(x, y) => { root.request-menu("bgp", x, y); }
-            }
-            RibbonPopoverButton {
-                icon-source: @image-url("../icons/fluent/color_fill.svg");
-                label: @tr("纹理");
-                open: root.open-menu == "bgt";
-                request-open(x, y) => { root.request-menu("bgt", x, y); }
-            }
-        }
-        RibbonGroup {
-            label: @tr("图片与重置");
-            RibbonBigButton {
-                icon-source: @image-url("../icons/fluent/insert_image.svg");
-                label: @tr("图片背景");
-                clicked => { root.pick-image(); }
-            }
-            RibbonBigButton {
-                icon-source: @image-url("../icons/fluent/undo.svg");
-                label: @tr("恢复默认");
-                clicked => { root.apply("bg:none"); }
-            }
-        }
+           label: @tr("主题");
+           VerticalLayout {
+               alignment: center;
+               DockedGallery {
+                   expand(x, y) => { root.request-menu("gallery", x, y); }
+                   for m in root.masters-docked : MasterCard {
+                       width: 74px; height: 48px;
+                       master: m.id; title: m.title; variant: root.active-variant;
+                       selected: root.active-master == m.id;
+                       clicked => { root.active-master = m.id; root.apply-master(m.id); }
+                   }
+               }
+           }
+       }
+       RibbonGroup {
+           label: @tr("变体与配色");
+           VerticalLayout {
+               alignment: center;
+               DockedGallery {
+                   expandable: false;
+                   for v in root.variants : VariantCard {
+                       width: 60px; height: 48px;
+                       title: v.title; bg: v.bg; fg: v.fg;
+                       swatches: root.demo-accents5;
+                       selected: root.active-variant == v.id;
+                       clicked => { root.active-variant = v.id; root.apply-variant(v.id); }
+                   }
+               }
+           }
+           VerticalLayout {
+               alignment: center;
+               spacing: 3px;
+               padding-left: 4px;
+               DesignSmallPopoverButton {
+                   label: @tr("颜色");
+                   swatches: root.demo-accents3;
+                   open: root.open-menu == "colors";
+                   request-open(x, y) => { root.request-menu("colors", x, y); }
+               }
+               DesignSmallPopoverButton {
+                   prefix: "Aa";
+                   label: @tr("字体");
+                   open: root.open-menu == "fonts";
+                   request-open(x, y) => { root.request-menu("fonts", x, y); }
+               }
+           }
+       }
+       RibbonGroup {
+           label: @tr("自定义");
+           RibbonPopoverButton {
+               icon-source: @image-url("../icons/office_mac/impress/design_layout_switch.svg");
+               label: @tr("版式切换");
+               open: root.open-menu == "layout";
+               request-open(x, y) => { root.request-menu("layout", x, y); }
+           }
+           RibbonPopoverButton {
+               icon-source: @image-url("../icons/office_mac/impress/slide_size.svg");
+               label: @tr("大小");
+               open: root.open-menu == "slidesize";
+               request-open(x, y) => { root.request-menu("slidesize", x, y); }
+           }
+           RibbonPopoverButton {
+               icon-source: @image-url("../icons/office_mac/impress/slide_background.svg");
+               label: @tr("背景");
+               open: root.open-menu == "bg";
+               request-open(x, y) => { root.request-menu("bg", x, y); }
+           }
+       }
+       RibbonGroup {
+           label: @tr("AI 辅助");
+           RibbonBigButton {
+               icon-source: @image-url("../icons/office_mac/impress/ai_enhance.svg");
+               label: @tr("AI 视觉增强");
+               clicked => { root.ai-enhance(); }
+           }
+       }
     }
 }

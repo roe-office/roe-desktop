@@ -24,13 +24,13 @@ export component ImpressRibbonSlideShow inherits Rectangle {
                 y: 2px; spacing: 4px; alignment: start;
 
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/slide_play.svg");
+                    icon-source: @image-url("../icons/office_mac/impress/show_from_start.svg");
                     label: @tr("从头开始");
                     clicked => { root.play-from-start(); }
                 }
 
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/slide_play_current.svg");
+                    icon-source: @image-url("../icons/office_mac/impress/show_from_current.svg");
                     label: @tr("从当前开始");
                     clicked => { root.play-from-current(); }
                 }
@@ -43,9 +43,9 @@ export component ImpressRibbonSlideShow inherits Rectangle {
             label: @tr("设置");
             VerticalLayout {
                 spacing: 1px; alignment: center;
-                RibbonButton { label: @tr("放映设置");   show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/settings.svg"); }
-                RibbonButton { label: @tr("排练计时");   show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/timer.svg"); }
-                RibbonButton { label: @tr("隐藏幻灯片"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/eye_hide.svg"); active: root.slide-hidden; clicked => { root.hide-slide-clicked(); } }
+                RibbonButton { label: @tr("放映设置");   show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/impress/show_settings.svg"); }
+                RibbonButton { label: @tr("排练计时");   show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/impress/show_rehearse.svg"); }
+                RibbonButton { label: @tr("隐藏幻灯片"); show-label: true; min-w: 96px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/impress/slide_hide.svg"); active: root.slide-hidden; clicked => { root.hide-slide-clicked(); } }
             }
         }
     }

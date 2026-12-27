@@ -30,7 +30,7 @@ export component WriterRibbonReference inherits Rectangle {
                     spacing: 1px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/toc.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/toc.svg");
                         label: @tr("目录");
                         tooltip: @tr("插入自动目录");
                     }
@@ -40,14 +40,14 @@ export component WriterRibbonReference inherits Rectangle {
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/heading1.svg");
+                            icon-source: @image-url("../icons/office_mac/writer/toc_add_text.svg");
                             label: @tr("添加文字");
                             tooltip: @tr("将所选内容添加为目录条目");
                         }
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/arrow_rotate_clockwise.svg");
+                            icon-source: @image-url("../icons/office_mac/writer/update_toc.svg");
                             label: @tr("更新目录");
                             tooltip: @tr("刷新目录内容");
                         }
@@ -64,13 +64,13 @@ export component WriterRibbonReference inherits Rectangle {
                     spacing: 1px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/footnote.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/footnote_insert.svg");
                         label: @tr("插入脚注");
                         tooltip: @tr("在当前位置插入脚注");
                         clicked => { root.action("writer.footnote_dialog"); }
                     }
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/endnote.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/endnote_insert.svg");
                         label: @tr("插入尾注");
                         tooltip: @tr("在光标处插入尾注引用");
                         clicked => { root.action("writer.endnote_dialog"); }
@@ -81,14 +81,14 @@ export component WriterRibbonReference inherits Rectangle {
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/chevron_up.svg");
+                            icon-source: @image-url("../icons/office_mac/writer/footnote_prev.svg");
                             label: @tr("上一条脚注");
                             tooltip: @tr("跳转到上一条脚注");
                         }
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/chevron_down.svg");
+                            icon-source: @image-url("../icons/office_mac/writer/footnote_next.svg");
                             label: @tr("下一条脚注");
                             tooltip: @tr("跳转到下一条脚注");
                         }
@@ -105,13 +105,13 @@ export component WriterRibbonReference inherits Rectangle {
                     spacing: 1px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/footnote.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/footnote_delete.svg");
                         label: @tr("删除脚注");
                         tooltip: @tr("删除光标所在段落的脚注");
                         clicked => { root.action("writer.delete_footnote"); }
                     }
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/endnote.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/endnote_delete.svg");
                         label: @tr("删除尾注");
                         tooltip: @tr("删除光标所在段落的尾注");
                         clicked => { root.action("writer.delete_endnote"); }
@@ -126,12 +126,12 @@ export component WriterRibbonReference inherits Rectangle {
                     spacing: 1px;
 
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/figure_list.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/caption_insert.svg");
                         label: @tr("插入题注");
                         tooltip: @tr("为图表插入题注");
                     }
                     RibbonBigButton {
-                        icon-source: @image-url("../icons/fluent/toc.svg");
+                        icon-source: @image-url("../icons/office_mac/writer/figure_toc.svg");
                         label: @tr("图表目录");
                         tooltip: @tr("插入图表目录");
                     }
@@ -141,7 +141,7 @@ export component WriterRibbonReference inherits Rectangle {
                         RibbonButton {
                             show-label: true;
                             has-icon: true;
-                            icon-source: @image-url("../icons/fluent/arrow_rotate_clockwise.svg");
+                            icon-source: @image-url("../icons/office_mac/writer/update_caption_table.svg");
                             label: @tr("更新表格");
                             tooltip: @tr("更新图表目录");
                         }

@@ -18,6 +18,7 @@ mod turn_budget_hook;
 mod tool_step_hook;
 mod stream_err;
 pub mod md_plain;
+pub mod md_blocks;
 mod ui_executor;
 mod upload;
 mod workspace_path;

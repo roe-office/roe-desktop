@@ -10,6 +10,11 @@ export struct FillSwatch {
     c: color,
 }
 
+// 当前文档的 70 格色板;默认 Office 色,弹层打开时由 Rust 端按文档主题刷新
+export global ThemeSwatches {
+    in-out property <[FillSwatch]> palette: [{ hex: "#ffffff", c: #ffffff }, { hex: "#000000", c: #000000 }, { hex: "#e7e6e6", c: #e7e6e6 }, { hex: "#44546a", c: #44546a }, { hex: "#4472c4", c: #4472c4 }, { hex: "#ed7d31", c: #ed7d31 }, { hex: "#a5a5a5", c: #a5a5a5 }, { hex: "#ffc000", c: #ffc000 }, { hex: "#5b9bd5", c: #5b9bd5 }, { hex: "#70ad47", c: #70ad47 }, { hex: "#f2f2f2", c: #f2f2f2 }, { hex: "#808080", c: #808080 }, { hex: "#d0cece", c: #d0cece }, { hex: "#d6dce5", c: #d6dce5 }, { hex: "#dae3f3", c: #dae3f3 }, { hex: "#fbe5d6", c: #fbe5d6 }, { hex: "#ededed", c: #ededed }, { hex: "#fff2cc", c: #fff2cc }, { hex: "#deebf7", c: #deebf7 }, { hex: "#e2f0d9", c: #e2f0d9 }, { hex: "#d9d9d9", c: #d9d9d9 }, { hex: "#595959", c: #595959 }, { hex: "#afabab", c: #afabab }, { hex: "#adb9ca", c: #adb9ca }, { hex: "#b4c7e7", c: #b4c7e7 }, { hex: "#f8cbad", c: #f8cbad }, { hex: "#dbdbdb", c: #dbdbdb }, { hex: "#ffe699", c: #ffe699 }, { hex: "#bdd7ee", c: #bdd7ee }, { hex: "#c5e0b4", c: #c5e0b4 }, { hex: "#bfbfbf", c: #bfbfbf }, { hex: "#404040", c: #404040 }, { hex: "#767171", c: #767171 }, { hex: "#8497b0", c: #8497b0 }, { hex: "#8faadc", c: #8faadc }, { hex: "#f4b183", c: #f4b183 }, { hex: "#c9c9c9", c: #c9c9c9 }, { hex: "#ffd966", c: #ffd966 }, { hex: "#9dc3e6", c: #9dc3e6 }, { hex: "#a9d18e", c: #a9d18e }, { hex: "#a6a6a6", c: #a6a6a6 }, { hex: "#262626", c: #262626 }, { hex: "#3b3838", c: #3b3838 }, { hex: "#333f50", c: #333f50 }, { hex: "#2f5597", c: #2f5597 }, { hex: "#c55a11", c: #c55a11 }, { hex: "#7c7c7c", c: #7c7c7c }, { hex: "#bf9000", c: #bf9000 }, { hex: "#2e75b6", c: #2e75b6 }, { hex: "#548235", c: #548235 }, { hex: "#808080", c: #808080 }, { hex: "#0d0d0d", c: #0d0d0d }, { hex: "#181717", c: #181717 }, { hex: "#222a35", c: #222a35 }, { hex: "#203864", c: #203864 }, { hex: "#843c0b", c: #843c0b }, { hex: "#535353", c: #535353 }, { hex: "#806000", c: #806000 }, { hex: "#1f4e79", c: #1f4e79 }, { hex: "#385724", c: #385724 }, { hex: "#c00000", c: #c00000 }, { hex: "#ff0000", c: #ff0000 }, { hex: "#ffc000", c: #ffc000 }, { hex: "#ffff00", c: #ffff00 }, { hex: "#92d050", c: #92d050 }, { hex: "#00b050", c: #00b050 }, { hex: "#00b0f0", c: #00b0f0 }, { hex: "#0070c0", c: #0070c0 }, { hex: "#002060", c: #002060 }, { hex: "#7030a0", c: #7030a0 }];
+}
+
 export component RibbonFillMenu inherits Rectangle {
     in property <length> px;
     in property <length> py;
@@ -35,14 +40,14 @@ export component RibbonFillMenu inherits Rectangle {
     property <angle> grad-offset: 90deg;
     in property <[{ hex: string, k: color }]> grads: [{ hex: "#4472C4", k: #4472c4 }, { hex: "#ED7D31", k: #ed7d31 }, { hex: "#70AD47", k: #70ad47 }, { hex: "#C0504D", k: #c0504d }, { hex: "#8064A2", k: #8064a2 }, { hex: "#A5A5A5", k: #a5a5a5 }];
     in property <[{ label: string, v: string, px: length }]> widths: [{ label: "0.5 pt", v: "0.5", px: 1px }, { label: "1 pt", v: "1", px: 1px }, { label: "1.5 pt", v: "1.5", px: 2px }, { label: "2.25 pt", v: "2.25", px: 2px }, { label: "3 pt", v: "3", px: 3px }, { label: "4.5 pt", v: "4.5", px: 4px }, { label: "6 pt", v: "6", px: 6px }];
-    in property <[FillSwatch]> palette: [{ hex: "#ffffff", c: #ffffff }, { hex: "#000000", c: #000000 }, { hex: "#e7e6e6", c: #e7e6e6 }, { hex: "#44546a", c: #44546a }, { hex: "#4472c4", c: #4472c4 }, { hex: "#ed7d31", c: #ed7d31 }, { hex: "#a5a5a5", c: #a5a5a5 }, { hex: "#ffc000", c: #ffc000 }, { hex: "#5b9bd5", c: #5b9bd5 }, { hex: "#70ad47", c: #70ad47 }, { hex: "#ffffff", c: #ffffff }, { hex: "#cccccc", c: #cccccc }, { hex: "#fafafa", c: #fafafa }, { hex: "#dadde1", c: #dadde1 }, { hex: "#dae3f3", c: #dae3f3 }, { hex: "#fbe5d6", c: #fbe5d6 }, { hex: "#ededed", c: #ededed }, { hex: "#fff2cc", c: #fff2cc }, { hex: "#deebf7", c: #deebf7 }, { hex: "#e2efda", c: #e2efda }, { hex: "#ffffff", c: #ffffff }, { hex: "#999999", c: #999999 }, { hex: "#f5f5f5", c: #f5f5f5 }, { hex: "#b4bbc3", c: #b4bbc3 }, { hex: "#b4c7e7", c: #b4c7e7 }, { hex: "#f8cbad", c: #f8cbad }, { hex: "#dbdbdb", c: #dbdbdb }, { hex: "#ffe699", c: #ffe699 }, { hex: "#bdd7ee", c: #bdd7ee }, { hex: "#c6deb5", c: #c6deb5 }, { hex: "#ffffff", c: #ffffff }, { hex: "#666666", c: #666666 }, { hex: "#f1f0f0", c: #f1f0f0 }, { hex: "#8f98a6", c: #8f98a6 }, { hex: "#8faadc", c: #8faadc }, { hex: "#f4b183", c: #f4b183 }, { hex: "#c9c9c9", c: #c9c9c9 }, { hex: "#ffd966", c: #ffd966 }, { hex: "#9dc3e6", c: #9dc3e6 }, { hex: "#a9ce91", c: #a9ce91 }, { hex: "#bfbfbf", c: #bfbfbf }, { hex: "#000000", c: #000000 }, { hex: "#adacac", c: #adacac }, { hex: "#333f50", c: #333f50 }, { hex: "#335693", c: #335693 }, { hex: "#b25e25", c: #b25e25 }, { hex: "#7c7c7c", c: #7c7c7c }, { hex: "#bf9000", c: #bf9000 }, { hex: "#4474a0", c: #4474a0 }, { hex: "#548235", c: #548235 }, { hex: "#808080", c: #808080 }, { hex: "#000000", c: #000000 }, { hex: "#747373", c: #747373 }, { hex: "#222a35", c: #222a35 }, { hex: "#223962", c: #223962 }, { hex: "#763e18", c: #763e18 }, { hex: "#525252", c: #525252 }, { hex: "#806000", c: #806000 }, { hex: "#2e4e6a", c: #2e4e6a }, { hex: "#385624", c: #385624 }, { hex: "#c00000", c: #c00000 }, { hex: "#ff0000", c: #ff0000 }, { hex: "#ffc000", c: #ffc000 }, { hex: "#ffff00", c: #ffff00 }, { hex: "#92d050", c: #92d050 }, { hex: "#00b050", c: #00b050 }, { hex: "#00b0f0", c: #00b0f0 }, { hex: "#0070c0", c: #0070c0 }, { hex: "#002060", c: #002060 }, { hex: "#7030a0", c: #7030a0 }];
+    in property <[FillSwatch]> palette: ThemeSwatches.palette;
     callback picked(string);
     callback other();
     callback dismiss();
     callback hover-changed(bool);
     in property <color> accent-color: #2b579a;
 
-    property <length> panel-h: 16px + (root.show-colors ? 24px + 6px + 7 * 20px : -6px) + (root.show-other ? 30px : 0px) + (root.show-widths ? 7 * 22px + 6px : 0px) + (root.show-gradients ? 22px + 6px : 0px) + (root.show-patterns ? 68px + 6px + 24px + 6px : 0px) + (root.show-custom-grad ? 30px : 0px) + (root.show-textures ? 2 * 44px + 6px + 24px + 6px : 0px);
+    property <length> panel-h: 16px + (root.show-colors ? 24px + 6px + 178px : -6px) + (root.show-other ? 30px : 0px) + (root.show-widths ? 7 * 22px + 6px : 0px) + (root.show-gradients ? 22px + 6px : 0px) + (root.show-patterns ? 68px + 6px + 24px + 6px : 0px) + (root.show-custom-grad ? 30px : 0px) + (root.show-textures ? 2 * 44px + 6px + 24px + 6px : 0px);
 
     Rectangle {
         x: Math.max(0px, Math.min(root.px, root.width - 216px));
@@ -68,10 +73,12 @@ export component RibbonFillMenu inherits Rectangle {
                 noneTa := TouchArea { changed has-hover => { root.hover-changed(self.has-hover); } clicked => { root.picked(root.prefix + ":none"); } }
             }
             if root.show-colors : Rectangle {
-                height: 7 * 20px;
+                height: 178px;
+                Text { x: 2px; y: 0px; text: @tr("主题颜色"); font-size: 10px; color: #888888; }
+                Text { x: 2px; y: 142px; text: @tr("标准色"); font-size: 10px; color: #888888; }
                 for sw[i] in root.palette : Rectangle {
                     x: Math.mod(i, 10) * 20px;
-                    y: Math.floor(i / 10) * 20px;
+                    y: Math.floor(i / 10) < 6 ? 16px + Math.floor(i / 10) * 20px : 158px;
                     width: 18px; height: 18px;
                     background: sw.c;
                     border-width: swTa.has-hover ? 2px : 1px;

@@ -957,6 +957,29 @@ impl TileCacheRust {
         roe_api::roe_impress_master_set_background_json(self.handle, master, layout, c.as_ptr())
     }
 
+    /// Impress(v444):应用配色+字体预设(整个演示文稿,母版/版式/幻灯片缓存的装饰色与 theme_xml)。
+    /// 预设 id 不存在/句柄无效返回 false,原因见 roe_last_error_message。
+    /// 某一项传空串表示不变。没有 theme_xml 的母版(如部分 ODF 来源)被跳过,仍返回 true。
+    /// 不包撤销事务,调用方自行 begin_edit/commit_edit(整文档快照,一次撤销整体回退)。
+    pub fn impress_apply_theme_preset(&mut self, color_id: &str, font_id: &str) -> bool {
+        if self.handle == 0 { return false; }
+        let c = match std::ffi::CString::new(color_id) { Ok(c) => c, Err(_) => return false };
+        let f = match std::ffi::CString::new(font_id) { Ok(c) => c, Err(_) => return false };
+        roe_api::roe_impress_apply_theme_preset(self.handle, c.as_ptr(), f.as_ptr())
+    }
+
+    pub fn impress_apply_master_decor(&mut self, master_id: &str) -> bool {
+        if self.handle == 0 { return false; }
+        let m = match std::ffi::CString::new(master_id) { Ok(c) => c, Err(_) => return false };
+        roe_api::roe_impress_apply_master_decor(self.handle, m.as_ptr())
+    }
+
+    pub fn impress_apply_variant(&mut self, variant_id: &str) -> bool {
+        if self.handle == 0 { return false; }
+        let v = match std::ffi::CString::new(variant_id) { Ok(c) => c, Err(_) => return false };
+        roe_api::roe_impress_apply_variant(self.handle, v.as_ptr())
+    }
+
     /// Impress（v377）：形状填充按填充 JSON 设置(solid/gradient/pattern/none)。
     pub fn impress_set_shape_fill_json(&mut self, slide_idx: u32, shape_id: u32, json: &str) -> bool {
         if self.handle == 0 { return false; }
@@ -1178,6 +1201,20 @@ impl TileCacheRust {
     pub fn impress_refresh_hints(&mut self) -> i32 {
         if self.handle == 0 { return -1; }
         roe_api::roe_impress_refresh_hints(self.handle)
+    }
+
+    /// 主题色板(v439):当前文档的 10 基色 + 70 格色板 JSON,
+    /// {"source":"document"|"fallback","base":[...],"grid":[...]}。
+    /// Impress 有完整主题色用文档色,否则回退 Office 色;Writer/Calc 一律回退。
+    pub fn theme_swatches_json(&self) -> Option<String> {
+        if self.handle == 0 { return None; }
+        unsafe { take_roe_string(roe_api::roe_get_theme_swatches_json(self.handle)) }
+    }
+
+    /// 当前主题对应的预设 id:{"color":"…","font":"…"},对不上预设的项为空串;非 Impress 返回 None。
+    pub fn impress_theme_preset_ids_json(&self) -> Option<String> {
+        if self.handle == 0 { return None; }
+        unsafe { take_roe_string(roe_api::roe_impress_get_theme_preset_ids_json(self.handle)) }
     }
 
     /// Impress 母版视图：母版与版式两级列表（JSON）。
@@ -3296,6 +3333,35 @@ impl TileCacheRust {
         let code = roe_api::roe_writer_set_columns(self.handle, num, spacing_pt);
         if code == 0 { Ok(()) } else { Err(Self::formula_last_err()) }
     }
+    /// 换主题:配色、字体传空串表示不变;后端自带撤销,不要再套事务。
+    pub fn writer_apply_theme(&self, color_id: &str, font_id: &str) -> Result<(), String> {
+        if self.handle == 0 { return Err("没有打开的文档".to_string()); }
+        let c = std::ffi::CString::new(color_id).map_err(|_| "配色 id 含非法字符".to_string())?;
+        let f = std::ffi::CString::new(font_id).map_err(|_| "字体 id 含非法字符".to_string())?;
+        let code = match (color_id.is_empty(), font_id.is_empty()) {
+            (false, false) => roe_api::roe_writer_apply_theme(self.handle, c.as_ptr(), f.as_ptr()),
+            (false, true) => roe_api::roe_writer_apply_color_preset(self.handle, c.as_ptr()),
+            (true, false) => roe_api::roe_writer_apply_font_preset(self.handle, f.as_ptr()),
+            (true, true) => return Ok(()),
+        };
+        if code == 0 { Ok(()) } else { Err(Self::formula_last_err()) }
+    }
+
+    /// 套用样式集;后端自带撤销,不要再套事务。
+    pub fn writer_apply_style_set(&self, set_id: &str) -> Result<(), String> {
+        if self.handle == 0 { return Err("没有打开的文档".to_string()); }
+        let s = std::ffi::CString::new(set_id).map_err(|_| "样式集 id 含非法字符".to_string())?;
+        if roe_api::roe_writer_apply_style_set(self.handle, s.as_ptr()) == 0 { Ok(()) } else { Err(Self::formula_last_err()) }
+    }
+
+    /// Calc 换主题(配色+字体)
+    pub fn calc_apply_theme(&self, color_id: &str, font_id: &str) -> Result<(), String> {
+        if self.handle == 0 { return Err("没有打开的文档".to_string()); }
+        let c = std::ffi::CString::new(color_id).map_err(|_| "配色 id 含非法字符".to_string())?;
+        let f = std::ffi::CString::new(font_id).map_err(|_| "字体 id 含非法字符".to_string())?;
+        if roe_api::roe_calc_apply_theme(self.handle, c.as_ptr(), f.as_ptr()) == 0 { Ok(()) } else { Err(Self::formula_last_err()) }
+    }
+
     /// v298: 插入图片（宽高 pt）
     pub fn writer_insert_image(&self, para: u32, offset: u32, bytes: &[u8], mime: &str, w: f32, h: f32) -> Result<(), String> {
         if self.handle == 0 { return Err("没有打开的文档".to_string()); }
@@ -4133,4 +4199,9 @@ mod gridlines_tests {
     fn bad_json_is_none() {
         assert_eq!(parse_bool_value("not json"), None);
     }
+}
+
+/// 主题预设列表(配色 + 字体)JSON,与文档无关。
+pub fn theme_presets_json() -> Option<String> {
+    unsafe { take_roe_string(roe_api::roe_get_theme_presets_json()) }
 }

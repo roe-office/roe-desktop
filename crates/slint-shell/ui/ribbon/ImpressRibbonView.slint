@@ -1,6 +1,7 @@
 import { RibbonGroup } from "RibbonGroup.slint";
 import { RibbonButton } from "RibbonButton.slint";
 import { RibbonBigButton } from "RibbonBigButton.slint";
+import { RibbonCheckBox } from "RibbonCheckBox.slint";
 
 export component ImpressRibbonView inherits Rectangle {
     callback request-master();
@@ -20,23 +21,25 @@ export component ImpressRibbonView inherits Rectangle {
             HorizontalLayout {
                 y: 2px; spacing: 4px; alignment: start;
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/view_print.svg");
+                    icon-source: @image-url("../icons/office_mac/impress/view_normal.svg");
                     label: @tr("普通");
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/list_bar_tree_offset.svg");
+                    icon-source: @image-url("../icons/office_mac/impress/view_outline.svg");
                     label: @tr("大纲");
+                    tooltip: @tr("切换到大纲视图");
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/grid_dots.svg");
+                    icon-source: @image-url("../icons/office_mac/impress/view_sorter.svg");
                     label: @tr("幻灯片浏览");
+                    tooltip: @tr("切换到幻灯片浏览视图");
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/document.svg");
+                    icon-source: @image-url("../icons/office_mac/impress/view_notes_page.svg");
                     label: @tr("备注页面");
                 }
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/view_web.svg");
+                    icon-source: @image-url("../icons/office_mac/impress/view_reading.svg");
                     label: @tr("阅读视图");
                 }
             }
@@ -48,11 +51,11 @@ export component ImpressRibbonView inherits Rectangle {
             label: @tr("母版视图");
             HorizontalLayout {
                 y: 2px; spacing: 4px; alignment: start;
-                RibbonBigButton { label: @tr("幻灯片母版"); icon-source: @image-url("../icons/fluent/style_guide.svg"); clicked => { root.request-master(); } }
+                RibbonBigButton { label: @tr("幻灯片母版"); icon-source: @image-url("../icons/office_mac/impress/master_slide.svg"); clicked => { root.request-master(); } }
                 VerticalLayout {
                     spacing: 2px; alignment: center;
-                    RibbonButton { label: @tr("讲义母版"); show-label: true; min-w: 80px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/document.svg"); }
-                    RibbonButton { label: @tr("备注母版"); show-label: true; min-w: 80px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/document.svg"); }
+                    RibbonButton { label: @tr("讲义母版"); show-label: true; min-w: 80px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/impress/master_handout.svg"); }
+                    RibbonButton { label: @tr("备注母版"); show-label: true; min-w: 80px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/impress/master_notes.svg"); }
                 }
             }
         }
@@ -61,11 +64,12 @@ export component ImpressRibbonView inherits Rectangle {
         // ── 显示 ──
         RibbonGroup {
             label: @tr("显示");
+            // UNWIRED: 三个复选框只有外观,toggled 未接渲染(标尺/网格线/参考线在 Impress 画布上尚无开关)。
             VerticalLayout {
                 y: 8px; spacing: 4px;
-                RibbonButton { label: @tr("标尺");  show-label: true; min-w: 80px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/ruler.svg"); }
-                RibbonButton { label: @tr("网格线"); show-label: true; min-w: 80px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/grid_dots.svg"); }
-                RibbonButton { label: @tr("参考线"); show-label: true; min-w: 80px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/style_guide.svg"); }
+                RibbonCheckBox { text: @tr("标尺"); checked: false; accent-color: #c43e1b; }
+                RibbonCheckBox { text: @tr("网格线"); checked: false; accent-color: #c43e1b; }
+                RibbonCheckBox { text: @tr("参考线"); checked: false; accent-color: #c43e1b; }
             }
         }
 
@@ -76,16 +80,18 @@ export component ImpressRibbonView inherits Rectangle {
             HorizontalLayout {
                 y: 2px; spacing: 4px; alignment: start;
                 RibbonBigButton {
-                    icon-source: @image-url("../icons/fluent/zoom_fit.svg");
+                    icon-source: @image-url("../icons/office_mac/common/zoom_fit.svg");
                     label: @tr("适应窗口");
                 }
                 VerticalLayout {
                     spacing: 2px; alignment: center;
-                    RibbonButton { label: @tr("放大"); show-label: true; min-w: 60px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/zoom_in.svg"); }
-                    RibbonButton { label: @tr("缩小"); show-label: true; min-w: 60px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/zoom_out.svg"); }
-                    RibbonButton { label: "100%"; show-label: true; min-w: 60px; height: 20px; has-icon: true; icon-source: @image-url("../icons/fluent/zoom_fit.svg"); }
+                    RibbonButton { label: @tr("放大"); show-label: true; min-w: 60px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/zoom_in.svg"); }
+                    RibbonButton { label: @tr("缩小"); show-label: true; min-w: 60px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/common/zoom_out.svg"); }
+                    RibbonButton { label: "100%"; show-label: true; min-w: 60px; height: 20px; has-icon: true; icon-source: @image-url("../icons/office_mac/writer/zoom_100.svg"); }
                 }
             }
         }
+
+
     }
 }
