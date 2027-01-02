@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke-linejoin="miter" stroke-linecap="butt">
+  <path d="M11 33L14 23L31 6L38 13L21 30Z" fill="__BLUE_FILL__" stroke="__INK__" stroke-width="2.0"/>
+  <path d="M26 11L33 18" stroke="__INK__" stroke-width="1.9"/>
+  <path d="M14 23L21 30" stroke="__MUTED__" stroke-width="1.5"/>
+  <path d="M8 40L15 38L22 41L30 38L40 40" stroke="__BLUE__" stroke-width="2.1"/>
+</svg>

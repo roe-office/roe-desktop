@@ -129,6 +129,10 @@ pub struct TileCacheRust {
     current_sheet: i32,
     /// UI 层维护的"当前文件路径"概念，与 ROE 内核无关
     original_doc_url: String,
+    /// 页眉页脚编辑目标 container_id, 0=正文
+    hf_container: std::cell::Cell<u32>,
+    /// 最近一次 Writer 渲染缩放, 页眉页脚命中需与之一致
+    hf_scale: std::cell::Cell<f32>,
 }
 
 pub fn new_tile_cache() -> Box<TileCacheRust> {
@@ -140,6 +144,8 @@ pub fn new_tile_cache() -> Box<TileCacheRust> {
         page_h_pt: 0.0,
         current_sheet: 0,
         original_doc_url: String::new(),
+        hf_container: Default::default(),
+        hf_scale: std::cell::Cell::new(1.0),
     })
 }
 
@@ -166,6 +172,7 @@ impl TileCacheRust {
         self.page_w_pt = 0.0;
         self.page_h_pt = 0.0;
         self.current_sheet = 0;
+        self.hf_container.set(0);
 
         let handle = roe_open_document_from_bytes(data.as_ptr(), data.len(), format_hint);
         if handle == 0 {
@@ -189,6 +196,7 @@ impl TileCacheRust {
         self.page_w_pt = 0.0;
         self.page_h_pt = 0.0;
         self.current_sheet = 0;
+        self.hf_container.set(0);
 
         let handle = roe_api::document::roe_new_document(doc_type);
         if handle == 0 {
@@ -257,6 +265,11 @@ impl TileCacheRust {
             self.handle, format_hint, collect_bytes_callback, userdata,
         );
         if code == RoeErrorCode::Ok as i32 { out } else { Vec::new() }
+    }
+
+    /// 复制当前模型,返回可放到后台线程执行的 PDF 导出任务。
+    pub fn pdf_export_job(&mut self) -> Result<roe_api::export_pdf::PdfJob, String> {
+        roe_api::export_pdf::pdf_export_job(self.handle)
     }
 
     fn refresh_doc_meta(&mut self) {
@@ -478,12 +491,15 @@ impl TileCacheRust {
         let pixel_h = (vh_pt * scale).round() as u32;
         let buf_len = (pixel_w * pixel_h * 4) as usize;
         let mut buf = vec![0u8; buf_len];
+        self.hf_scale.set(pixel_w as f32 / vw_pt);
+        roe_api::roe_writer_set_hf_dim(self.hf_container.get() != 0);
         let code = roe_api::roe_render_writer_viewport(
             self.handle,
             0.0, scroll_y_pt, vw_pt, vh_pt,
             pixel_w, pixel_h,
             buf.as_mut_ptr(), buf.len(),
         );
+        roe_api::roe_writer_set_hf_dim(false);
         if code == 0 {
             buf
         } else {
@@ -1209,6 +1225,18 @@ impl TileCacheRust {
     pub fn theme_swatches_json(&self) -> Option<String> {
         if self.handle == 0 { return None; }
         unsafe { take_roe_string(roe_api::roe_get_theme_swatches_json(self.handle)) }
+    }
+
+    /// 文档坐标 y 落在页眉(1)、页脚(2)还是其他区域(0)。
+    pub fn writer_hit_margin(&self, y: f32) -> i32 {
+        if self.handle == 0 { return 0; }
+        roe_api::roe_writer_hit_margin(self.handle, y)
+    }
+
+    /// Writer/Calc 当前主题的预设 id:{"kind","color","font"}。
+    pub fn doc_theme_preset_ids_json(&self) -> Option<String> {
+        if self.handle == 0 { return None; }
+        unsafe { take_roe_string(roe_api::roe_get_doc_theme_preset_ids_json(self.handle)) }
     }
 
     /// 当前主题对应的预设 id:{"color":"…","font":"…"},对不上预设的项为空串;非 Impress 返回 None。
@@ -3060,6 +3088,40 @@ impl TileCacheRust {
     // （JSON 解析已经在 roe 侧完成了结构化，这里只需要把 Rust 原生类型转成
     // JSON 字符串结果，供上层 main.rs 按需取字段）。
 
+    // ================= 页眉页脚原地编辑 =================
+
+    fn edit_target(&self) -> (u32, u32) {
+        match self.hf_container.get() { 0 => (0, 0), id => (3, id) }
+    }
+
+    pub fn hf_enter(&self, container_id: u32) { self.hf_container.set(container_id); }
+    pub fn hf_exit(&self) { self.hf_container.set(0); self.hf_set_armed(None); }
+    pub fn hf_set_armed(&self, v: Option<(u32, u32)>) {
+        let (p, s) = v.map_or((-1, 0), |(p, s)| (p as i64, s));
+        roe_api::roe_writer_set_hf_armed(p, s);
+    }
+    pub fn hf_field_to_delete(&self, para: u32, off: u32, backward: bool) -> Option<u32> {
+        let n = roe_api::roe_writer_hf_field_to_delete(
+            self.handle, self.hf_container.get(), para, off, backward as u32);
+        u32::try_from(n).ok()
+    }
+    pub fn hf_container(&self) -> u32 { self.hf_container.get() }
+
+    /// x/y: 文档全局 pt。点不在页眉页脚区返回 None
+    pub fn hf_hit_test(&self, x_pt: f32, y_pt: f32) -> Option<String> {
+        if self.handle == 0 { return None; }
+        let ptr = roe_api::roe_writer_hf_hit_test(self.handle, x_pt as f64, y_pt as f64, self.hf_scale.get());
+        unsafe { take_roe_string(ptr) }
+    }
+
+    /// 当前编辑目标在某页的光标矩形 (全局 pt)
+    pub fn hf_cursor_rect(&self, page: u32, para: u32, offset: u32) -> Option<String> {
+        let id = self.hf_container.get();
+        if self.handle == 0 || id == 0 { return None; }
+        let ptr = roe_api::roe_writer_hf_cursor_rect(self.handle, id, page, para, offset, self.hf_scale.get());
+        unsafe { take_roe_string(ptr) }
+    }
+
     /// 单行内光标移动（字符左/右、词左/右，不跨行）。
     /// command: 0=CharLeft 1=CharRight 2=WordLeft 3=WordRight（与 roe_api::CursorInlineCommand 对应）
     /// 返回：Some(JSON字符串)，形如 {"container_type":0,"container_id":0,"local_para_index":N,"char_offset":N}
@@ -3071,8 +3133,9 @@ impl TileCacheRust {
         command: u32,
     ) -> Option<String> {
         if self.handle == 0 { return None; }
+        let (ct, cid) = self.edit_target();
         let ptr = roe_api::roe_cursor_move_inline(
-            self.handle, 0, 0, local_para_index, char_offset, command,
+            self.handle, ct, cid, local_para_index, char_offset, command,
         );
         unsafe { take_roe_string(ptr) }
     }
@@ -3090,6 +3153,7 @@ impl TileCacheRust {
         ideal_x: f32,
     ) -> Option<String> {
         if self.handle == 0 { return None; }
+        if self.hf_container.get() != 0 { return None; }
         let ptr = roe_api::roe_cursor_move_line(
             self.handle, 0, 0, local_para_index, char_offset, direction, ideal_x,
         );
@@ -3352,6 +3416,20 @@ impl TileCacheRust {
         if self.handle == 0 { return Err("没有打开的文档".to_string()); }
         let s = std::ffi::CString::new(set_id).map_err(|_| "样式集 id 含非法字符".to_string())?;
         if roe_api::roe_writer_apply_style_set(self.handle, s.as_ptr()) == 0 { Ok(()) } else { Err(Self::formula_last_err()) }
+    }
+
+    /// 段落间距档位;后端自带撤销。
+    pub fn writer_apply_spacing(&self, spacing_id: &str) -> Result<(), String> {
+        if self.handle == 0 { return Err("没有打开的文档".to_string()); }
+        let s = std::ffi::CString::new(spacing_id).map_err(|_| "间距 id 含非法字符".to_string())?;
+        if roe_api::roe_writer_apply_spacing(self.handle, s.as_ptr()) == 0 { Ok(()) } else { Err(Self::formula_last_err()) }
+    }
+
+    /// 页面颜色;后端自带撤销。
+    pub fn writer_apply_page_color(&self, color_id: &str) -> Result<(), String> {
+        if self.handle == 0 { return Err("没有打开的文档".to_string()); }
+        let s = std::ffi::CString::new(color_id).map_err(|_| "颜色 id 含非法字符".to_string())?;
+        if roe_api::roe_writer_apply_page_color(self.handle, s.as_ptr()) == 0 { Ok(()) } else { Err(Self::formula_last_err()) }
     }
 
     /// Calc 换主题(配色+字体)
@@ -3759,8 +3837,9 @@ impl TileCacheRust {
         ch: u32,
     ) -> Option<String> {
         if self.handle == 0 { return None; }
+        let (ct, cid) = self.edit_target();
         let ptr = roe_api::roe_insert_char(
-            self.handle, 0, 0, local_para_index, char_offset, ch,
+            self.handle, ct, cid, local_para_index, char_offset, ch,
         );
         unsafe { take_roe_string(ptr) }
     }
@@ -3779,8 +3858,9 @@ impl TileCacheRust {
         direction: u32,
     ) -> Option<String> {
         if self.handle == 0 { return None; }
+        let (ct, cid) = self.edit_target();
         let ptr = roe_api::roe_delete_char(
-            self.handle, 0, 0, local_para_index, char_offset, direction,
+            self.handle, ct, cid, local_para_index, char_offset, direction,
         );
         unsafe { take_roe_string(ptr) }
     }
@@ -3802,10 +3882,11 @@ impl TileCacheRust {
         text: &str,
     ) -> Option<String> {
         if self.handle == 0 { return None; }
+        let (ct, cid) = self.edit_target();
         if text.is_empty() { return None; }
         let bytes = text.as_bytes();
         let ptr = roe_api::roe_insert_text(
-            self.handle, 0, 0, local_para_index, char_offset,
+            self.handle, ct, cid, local_para_index, char_offset,
             bytes.as_ptr(), bytes.len() as u32,
         );
         unsafe { take_roe_string(ptr) }
@@ -3861,9 +3942,10 @@ impl TileCacheRust {
         new_text: &str,
     ) -> Option<String> {
         if self.handle == 0 { return None; }
+        let (ct, cid) = self.edit_target();
         let bytes = new_text.as_bytes();
         let ptr = roe_api::roe_replace_range(
-            self.handle, 0, 0, local_para_index,
+            self.handle, ct, cid, local_para_index,
             start_char_offset, end_char_offset,
             bytes.as_ptr(), bytes.len() as u32,
         );
@@ -3961,8 +4043,9 @@ impl TileCacheRust {
         char_offset: u32,
     ) -> Option<String> {
         if self.handle == 0 { return None; }
+        let (ct, cid) = self.edit_target();
         let ptr = roe_api::roe_split_paragraph(
-            self.handle, 0, 0, local_para_index, char_offset,
+            self.handle, ct, cid, local_para_index, char_offset,
         );
         unsafe { take_roe_string(ptr) }
     }
@@ -3983,8 +4066,9 @@ impl TileCacheRust {
         direction: u32,
     ) -> Option<String> {
         if self.handle == 0 { return None; }
+        let (ct, cid) = self.edit_target();
         let ptr = roe_api::roe_merge_paragraph(
-            self.handle, 0, 0, local_para_index, char_offset, direction,
+            self.handle, ct, cid, local_para_index, char_offset, direction,
         );
         unsafe { take_roe_string(ptr) }
     }

@@ -1,3 +1,5 @@
+import { PdfView, PdfSlot } from "PdfView.slint";
+export { PdfSlot }
 import { DropArrow } from "ribbon/DropArrow.slint";
 import { Button } from "std-widgets.slint";
 import { WriterRibbonHome } from "ribbon/WriterRibbonHome.slint";
@@ -279,11 +281,12 @@ component TitleBar inherits Rectangle {
     property <color> fg: root.dark-bar ? #ffffff : #3b3e55;
     property <bool> agent-mode: root.doc-type == "agent" && !root.settings-mode;
 
-    background: root.light-mode ? #f1f1f8 : root.doc-type == "calc" ? #217346 : root.doc-type == "impress" ? #c43e1b : #2b579a;
+    background: root.light-mode ? #f1f1f8 : root.doc-type == "calc" ? #217346 : root.doc-type == "impress" ? #c43e1b : root.doc-type == "pdf" ? #a62c2b : #2b579a;
 
     function accent-light() -> color {
         return root.doc-type == "calc" ? #32ae6a
             : root.doc-type == "impress" ? #e66746
+            : root.doc-type == "pdf" ? #c0504f
             : root.doc-type == "agent" ? (root.dark-bar ? #ffffff30 : #dcdcea)
             : #467bcb;
     }
@@ -395,11 +398,12 @@ component TitleBar inherits Rectangle {
         print-btn := TouchArea {
             width: 28px; height: 26px;
             y: (parent.height - self.height) / 2;
+            enabled: root.doc-type != "pdf";
             clicked => { root.print-clicked(); }
             Rectangle {
                 background: print-btn.has-hover ? root.accent-light() : transparent;
                 border-radius: 3px;
-                Image { source: @image-url("icons/fluent/print.svg"); width: 16px; height: 16px; }
+                Image { source: @image-url("icons/fluent/print.svg"); width: 16px; height: 16px; opacity: root.doc-type == "pdf" ? 0.35 : 1; }
             }
         }
 
@@ -660,6 +664,10 @@ component WriterImeInput inherits TextInput {
         if (event.text == Key.LeftArrow || event.text == Key.RightArrow
             || event.text == Key.UpArrow || event.text == Key.DownArrow) {
             root.composed-key-nav(event.text, event.modifiers.shift, event.modifiers.control);
+            return accept;
+        }
+        if (event.text == Key.Escape) {
+            root.composed-key-nav(event.text, false, false);
             return accept;
         }
         if (event.text == Key.Return && event.modifiers.shift && !event.modifiers.control) {
@@ -1064,7 +1072,7 @@ export component AppWindow inherits Window {
         { label: @tr("飞出"),   icon-source: @image-url("icons/motion/exit/fly-out.svg") },
         { label: @tr("缩小"),   icon-source: @image-url("icons/motion/exit/zoom-out.svg") },
     ];
-    property <[string]> wstyle-names: [@tr("正文"), @tr("标题 1"), @tr("标题 2"), @tr("标题 3"), @tr("标题 4"), @tr("标题"), @tr("副标题")];
+    property <[string]> wstyle-names: [@tr("正文"), @tr("标题 1"), @tr("标题 2"), @tr("标题 3"), @tr("标题 4"), @tr("标题"), @tr("副标题"), @tr("引用"), @tr("明显引用")];
     property <[string]> list-bullet-labels: [@tr("无"), @tr("●  实心圆"), @tr("○  空心圆"), @tr("■  实心方"), @tr("–  短横线"), @tr("✓  勾选")];
     property <[string]> list-multi-labels: [@tr("无"), "a", "b", "c", "d", "e"];
     property <[string]> list-multi-l1: ["", "1.  标题", "1)  标题", "I.  标题", "●  标题", "➤  标题"];
@@ -1088,25 +1096,26 @@ export component AppWindow inherits Window {
                 && root.popup-hover-count <= 0;
     callback swatches-sync();
     changed any-menu-open => { root.swatches-sync(); }
+    changed active-ribbon-tab => { if root.active-ribbon-tab == "design" { root.swatches-sync(); } }
     property <length> design-menu-x: 0px;
     property <length> design-menu-y: 0px;
     in-out property <string> design-master-sel: "apple_minimal";
     in-out property <string> design-variant-sel: "light";
     in-out property <string> design-color-sel: "";
     in-out property <string> design-font-sel: "";
-    in-out property <string> writer-color-sel: "cloud_ocean";
+    in-out property <string> writer-color-sel: "";
     in-out property <string> writer-font-sel: "modern_sans";
     in-out property <string> calc-color-sel: "";
     in-out property <string> calc-font-sel: "";
-    property <string> cur-color-sel: root.doc-type == "impress" ? root.design-color-sel : root.writer-color-sel;
+    property <string> cur-color-sel: root.doc-type == "impress" ? root.design-color-sel : (root.doc-type == "calc" ? root.calc-color-sel : root.writer-color-sel);
     property <string> cur-font-sel: root.doc-type == "impress" ? root.design-font-sel : root.writer-font-sel;
     property <int> design-layout-sel: 0;
     property <int> design-bg-seg: 0;
     // ── v441 Writer 设计 Tab ──
     // UNWIRED: 以下三项只是 UI 选中态,不改文档;Writer 的颜色/字体(writer-*-sel)同样未接线。
     in-out property <string> writer-style-set-sel: "modern_notion";
-    property <string> design-spacing-sel: "default";
-    property <string> design-pagecolor-sel: "white";
+    in-out property <string> design-spacing-sel: "default";
+    in-out property <string> design-pagecolor-sel: "white";
     // UNWIRED: 样式集数据写死 6 套占位(后续由 Gemini 设计更多,最终应来自后端),ribbon 与展开弹层共用这一份。
     property <[WriterStyleThumb]> writer-style-sets: [
         { id: "modern_notion", title: "Notion" },
@@ -1128,6 +1137,7 @@ export component AppWindow inherits Window {
     property <[{id: string, name: string, sw: color}]> design-pagecolors: [
         { id: "white", name: "纯白(默认)", sw: #ffffff },
         { id: "tint", name: "护眼暖纸(跟随 lt2)", sw: #f1f5f9 },
+        { id: "gray", name: "浅灰阅读", sw: #f3f4f6 },
         { id: "dark", name: "深色夜间(跟随 dk2)", sw: #111827 },
     ];
     property <[color]> design-demo-accents: [#2563eb, #0ea5e9, #10b981, #f59e0b, #8b5cf6, #ec4899];
@@ -1275,7 +1285,7 @@ export component AppWindow inherits Window {
         }
     }
     changed impress-sel-is-chart => {
-        if !self.impress-sel-is-chart && self.active-impress-tab == "chart" { self.active-impress-tab = "home"; }
+        if !self.impress-sel-is-chart && self.active-impress-tab == "chart" { self.active-impress-tab = self.impress-master-mode ? "master" : "home"; }
     }
     changed writer-obj-is-chart => {
         if !self.writer-obj-is-chart && self.active-ribbon-tab == "chart" { self.active-ribbon-tab = "home"; }
@@ -1329,6 +1339,10 @@ export component AppWindow inherits Window {
     callback impress-theme-apply(string, string);
     callback writer-theme-apply(string, string);
     callback writer-style-set-apply(string);
+    callback writer-spacing-apply(string);
+    callback writer-page-color-apply(string);
+    writer-page-color-apply(s) => { root.ribbon-action("writer.pagecolor:" + s); }
+    writer-spacing-apply(s) => { root.ribbon-action("writer.spacing:" + s); }
     writer-style-set-apply(s) => { root.ribbon-action("writer.styleset:" + s); }
     writer-theme-apply(c, f) => { root.ribbon-action("writer.theme:" + c + "," + f); }
     callback impress-variant-apply(string);
@@ -1644,6 +1658,29 @@ export component AppWindow inherits Window {
     // 缩略图：与 impress-slide-count 等长的数组，下标对应slide_idx（0-based），
     // 由main.rs的refresh_impress_thumbnail/refresh_all_impress_thumbnails填充。
     in-out property <[image]> impress-thumbnail-images: [];
+    // PDF 查看
+    in-out property <[image]> pdf-thumbs: [];
+    in-out property <[PdfSlot]> pdf-slots;
+    in-out property <float> pdf-content-w;
+    in-out property <float> pdf-content-h;
+    in-out property <bool> pdf-continuous;
+    in-out property <bool> pdf-two-page;
+    in-out property <float> pdf-view-top;
+    in-out property <float> pdf-view-height;
+    in-out property <float> pdf-thumb-top;
+    in-out property <float> pdf-thumb-height;
+    in-out property <int> pdf-page-count;
+    in-out property <int> pdf-page: 1;
+    in-out property <float> pdf-zoom: 1.0;
+    in-out property <string> pdf-message;
+    callback pdf-view-changed();
+    in-out property <bool> pdf-need-password;
+    callback pdf-password(string);
+    in property <[string]> recent-names;
+    in property <[string]> recent-dirs;
+    in property <[color]> recent-colors;
+    callback recent-open(int);
+    callback recent-clear();
     in-out property <bool> impress-panel-open: true;
     in-out property <[string]> calc-sheet-names: ["Sheet1"];
     in-out property <string> calc-active-sheet: "Sheet1";
@@ -1743,6 +1780,7 @@ export component AppWindow inherits Window {
 
     callback open-file-clicked();
     callback save-clicked();
+    callback print-clicked();
     callback new-writer-clicked();
     callback new-calc-clicked();
     callback new-impress-clicked();
@@ -1758,6 +1796,7 @@ export component AppWindow inherits Window {
     callback writer-comment-edit(int);
     callback writer-comment-reply(int);
     callback writer-click(float, float);
+    callback writer-double-click(float, float);
     callback writer-ime-composed(string);  // v101第一步：IME组字，仅打日志观察，不接数据
     callback formula-committed(string);
     // 写入前校验(数据验证):返回 false 表示违规被拦截,调用方应保持编辑态不提交。
@@ -2226,6 +2265,7 @@ export component AppWindow inherits Window {
             undo-clicked => { root.undo-clicked(); }
             redo-clicked => { root.redo-clicked(); }
             save-clicked => { root.save-clicked(); }
+            print-clicked => { root.print-clicked(); }
             home-clicked => {
                 root.show-start-page = true;
                 root.shell-view = "start";
@@ -2824,7 +2864,7 @@ export component AppWindow inherits Window {
                             root.size-menu-y = y;
                         }
                         request-tstyle-menu(x, y) => {
-                            root.tstyle-menu-open = !root.tstyle-menu-open;
+                            root.tstyle-menu-open = !root.tstyle-menu-open; root.swatches-sync();
                             root.style-menu-open = false;
                             root.cf-menu-open = false;
                             root.font-menu-open = false;
@@ -4166,13 +4206,13 @@ export component AppWindow inherits Window {
                     height: 26px;
                     border-radius: 4px;
                     border-width: 1px;
-                    border-color: sp.id == root.design-spacing-sel ? #c43e1b : transparent;
-                    background: sp.id == root.design-spacing-sel ? #fbeae6 : dsRowTouch.has-hover ? #f3f4f6 : transparent;
+                    border-color: sp.id == root.design-spacing-sel ? #2b579a : transparent;
+                    background: sp.id == root.design-spacing-sel ? #e8eef8 : dsRowTouch.has-hover ? #f3f4f6 : transparent;
                     Text { x: 8px; y: (parent.height - self.height) / 2; text: sp.name; font-size: 12px; color: #262626; }
                     Text { x: parent.width - self.width - 8px; y: (parent.height - self.height) / 2; text: sp.desc; font-size: 10px; color: #9ca3af; }
                     dsRowTouch := TouchArea {
                         changed has-hover => { root.popup-hover-changed(self.has-hover); }
-                        clicked => { root.design-spacing-sel = sp.id; root.design-menu-kind = ""; }
+                        clicked => { root.design-menu-kind = ""; root.writer-spacing-apply(sp.id); }
                     }
                 }
             }
@@ -4184,7 +4224,7 @@ export component AppWindow inherits Window {
                 x: min(root.design-menu-x, root.width - 242px) - parent.absolute-position.x;
                 y: root.design-menu-y - parent.absolute-position.y;
                 width: 230px;
-                height: 124px;
+                height: 152px;
                 background: white;
                 border-color: #c8c8c8;
                 border-width: 1px;
@@ -4200,13 +4240,13 @@ export component AppWindow inherits Window {
                     height: 26px;
                     border-radius: 4px;
                     border-width: 1px;
-                    border-color: pc.id == root.design-pagecolor-sel ? #c43e1b : transparent;
-                    background: pc.id == root.design-pagecolor-sel ? #fbeae6 : dpRowTouch.has-hover ? #f3f4f6 : transparent;
+                    border-color: pc.id == root.design-pagecolor-sel ? #2b579a : transparent;
+                    background: pc.id == root.design-pagecolor-sel ? #e8eef8 : dpRowTouch.has-hover ? #f3f4f6 : transparent;
                     Rectangle { x: 8px; y: 6px; width: 14px; height: 14px; background: pc.sw; border-width: 1px; border-color: #00000030; border-radius: 2px; }
                     Text { x: 30px; y: (parent.height - self.height) / 2; text: pc.name; font-size: 12px; color: #262626; }
                     dpRowTouch := TouchArea {
                         changed has-hover => { root.popup-hover-changed(self.has-hover); }
-                        clicked => { root.design-pagecolor-sel = pc.id; root.design-menu-kind = ""; }
+                        clicked => { root.design-menu-kind = ""; root.writer-page-color-apply(pc.id); }
                     }
                 }
             }
@@ -5141,7 +5181,7 @@ export component AppWindow inherits Window {
                 drop-shadow-blur: 8px;
                 drop-shadow-color: #00000030;
 
-                Flickable {
+                tsFlick := Flickable {
                     x: 0px;
                     y: 0px;
                     width: parent.width;
@@ -5172,6 +5212,7 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
+                Rectangle { x: parent.width - 8px; y: -tsFlick.viewport-y / tsFlick.viewport-height * tsFlick.height; width: 5px; height: tsFlick.height * (tsFlick.height / tsFlick.viewport-height); border-radius: 2px; background: #c4c4c4; }
                 Rectangle {
                     x: 0px;
                     y: 428px;
@@ -5427,7 +5468,7 @@ export component AppWindow inherits Window {
                 x: root.wstyle-menu-x - parent.absolute-position.x;
                 y: root.wstyle-menu-y - parent.absolute-position.y;
                 width: 472px;
-                height: 138px;
+                height: 188px;
                 wstyleBgTouch := TouchArea {
                     changed has-hover => { root.popup-hover-changed(self.has-hover); }
                 }
@@ -5450,6 +5491,7 @@ export component AppWindow inherits Window {
                     Text {
                         text: nm;
                         font-size: (idx == 0 ? 12 : idx == 1 ? 16 : idx == 2 ? 14 : idx == 3 ? 13 : idx == 4 ? 12 : idx == 5 ? 18 : 12) * 1px;
+                        font-italic: idx >= 7;
                         font-weight: (idx >= 1 && idx <= 5) ? 700 : 400;
                         color: idx == 6 ? #666666 : #222222;
                         horizontal-alignment: center;
@@ -6109,6 +6151,7 @@ export component AppWindow inherits Window {
                             // debug("[SLINT-CLICKED] mouse-x=", self.mouse-x / 1px, " mouse-y=", self.mouse-y / 1px);
                             root.writer-click(self.mouse-x / 1px / root.writer-scale, self.mouse-y / 1px / root.writer-scale + root.writer-scroll-y-pt);
                         }
+                        double-clicked => { root.writer-double-click(self.mouse-x / 1px / root.writer-scale, self.mouse-y / 1px / root.writer-scale + root.writer-scroll-y-pt); }
                         pointer-event(event) => {
                             if (event.kind == PointerEventKind.move && !self.pressed) {
                                 root.writer-rev-tip-x = self.x + self.mouse-x + 14px;
@@ -8020,6 +8063,32 @@ accept
     } // 闭合HorizontalLayout（ActivityBar + 主体内容 的容器，改动3引入）
     } // 闭合最外层VerticalLayout（TitleBar横跨全宽 + 下方HorizontalLayout，本次结构调整新增）
 
+    // ══════════ PDF 查看覆盖层 ══════════
+    if root.doc-type == "pdf" && !root.show-start-page && root.shell-view != "agent" && root.shell-view != "settings" : PdfView {
+        x: 0px;
+        y: 36px; // TitleBar 高度
+        width: parent.width;
+        height: parent.height - 36px;
+        z: 60;
+        thumbs: root.pdf-thumbs;
+        slots: root.pdf-slots;
+        content-w: root.pdf-content-w;
+        content-h: root.pdf-content-h;
+        continuous <=> root.pdf-continuous;
+        two-page <=> root.pdf-two-page;
+        view-top <=> root.pdf-view-top;
+        view-height <=> root.pdf-view-height;
+        thumb-top <=> root.pdf-thumb-top;
+        thumb-height <=> root.pdf-thumb-height;
+        page-count: root.pdf-page-count;
+        current <=> root.pdf-page;
+        zoom <=> root.pdf-zoom;
+        message: root.pdf-message;
+        view-changed => { root.pdf-view-changed(); }
+        need-password: root.pdf-need-password;
+        password-entered(p) => { root.pdf-password(p); }
+    }
+
     // ══════════ 启动页覆盖层（AppWindow直接子节点，与Agent覆盖层同级，完全脱离doc-type嵌套） ══════════
     if root.show-start-page : Rectangle {
         x: root.activity-bar-width; y: 36px;
@@ -8095,6 +8164,22 @@ accept
                                     }
                                 }
                             }
+
+                            // 创建 PDF:尚未实现,先隐藏(图标待重画)
+                            if false : Rectangle {
+                                height: 56px;
+                                opacity: 0.45;
+                                background: #ffffff;
+                                border-color: #e5e7eb;
+                                border-width: 1px;
+                                border-radius: 6px;
+                                HorizontalLayout {
+                                    x: 12px; width: parent.width - 24px; height: parent.height;
+                                    spacing: 10px; alignment: start;
+                                    Image { source: @image-url("icons/office_mono/mono/pdf_document.svg"); width: 22px; height: 22px; colorize: #a62c2b; y: (parent.height - self.height) / 2; }
+                                    Text { text: @tr("创建 PDF"); font-size: 13px; color: #374151; vertical-alignment: center; }
+                                }
+                            }
                         }
                     }
 
@@ -8128,15 +8213,39 @@ accept
                                 }
                             }
 
-                            Text { text: @tr("最近文件"); font-size: 13px; font-weight: 600; color: #6b7280; }
+                            Rectangle {
+                                height: 20px;
+                                Text { x: 0px; height: 100%; vertical-alignment: center; text: @tr("最近文件"); font-size: 13px; font-weight: 600; color: #6b7280; }
+                                if root.recent-names.length > 0: Rectangle {
+                                    x: parent.width - self.width;
+                                    width: clear-text.preferred-width;
+                                    clear-text := Text { height: 100%; vertical-alignment: center; text: @tr("清空记录"); font-size: 12px; color: clear-ta.has-hover ? #a62c2b : #6b7280; }
+                                    clear-ta := TouchArea { clicked => { root.recent-clear(); } }
+                                }
+                            }
 
-                            // 最近文件列表：空状态占位（等ROE内核支持历史记录后接入真实数据）
                             Rectangle {
                                 vertical-stretch: 1;
-                                VerticalLayout {
-                                    alignment: center;
-                                    spacing: 8px;
-                                    Text { text: @tr("暂无最近文件"); font-size: 13px; horizontal-alignment: center; color: #b0b0b8; }
+                                clip: true;
+                                if root.recent-names.length == 0: Text {
+                                    width: 100%; height: 100%;
+                                    horizontal-alignment: center; vertical-alignment: center;
+                                    text: @tr("暂无最近文件"); font-size: 13px; color: #b0b0b8;
+                                }
+                                Flickable {
+                                    viewport-height: root.recent-names.length * 48px;
+                                    for name[i] in root.recent-names: Rectangle {
+                                        x: 0px;
+                                        y: i * 48px;
+                                        width: parent.width;
+                                        height: 46px;
+                                        border-radius: 6px;
+                                        background: row-ta.has-hover ? #f0f0f4 : transparent;
+                                        Rectangle { x: 12px; y: 17px; width: 12px; height: 12px; border-radius: 2px; background: root.recent-colors[i]; }
+                                        Text { x: 36px; y: 5px; width: parent.width - 48px; text: name; font-size: 13px; color: #374151; overflow: elide; }
+                                        Text { x: 36px; y: 25px; width: parent.width - 48px; text: root.recent-dirs[i]; font-size: 11px; color: #9ca3af; overflow: elide; }
+                                        row-ta := TouchArea { clicked => { root.recent-open(i); } }
+                                    }
                                 }
                             }
 

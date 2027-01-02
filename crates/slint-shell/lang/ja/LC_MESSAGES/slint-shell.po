@@ -92,17 +92,17 @@ msgstr "見出しを取得可"
 msgid "可获取全文"
 msgstr "全文を取得可"
 
-msgid "⟳ 获取索引"
-msgstr "⟳ インデックス取得"
+msgid "获取索引"
+msgstr "インデックス取得"
 
 msgid "⎘ 复制索引"
 msgstr "⎘ インデックスをコピー"
 
-msgid "▶  运行"
-msgstr "▶  実行"
+msgid "运行"
+msgstr "実行"
 
-msgid "↶  撤销"
-msgstr "↶  元に戻す"
+msgid "撤销"
+msgstr "元に戻す"
 
 msgid "未配置模型"
 msgstr "モデル未設定"
@@ -3215,3 +3215,372 @@ msgstr "すべてのアイテムのラベルを繰り返す"
 
 msgid "项目标签"
 msgstr "アイテムラベル"
+
+msgid "思源黑体"
+msgstr "源ノ角ゴシック"
+
+msgid "保护与表单"
+msgstr "保護とフォーム"
+
+msgid "转换"
+msgstr "変換"
+
+msgid "浏览"
+msgstr "参照"
+
+msgid "缩略图"
+msgstr "サムネイル"
+
+msgid "页面版式"
+msgstr "ページ表示"
+
+msgid "单页"
+msgstr "単一ページ"
+
+msgid "双页"
+msgstr "見開き"
+
+msgid "连续滚动"
+msgstr "連続表示"
+
+msgid "适应宽度"
+msgstr "幅に合わせる"
+
+msgid "翻页"
+msgstr "ページ移動"
+
+msgid "辅助与护眼"
+msgstr "閲覧支援"
+
+msgid "书签目录"
+msgstr "しおり"
+
+msgid "护眼暗色"
+msgstr "ダーク表示"
+
+msgid "文档属性"
+msgstr "文書情報"
+
+msgid "工具"
+msgstr "ツール"
+
+msgid "抓手"
+msgstr "手のひら"
+
+msgid "快照"
+msgstr "スナップ"
+
+msgid "快速标记"
+msgstr "クイック注釈"
+
+msgid "高亮"
+msgstr "ハイライト"
+
+msgid "下划线"
+msgstr "下線"
+
+msgid "画笔"
+msgstr "ペン"
+
+msgid "左转"
+msgstr "左回転"
+
+msgid "右转"
+msgstr "右回転"
+
+msgid "转为 Office"
+msgstr "Office に変換"
+
+msgid "转 Word"
+msgstr "Word へ"
+
+msgid "转 Excel"
+msgstr "Excel へ"
+
+msgid "转 PPT"
+msgstr "PPT へ"
+
+msgid "文字标记"
+msgstr "テキスト注釈"
+
+msgid "波浪线"
+msgstr "波線"
+
+msgid "替换批注"
+msgstr "置換注釈"
+
+msgid "便签批注"
+msgstr "付箋"
+
+msgid "呼出框"
+msgstr "吹き出し"
+
+msgid "文字批注"
+msgstr "テキスト注釈"
+
+msgid "橡皮"
+msgstr "消しゴム"
+
+msgid "签名与印章"
+msgstr "署名と印鑑"
+
+msgid "电子签名"
+msgstr "電子署名"
+
+msgid "印章"
+msgstr "スタンプ"
+
+msgid "管理"
+msgstr "管理"
+
+msgid "批注列表"
+msgstr "注釈一覧"
+
+msgid "内容对象"
+msgstr "オブジェクト"
+
+msgid "添加文本"
+msgstr "テキスト追加"
+
+msgid "字体与段落"
+msgstr "フォントと段落"
+
+msgid "装饰"
+msgstr "装飾"
+
+msgid "脱敏与遮盖"
+msgstr "墨消し"
+
+msgid "标记遮盖"
+msgstr "墨消し指定"
+
+msgid "应用遮盖"
+msgstr "墨消し適用"
+
+msgid "清除附件"
+msgstr "添付削除"
+
+msgid "网格总览"
+msgstr "一覧表示"
+
+msgid "增删页"
+msgstr "追加と削除"
+
+msgid "插入文件"
+msgstr "ファイル挿入"
+
+msgid "删除页"
+msgstr "ページ削除"
+
+msgid "提取页"
+msgstr "ページ抽出"
+
+msgid "整理"
+msgstr "整理"
+
+msgid "拆分文档"
+msgstr "分割"
+
+msgid "合并 PDF"
+msgstr "PDF 結合"
+
+msgid "版面"
+msgstr "レイアウト"
+
+msgid "裁剪页面"
+msgstr "トリミング"
+
+msgid "页面大小"
+msgstr "ページサイズ"
+
+msgid "表单域"
+msgstr "フォーム欄"
+
+msgid "识别表单"
+msgstr "フォーム認識"
+
+msgid "文本框域"
+msgstr "テキスト欄"
+
+msgid "复选框"
+msgstr "チェック欄"
+
+msgid "下拉框"
+msgstr "ドロップダウン"
+
+msgid "安全与权限"
+msgstr "セキュリティ"
+
+msgid "密码保护"
+msgstr "パスワード"
+
+msgid "验证签名"
+msgstr "署名検証"
+
+msgid "隐私清理"
+msgstr "個人情報の削除"
+
+msgid "清除隐藏附件"
+msgstr "隠し添付削除"
+
+msgid "元数据清理"
+msgstr "メタデータ削除"
+
+msgid "导出 PDF"
+msgstr "PDF 出力"
+
+msgid "可编辑 PDF"
+msgstr "編集可能 PDF"
+
+msgid "纯图片 PDF"
+msgstr "画像 PDF"
+
+msgid "带 ODF 备份"
+msgstr "ODF 添付"
+
+msgid "提取资源"
+msgstr "抽出"
+
+msgid "导出全部图片"
+msgstr "全画像を出力"
+
+msgid "提取纯文本"
+msgstr "テキスト抽出"
+
+msgid "AI 智能重组"
+msgstr "AI 再構成"
+
+msgid "AI 重排"
+msgstr "AI 再配置"
+
+msgid "AI 提表格"
+msgstr "AI 表抽出"
+
+msgid "AI 翻译总结"
+msgstr "AI 翻訳・要約"
+
+msgid "打开"
+msgstr "開く"
+
+msgid "返回"
+msgstr "戻る"
+
+msgid "设置 · AI 配置"
+msgstr "設定 · AI"
+
+msgid "设置 · 常用"
+msgstr "設定 · 一般"
+
+msgid "无效果"
+msgstr "効果なし"
+
+msgid "出现"
+msgstr "アピール"
+
+msgid "劈裂"
+msgstr "スプリット"
+
+msgid "脉冲"
+msgstr "パルス"
+
+msgid "变色"
+msgstr "色の変化"
+
+msgid "消失"
+msgstr "クリア"
+
+msgid "淡出"
+msgstr "フェードアウト"
+
+msgid "飞出"
+msgstr "スライドアウト"
+
+msgid "明显引用"
+msgstr "引用文 2"
+
+msgid "图表设计"
+msgstr "グラフのデザイン"
+
+msgid "无背景"
+msgstr "背景なし"
+
+msgid "14 套内置配色方案"
+msgstr "14 種類の配色"
+
+msgid "5 组跨平台字体对"
+msgstr "5 組の共通フォント"
+
+msgid "图案"
+msgstr "パターン"
+
+msgid "纹理"
+msgstr "テクスチャ"
+
+msgid "选择本地图片…"
+msgstr "画像を選択…"
+
+msgid "✦ AI 生成当前页背景图"
+msgstr "✦ AI で背景を生成"
+
+msgid "文档样式集"
+msgstr "スタイル セット"
+
+msgid "段落间距预设"
+msgstr "段落の間隔"
+
+msgid "10 大标准语义版式"
+msgstr "標準レイアウト 10 種"
+
+msgid "幻灯片大小"
+msgstr "スライドのサイズ"
+
+msgid "标准 (4:3)"
+msgstr "標準 (4:3)"
+
+msgid "✓ 宽屏 (16:9)  1600×900"
+msgstr "✓ ワイド画面 (16:9)  1600×900"
+
+msgid "自定义幻灯片大小…"
+msgstr "ユーザー設定のサイズ…"
+
+msgid "内容"
+msgstr "コンテンツ"
+
+msgid "主题颜色"
+msgstr "テーマの色"
+
+msgid "标准色"
+msgstr "標準の色"
+
+msgid "其他颜色…"
+msgstr "その他の色…"
+
+msgid "Parquet 文件…"
+msgstr "Parquet ファイル…"
+
+msgid "进入"
+msgstr "開始"
+
+msgid "强调"
+msgstr "強調"
+
+msgid "退出"
+msgstr "終了"
+
+msgid "隐藏"
+msgstr "非表示"
+
+msgid "创建 PDF"
+msgstr "PDF を作成"
+
+msgid "清空记录"
+msgstr "履歴を消去"
+
+msgid "重命名切片器"
+msgstr "スライサーの名前変更"
+
+msgid "放映结束，单击鼠标退出"
+msgstr "スライド ショーの最後です。クリックで終了"
+
+msgid "护眼阅读"
+msgstr "目の保護"

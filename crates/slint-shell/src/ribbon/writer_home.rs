@@ -32,6 +32,16 @@ fn cell_unsupported(sub: &str) -> bool {
 
 /// v317c：入口。光标在单元格内且命令受支持时设置格式目标，动作结束后一定清回 None
 pub fn handle(sub: &str, ctx: &RibbonCtx) {
+    let editing_hf = crate::hf_mode::active(&ctx.state.borrow());
+    if editing_hf {
+        let Some(app) = ctx.app_weak.upgrade() else { return };
+        if sub == "paste" {
+            let text = sys_clip_get().unwrap_or_default();
+            crate::hf_mode::paste(&app, &mut ctx.state.borrow_mut(), &text);
+            return;
+        }
+        if crate::hf_mode::command(&app, &mut ctx.state.borrow_mut(), sub) { return; }
+    }
     let (cell, v318_anchor, v318_focus) = { let s = ctx.state.borrow(); (s.writer_cell_cursor, s.writer_cell_sel_anchor, s.writer_cell_sel_focus) };
     let mut v318_segs: Vec<(u32, u32, u32, u32)> = Vec::new();
     if let (Some(cur), Some(a), Some(f)) = (cell, v318_anchor, v318_focus) {
@@ -75,6 +85,8 @@ pub fn handle(sub: &str, ctx: &RibbonCtx) {
 fn handle_inner(sub: &str, ctx: &RibbonCtx) {
     if let Some(v) = sub.strip_prefix("theme:") { return apply_theme(v, ctx); }
     if let Some(v) = sub.strip_prefix("styleset:") { return apply_style_set(v, ctx); }
+    if let Some(v) = sub.strip_prefix("spacing:") { return apply_spacing(v, ctx); }
+    if let Some(v) = sub.strip_prefix("pagecolor:") { return apply_page_color(v, ctx); }
     if let Some(n) = sub.strip_prefix("font_family:") { return set_font_family(n, ctx); }
     if let Some(v) = sub.strip_prefix("font_size:") { return set_font_size(v, ctx); }
     if let Some(v) = sub.strip_prefix("fg_color:") { return set_color("fg", v, ctx); }
@@ -548,6 +560,24 @@ fn apply_header_footer(ctx: &RibbonCtx) {
             app.get_hf_dlg_evenodd(),
         )
     };
+    // 没改动就不写: 写入会用纯文字重建页眉页脚
+    let unchanged = {
+        let s = ctx.state.borrow();
+        s.session.as_ref()
+            .and_then(|x| x.writer_get_header_footer())
+            .and_then(|j| serde_json::from_str::<serde_json::Value>(&j).ok())
+            .map_or(false, |v| {
+                let text = |k: &str| v[k].as_str().unwrap_or("").to_string();
+                let num = |k: &str, d: i64| v[k].as_i64().unwrap_or(d) as i32;
+                let flag = |k: &str| v[k].as_bool().unwrap_or(false);
+                h == text("header") && f == text("footer")
+                    && ha == num("header_align", 1) && fa == num("footer_align", 1)
+                    && np == num("num_pos", 0) && nm == num("num_mode", 0)
+                    && na == num("num_align", 1)
+                    && tp == flag("title_page") && eo == flag("even_odd")
+            })
+    };
+    if unchanged { return; }
     let res = {
         let s = ctx.state.borrow();
         match s.session.as_ref() {
@@ -1913,11 +1943,55 @@ fn column_break(ctx: &RibbonCtx) {
     }
 }
 
+/// 页面颜色;成功后才移动选中项
+fn apply_page_color(id: &str, ctx: &RibbonCtx) {
+    if id == "dark" {
+        return say(ctx, "深色页面尚未实现");
+    }
+    let res = {
+        let s = ctx.state.borrow();
+        match s.session.as_ref() {
+            Some(sess) => sess.writer_apply_page_color(id),
+            None => return,
+        }
+    };
+    match res {
+        Err(e) => say(ctx, &format!("设置页面颜色失败: {}", e)),
+        Ok(()) => {
+            if let Some(app) = ctx.app_weak.upgrade() {
+                app.set_design_pagecolor_sel(id.into());
+                app.set_writer_needs_render(true);
+            }
+            refresh_canvas(ctx);
+            refresh_selection(ctx);
+        }
+    }
+}
+
+/// 段落间距档位;成功后才移动选中项
+fn apply_spacing(id: &str, ctx: &RibbonCtx) {
+    let res = {
+        let s = ctx.state.borrow();
+        match s.session.as_ref() {
+            Some(sess) => sess.writer_apply_spacing(id),
+            None => return,
+        }
+    };
+    match res {
+        Err(e) => say(ctx, &format!("设置段落间距失败: {}", e)),
+        Ok(()) => {
+            if let Some(app) = ctx.app_weak.upgrade() {
+                app.set_design_spacing_sel(id.into());
+                app.set_writer_needs_render(true);
+            }
+            refresh_canvas(ctx);
+            refresh_selection(ctx);
+        }
+    }
+}
+
 /// 套用样式集;成功后才移动选中框
 fn apply_style_set(id: &str, ctx: &RibbonCtx) {
-    if id != "modern_notion" && id != "consult_report" {
-        return say(ctx, "该样式集尚未实现");
-    }
     let res = {
         let s = ctx.state.borrow();
         match s.session.as_ref() {

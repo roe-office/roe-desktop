@@ -92,17 +92,17 @@ msgstr "Headings"
 msgid "可获取全文"
 msgstr "Full text"
 
-msgid "⟳ 获取索引"
-msgstr "⟳ Get index"
+msgid "获取索引"
+msgstr "Get index"
 
 msgid "⎘ 复制索引"
 msgstr "⎘ Copy index"
 
-msgid "▶  运行"
-msgstr "▶  Run"
+msgid "运行"
+msgstr "Run"
 
-msgid "↶  撤销"
-msgstr "↶  Undo"
+msgid "撤销"
+msgstr "Undo"
 
 msgid "未配置模型"
 msgstr "No model configured"
@@ -3215,3 +3215,372 @@ msgstr "Repeat All Item Labels"
 
 msgid "项目标签"
 msgstr "Item Labels"
+
+msgid "思源黑体"
+msgstr "Source Han Sans"
+
+msgid "保护与表单"
+msgstr "Protect & Forms"
+
+msgid "转换"
+msgstr "Convert"
+
+msgid "浏览"
+msgstr "Browse"
+
+msgid "缩略图"
+msgstr "Thumbnails"
+
+msgid "页面版式"
+msgstr "Page Layout"
+
+msgid "单页"
+msgstr "Single Page"
+
+msgid "双页"
+msgstr "Two Pages"
+
+msgid "连续滚动"
+msgstr "Continuous"
+
+msgid "适应宽度"
+msgstr "Fit Width"
+
+msgid "翻页"
+msgstr "Navigate"
+
+msgid "辅助与护眼"
+msgstr "Reading Aids"
+
+msgid "书签目录"
+msgstr "Outline"
+
+msgid "护眼暗色"
+msgstr "Dark Mode"
+
+msgid "文档属性"
+msgstr "Properties"
+
+msgid "工具"
+msgstr "Tools"
+
+msgid "抓手"
+msgstr "Hand"
+
+msgid "快照"
+msgstr "Snapshot"
+
+msgid "快速标记"
+msgstr "Quick Markup"
+
+msgid "高亮"
+msgstr "Highlight"
+
+msgid "下划线"
+msgstr "Underline"
+
+msgid "画笔"
+msgstr "Pen"
+
+msgid "左转"
+msgstr "Rotate Left"
+
+msgid "右转"
+msgstr "Rotate Right"
+
+msgid "转为 Office"
+msgstr "To Office"
+
+msgid "转 Word"
+msgstr "To Word"
+
+msgid "转 Excel"
+msgstr "To Excel"
+
+msgid "转 PPT"
+msgstr "To PPT"
+
+msgid "文字标记"
+msgstr "Text Markup"
+
+msgid "波浪线"
+msgstr "Squiggly"
+
+msgid "替换批注"
+msgstr "Replace Mark"
+
+msgid "便签批注"
+msgstr "Sticky Note"
+
+msgid "呼出框"
+msgstr "Callout"
+
+msgid "文字批注"
+msgstr "Text Comment"
+
+msgid "橡皮"
+msgstr "Eraser"
+
+msgid "签名与印章"
+msgstr "Sign & Stamp"
+
+msgid "电子签名"
+msgstr "Sign"
+
+msgid "印章"
+msgstr "Stamp"
+
+msgid "管理"
+msgstr "Manage"
+
+msgid "批注列表"
+msgstr "Comment List"
+
+msgid "内容对象"
+msgstr "Objects"
+
+msgid "添加文本"
+msgstr "Add Text"
+
+msgid "字体与段落"
+msgstr "Font & Paragraph"
+
+msgid "装饰"
+msgstr "Decoration"
+
+msgid "脱敏与遮盖"
+msgstr "Redaction"
+
+msgid "标记遮盖"
+msgstr "Mark Redaction"
+
+msgid "应用遮盖"
+msgstr "Apply Redaction"
+
+msgid "清除附件"
+msgstr "Remove Files"
+
+msgid "网格总览"
+msgstr "Grid View"
+
+msgid "增删页"
+msgstr "Add & Remove"
+
+msgid "插入文件"
+msgstr "Insert File"
+
+msgid "删除页"
+msgstr "Delete Pages"
+
+msgid "提取页"
+msgstr "Extract Pages"
+
+msgid "整理"
+msgstr "Organize"
+
+msgid "拆分文档"
+msgstr "Split"
+
+msgid "合并 PDF"
+msgstr "Merge PDF"
+
+msgid "版面"
+msgstr "Layout"
+
+msgid "裁剪页面"
+msgstr "Crop"
+
+msgid "页面大小"
+msgstr "Page Size"
+
+msgid "表单域"
+msgstr "Form Fields"
+
+msgid "识别表单"
+msgstr "Detect Forms"
+
+msgid "文本框域"
+msgstr "Text Field"
+
+msgid "复选框"
+msgstr "Checkbox"
+
+msgid "下拉框"
+msgstr "Dropdown"
+
+msgid "安全与权限"
+msgstr "Security"
+
+msgid "密码保护"
+msgstr "Password"
+
+msgid "验证签名"
+msgstr "Verify Signature"
+
+msgid "隐私清理"
+msgstr "Privacy Cleanup"
+
+msgid "清除隐藏附件"
+msgstr "Hidden Files"
+
+msgid "元数据清理"
+msgstr "Clear Metadata"
+
+msgid "导出 PDF"
+msgstr "Export PDF"
+
+msgid "可编辑 PDF"
+msgstr "Editable PDF"
+
+msgid "纯图片 PDF"
+msgstr "Image-only PDF"
+
+msgid "带 ODF 备份"
+msgstr "With ODF Copy"
+
+msgid "提取资源"
+msgstr "Extract"
+
+msgid "导出全部图片"
+msgstr "Export Images"
+
+msgid "提取纯文本"
+msgstr "Extract Text"
+
+msgid "AI 智能重组"
+msgstr "AI Rebuild"
+
+msgid "AI 重排"
+msgstr "AI Reflow"
+
+msgid "AI 提表格"
+msgstr "AI Tables"
+
+msgid "AI 翻译总结"
+msgstr "AI Translate"
+
+msgid "打开"
+msgstr "Open"
+
+msgid "返回"
+msgstr "Back"
+
+msgid "设置 · AI 配置"
+msgstr "Settings · AI"
+
+msgid "设置 · 常用"
+msgstr "Settings · General"
+
+msgid "无效果"
+msgstr "No Effect"
+
+msgid "出现"
+msgstr "Appear"
+
+msgid "劈裂"
+msgstr "Split"
+
+msgid "脉冲"
+msgstr "Pulse"
+
+msgid "变色"
+msgstr "Color Change"
+
+msgid "消失"
+msgstr "Disappear"
+
+msgid "淡出"
+msgstr "Fade Out"
+
+msgid "飞出"
+msgstr "Fly Out"
+
+msgid "明显引用"
+msgstr "Intense Quote"
+
+msgid "图表设计"
+msgstr "Chart Design"
+
+msgid "无背景"
+msgstr "No Background"
+
+msgid "14 套内置配色方案"
+msgstr "14 built-in color schemes"
+
+msgid "5 组跨平台字体对"
+msgstr "5 cross-platform font pairs"
+
+msgid "图案"
+msgstr "Pattern"
+
+msgid "纹理"
+msgstr "Texture"
+
+msgid "选择本地图片…"
+msgstr "Choose a Picture…"
+
+msgid "✦ AI 生成当前页背景图"
+msgstr "✦ AI Slide Background"
+
+msgid "文档样式集"
+msgstr "Style Sets"
+
+msgid "段落间距预设"
+msgstr "Paragraph Spacing"
+
+msgid "10 大标准语义版式"
+msgstr "10 Standard Layouts"
+
+msgid "幻灯片大小"
+msgstr "Slide Size"
+
+msgid "标准 (4:3)"
+msgstr "Standard (4:3)"
+
+msgid "✓ 宽屏 (16:9)  1600×900"
+msgstr "✓ Widescreen (16:9)  1600×900"
+
+msgid "自定义幻灯片大小…"
+msgstr "Custom Slide Size…"
+
+msgid "内容"
+msgstr "Content"
+
+msgid "主题颜色"
+msgstr "Theme Colors"
+
+msgid "标准色"
+msgstr "Standard Colors"
+
+msgid "其他颜色…"
+msgstr "More Colors…"
+
+msgid "Parquet 文件…"
+msgstr "Parquet File…"
+
+msgid "进入"
+msgstr "Entrance"
+
+msgid "强调"
+msgstr "Emphasis"
+
+msgid "退出"
+msgstr "Exit"
+
+msgid "隐藏"
+msgstr "Hide"
+
+msgid "创建 PDF"
+msgstr "Create PDF"
+
+msgid "清空记录"
+msgstr "Clear History"
+
+msgid "重命名切片器"
+msgstr "Rename Slicer"
+
+msgid "放映结束，单击鼠标退出"
+msgstr "End of show, click to exit"
+
+msgid "护眼阅读"
+msgstr "Eye Care"

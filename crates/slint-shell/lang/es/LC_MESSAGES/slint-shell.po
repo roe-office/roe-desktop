@@ -95,17 +95,17 @@ msgstr "Títulos"
 msgid "可获取全文"
 msgstr "Texto completo"
 
-msgid "⟳ 获取索引"
-msgstr "⟳ Obtener índice"
+msgid "获取索引"
+msgstr "Obtener índice"
 
 msgid "⎘ 复制索引"
 msgstr "⎘ Copiar índice"
 
-msgid "▶  运行"
-msgstr "▶  Ejecutar"
+msgid "运行"
+msgstr "Ejecutar"
 
-msgid "↶  撤销"
-msgstr "↶  Deshacer"
+msgid "撤销"
+msgstr "Deshacer"
 
 msgid "未配置模型"
 msgstr "Sin modelo configurado"
@@ -3218,3 +3218,372 @@ msgstr "Repetir todas las etiquetas de elementos"
 
 msgid "项目标签"
 msgstr "Etiquetas"
+
+msgid "思源黑体"
+msgstr "Source Han Sans"
+
+msgid "保护与表单"
+msgstr "Protección y formularios"
+
+msgid "转换"
+msgstr "Convertir"
+
+msgid "浏览"
+msgstr "Explorar"
+
+msgid "缩略图"
+msgstr "Miniaturas"
+
+msgid "页面版式"
+msgstr "Diseño"
+
+msgid "单页"
+msgstr "Una página"
+
+msgid "双页"
+msgstr "Dos páginas"
+
+msgid "连续滚动"
+msgstr "Continuo"
+
+msgid "适应宽度"
+msgstr "Ajustar ancho"
+
+msgid "翻页"
+msgstr "Navegación"
+
+msgid "辅助与护眼"
+msgstr "Lectura"
+
+msgid "书签目录"
+msgstr "Marcadores"
+
+msgid "护眼暗色"
+msgstr "Modo oscuro"
+
+msgid "文档属性"
+msgstr "Propiedades"
+
+msgid "工具"
+msgstr "Herramientas"
+
+msgid "抓手"
+msgstr "Mano"
+
+msgid "快照"
+msgstr "Captura"
+
+msgid "快速标记"
+msgstr "Marcado rápido"
+
+msgid "高亮"
+msgstr "Resaltar"
+
+msgid "下划线"
+msgstr "Subrayar"
+
+msgid "画笔"
+msgstr "Lápiz"
+
+msgid "左转"
+msgstr "Girar izq."
+
+msgid "右转"
+msgstr "Girar der."
+
+msgid "转为 Office"
+msgstr "A Office"
+
+msgid "转 Word"
+msgstr "A Word"
+
+msgid "转 Excel"
+msgstr "A Excel"
+
+msgid "转 PPT"
+msgstr "A PPT"
+
+msgid "文字标记"
+msgstr "Marcado de texto"
+
+msgid "波浪线"
+msgstr "Ondulado"
+
+msgid "替换批注"
+msgstr "Reemplazo"
+
+msgid "便签批注"
+msgstr "Nota"
+
+msgid "呼出框"
+msgstr "Llamada"
+
+msgid "文字批注"
+msgstr "Texto libre"
+
+msgid "橡皮"
+msgstr "Borrador"
+
+msgid "签名与印章"
+msgstr "Firma y sello"
+
+msgid "电子签名"
+msgstr "Firmar"
+
+msgid "印章"
+msgstr "Sello"
+
+msgid "管理"
+msgstr "Gestionar"
+
+msgid "批注列表"
+msgstr "Comentarios"
+
+msgid "内容对象"
+msgstr "Objetos"
+
+msgid "添加文本"
+msgstr "Añadir texto"
+
+msgid "字体与段落"
+msgstr "Fuente y párrafo"
+
+msgid "装饰"
+msgstr "Decoración"
+
+msgid "脱敏与遮盖"
+msgstr "Censura"
+
+msgid "标记遮盖"
+msgstr "Marcar censura"
+
+msgid "应用遮盖"
+msgstr "Aplicar censura"
+
+msgid "清除附件"
+msgstr "Quitar adjuntos"
+
+msgid "网格总览"
+msgstr "Cuadrícula"
+
+msgid "增删页"
+msgstr "Añadir y quitar"
+
+msgid "插入文件"
+msgstr "Insertar archivo"
+
+msgid "删除页"
+msgstr "Eliminar"
+
+msgid "提取页"
+msgstr "Extraer"
+
+msgid "整理"
+msgstr "Organizar"
+
+msgid "拆分文档"
+msgstr "Dividir"
+
+msgid "合并 PDF"
+msgstr "Combinar PDF"
+
+msgid "版面"
+msgstr "Diseño"
+
+msgid "裁剪页面"
+msgstr "Recortar"
+
+msgid "页面大小"
+msgstr "Tamaño"
+
+msgid "表单域"
+msgstr "Campos"
+
+msgid "识别表单"
+msgstr "Detectar"
+
+msgid "文本框域"
+msgstr "Campo de texto"
+
+msgid "复选框"
+msgstr "Casilla"
+
+msgid "下拉框"
+msgstr "Desplegable"
+
+msgid "安全与权限"
+msgstr "Seguridad"
+
+msgid "密码保护"
+msgstr "Contraseña"
+
+msgid "验证签名"
+msgstr "Verificar firma"
+
+msgid "隐私清理"
+msgstr "Privacidad"
+
+msgid "清除隐藏附件"
+msgstr "Adjuntos ocultos"
+
+msgid "元数据清理"
+msgstr "Metadatos"
+
+msgid "导出 PDF"
+msgstr "Exportar PDF"
+
+msgid "可编辑 PDF"
+msgstr "PDF editable"
+
+msgid "纯图片 PDF"
+msgstr "PDF de imagen"
+
+msgid "带 ODF 备份"
+msgstr "Con copia ODF"
+
+msgid "提取资源"
+msgstr "Extraer"
+
+msgid "导出全部图片"
+msgstr "Exportar imágenes"
+
+msgid "提取纯文本"
+msgstr "Extraer texto"
+
+msgid "AI 智能重组"
+msgstr "Reconstrucción IA"
+
+msgid "AI 重排"
+msgstr "Reorganizar (IA)"
+
+msgid "AI 提表格"
+msgstr "Tablas (IA)"
+
+msgid "AI 翻译总结"
+msgstr "Traducir (IA)"
+
+msgid "打开"
+msgstr "Abrir"
+
+msgid "返回"
+msgstr "Volver"
+
+msgid "设置 · AI 配置"
+msgstr "Ajustes · IA"
+
+msgid "设置 · 常用"
+msgstr "Ajustes · General"
+
+msgid "无效果"
+msgstr "Sin efecto"
+
+msgid "出现"
+msgstr "Aparecer"
+
+msgid "劈裂"
+msgstr "Dividir"
+
+msgid "脉冲"
+msgstr "Pulso"
+
+msgid "变色"
+msgstr "Cambio de color"
+
+msgid "消失"
+msgstr "Desaparecer"
+
+msgid "淡出"
+msgstr "Desvanecer"
+
+msgid "飞出"
+msgstr "Salir volando"
+
+msgid "明显引用"
+msgstr "Cita destacada"
+
+msgid "图表设计"
+msgstr "Diseño de gráfico"
+
+msgid "无背景"
+msgstr "Sin fondo"
+
+msgid "14 套内置配色方案"
+msgstr "14 combinaciones de colores"
+
+msgid "5 组跨平台字体对"
+msgstr "5 pares de fuentes"
+
+msgid "图案"
+msgstr "Trama"
+
+msgid "纹理"
+msgstr "Textura"
+
+msgid "选择本地图片…"
+msgstr "Elegir imagen…"
+
+msgid "✦ AI 生成当前页背景图"
+msgstr "✦ Fondo con IA"
+
+msgid "文档样式集"
+msgstr "Conjuntos de estilos"
+
+msgid "段落间距预设"
+msgstr "Espaciado de párrafo"
+
+msgid "10 大标准语义版式"
+msgstr "10 diseños estándar"
+
+msgid "幻灯片大小"
+msgstr "Tamaño de diapositiva"
+
+msgid "标准 (4:3)"
+msgstr "Estándar (4:3)"
+
+msgid "✓ 宽屏 (16:9)  1600×900"
+msgstr "✓ Panorámica (16:9)  1600×900"
+
+msgid "自定义幻灯片大小…"
+msgstr "Tamaño personalizado…"
+
+msgid "内容"
+msgstr "Contenido"
+
+msgid "主题颜色"
+msgstr "Colores del tema"
+
+msgid "标准色"
+msgstr "Colores estándar"
+
+msgid "其他颜色…"
+msgstr "Más colores…"
+
+msgid "Parquet 文件…"
+msgstr "Archivo Parquet…"
+
+msgid "进入"
+msgstr "Entrada"
+
+msgid "强调"
+msgstr "Énfasis"
+
+msgid "退出"
+msgstr "Salida"
+
+msgid "隐藏"
+msgstr "Ocultar"
+
+msgid "创建 PDF"
+msgstr "Crear PDF"
+
+msgid "清空记录"
+msgstr "Borrar historial"
+
+msgid "重命名切片器"
+msgstr "Renombrar segmentación"
+
+msgid "放映结束，单击鼠标退出"
+msgstr "Fin de la presentación, haga clic para salir"
+
+msgid "护眼阅读"
+msgstr "Cuidado visual"

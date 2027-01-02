@@ -1811,7 +1811,7 @@ pub(crate) fn filter_open_at(ctx: &RibbonCtx, at: Option<(u32, u32)>) {
 
     let __t0 = std::time::Instant::now();
     // 1) 现有 auto_filter(点击列在其范围内才沿用)
-    let af = unwrap_json(&sess.query_script(&format!("get_auto_filter({})", sheet)))
+    let af = unwrap_json(&sess.query_script(&format!("get_auto_filter_at({}, {}, {})", sheet, r1, col)))
         .filter(|v| v.is_object());
     let existing: Option<(u32, u32, u32)> = af.as_ref().and_then(|a| {
         let hr = a.get("header_row")?.as_u64()? as u32;
@@ -1839,7 +1839,8 @@ pub(crate) fn filter_open_at(ctx: &RibbonCtx, at: Option<(u32, u32)>) {
             eprintln!("[ribbon] calc.filter: 表头下方没有数据行");
             return;
         }
-        hr = h_r; hc = h_c; ec = e_c; er = rr2;
+        hr = h_r; hc = h_c; ec = e_c;
+        er = af.as_ref().and_then(|a| a.get("end_row")?.as_u64()).map_or(rr2, |v| v as u32);
     } else {
         let Some((er1, ec1, er2, ec2)) = expand_to_region(sess, sheet, r1, col, "calc.filter") else {
             eprintln!("[ribbon] calc.filter: 探测不到数据区,放弃");
@@ -2129,8 +2130,19 @@ fn filter_cmd(cmd: &str, ctx: &RibbonCtx) {
     let Some(sess) = s.session.as_mut() else { return };
 
     // 现有 auto_filter:(表头行, 表头列, 末列, col_filters)
-    let af = unwrap_json(&sess.query_script(&format!("get_auto_filter({})", sheet)))
-        .filter(|v| v.is_object());
+    let query = match sel {
+        Some((r, c, _, _)) => format!("get_auto_filter_at({}, {}, {})", sheet, r, c),
+        None => format!("get_auto_filter({})", sheet),
+    };
+    let found = unwrap_json(&sess.query_script(&query)).filter(|v| v.is_object());
+    let num = |k: &str| found.as_ref().and_then(|a| a.get(k)?.as_u64()).map(|v| v as u32);
+    let is_table = found.as_ref().is_some_and(|a| a["table"] == true);
+    let table_end = num("end_row");
+    let table_off = match (num("header_row"), num("header_col"), num("end_col"), table_end) {
+        (Some(hr), Some(hc), Some(ec), Some(er)) if found.as_ref().is_some_and(|a| a["on"] == false) => Some((hr, hc, ec, er)),
+        _ => None,
+    };
+    let af = found.clone().filter(|v| v["on"] != false);
     let cur: Option<(u32, u32, u32, std::collections::HashMap<u32, Vec<String>>)> =
         af.as_ref().and_then(|a| {
             let hr = a.get("header_row")?.as_u64()? as u32;
@@ -2150,8 +2162,19 @@ fn filter_cmd(cmd: &str, ctx: &RibbonCtx) {
     let cur_was_some = cur.is_some();
     // (表头行, 表头列, 脚本, 是否改变了行的显示)
     let (hr, hc, script, rows_changed): (u32, u32, String, bool) = match (cmd, cur) {
+        ("filter_toggle", Some((hr, hc, _, _))) if is_table => {
+            (hr, hc, format!("clear_table_filter({}, {}, {})", sheet, hr, hc), true)
+        }
+        ("filter_toggle", None) if table_off.is_some() => {
+            let Some((hr, hc, ec, er)) = table_off else { return };
+            let fj = filters_to_json(&std::collections::HashMap::new());
+            (hr, hc, format!(
+                "apply_auto_filter_rows({}, {}, {}, {}, {}, {})",
+                sheet, hr, hc, ec, er, rhai_quote(&fj)
+            ), false)
+        }
         ("filter_toggle", Some((hr, hc, _ec, _))) => {
-            let er = af_end_row(sess, sheet, hr, hc, &tag).unwrap_or(hr);
+            let er = table_end.or_else(|| af_end_row(sess, sheet, hr, hc, &tag)).unwrap_or(hr);
             (hr, hc, format!("clear_auto_filter({}, {})", sheet, er), true)
         }
         ("filter_toggle", None) => {
@@ -2174,7 +2197,7 @@ fn filter_cmd(cmd: &str, ctx: &RibbonCtx) {
             ), false)
         }
         ("filter_clear", Some((hr, hc, ec, _))) => {
-            let Some(er) = af_end_row(sess, sheet, hr, hc, &tag) else {
+            let Some(er) = table_end.or_else(|| af_end_row(sess, sheet, hr, hc, &tag)) else {
                 eprintln!("[ribbon] {}: 表头下方没有数据行", tag);
                 return;
             };
@@ -2185,7 +2208,7 @@ fn filter_cmd(cmd: &str, ctx: &RibbonCtx) {
             ), true)
         }
         ("filter_reapply", Some((hr, hc, ec, filters))) => {
-            let Some(er) = af_end_row(sess, sheet, hr, hc, &tag) else {
+            let Some(er) = table_end.or_else(|| af_end_row(sess, sheet, hr, hc, &tag)) else {
                 eprintln!("[ribbon] {}: 表头下方没有数据行", tag);
                 return;
             };

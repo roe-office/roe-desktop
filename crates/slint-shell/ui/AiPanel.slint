@@ -170,7 +170,7 @@ export component AiPanel inherits Rectangle {
 
                 Rectangle {
                     background: #f5f3ff; border-color: #6d28d9; border-width: 1px; border-radius: 5px;
-                    Text { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; text: @tr("⟳ 获取索引"); color: #6d28d9; font-size: 10px; }
+                    Text { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; text: @tr("获取索引"); color: #6d28d9; font-size: 10px; }
                     TouchArea { clicked => { root.fetch-index(); } }
                 }
                 Rectangle {
@@ -207,12 +207,12 @@ export component AiPanel inherits Rectangle {
                 height: 28px;
                 Rectangle {
                     background: #f0fdf4; border-color: #16a34a; border-width: 1px; border-radius: 5px;
-                    Text { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; text: @tr("▶  运行"); color: #16a34a; font-size: 11px; }
+                    Text { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; text: @tr("运行"); color: #16a34a; font-size: 11px; }
                     TouchArea { clicked => { root.run-script(root.script-text); } }
                 }
                 Rectangle {
                     background: #eff6ff; border-color: #2563eb; border-width: 1px; border-radius: 5px;
-                    Text { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; text: @tr("↶  撤销"); color: #2563eb; font-size: 11px; }
+                    Text { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; text: @tr("撤销"); color: #2563eb; font-size: 11px; }
                     TouchArea { clicked => { root.undo-script(); } }
                 }
             }

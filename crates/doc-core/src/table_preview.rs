@@ -15,10 +15,15 @@ pub fn table_style_name(idx: usize) -> Option<String> {
 
 /// 全部 60 个样式的预览色,用默认 Office 色板。取不到的项为默认值(全 None)。
 pub fn table_style_previews() -> Vec<StylePreview> {
+    table_style_previews_for(&[])
+}
+
+/// 按工作簿色板(lt1,dk1,lt2,dk2,accent1..6)取预览色;不足 10 色时用默认色板。
+pub fn table_style_previews_for(palette: &[[u8; 3]]) -> Vec<StylePreview> {
     (0..TABLE_STYLE_COUNT)
         .map(|i| {
             table_style_name(i)
-                .and_then(|n| roe_model::excel_table_styles::style_preview(&n, &[]))
+                .and_then(|n| roe_model::excel_table_styles::style_preview(&n, palette))
                 .unwrap_or_default()
         })
         .collect()

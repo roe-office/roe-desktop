@@ -305,7 +305,7 @@ export component WriterRibbonHome inherits Rectangle {
                         width: 16px; height: 56px;
                         border-radius: 3px;
                         background: arrowTouch.has-hover ? #e8f0fc : transparent;
-                        Text { text: "⌄"; font-size: 10px; color: #555555; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2; }
+                        DropArrow { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
                         arrowTouch := TouchArea { clicked => { root.request-wstyle-menu(first-tile.absolute-position.x, first-tile.absolute-position.y + first-tile.height + 2px); } }
                     }
                 }

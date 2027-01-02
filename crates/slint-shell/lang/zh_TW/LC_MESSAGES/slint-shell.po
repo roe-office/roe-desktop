@@ -95,17 +95,17 @@ msgstr "可讀取標題"
 msgid "可获取全文"
 msgstr "可讀取全文"
 
-msgid "⟳ 获取索引"
-msgstr "⟳ 取得索引"
+msgid "获取索引"
+msgstr "取得索引"
 
 msgid "⎘ 复制索引"
 msgstr "⎘ 複製索引"
 
-msgid "▶  运行"
-msgstr "▶  執行"
+msgid "运行"
+msgstr "執行"
 
-msgid "↶  撤销"
-msgstr "↶  復原"
+msgid "撤销"
+msgstr "復原"
 
 msgid "未配置模型"
 msgstr "尚未設定模型"
@@ -3218,3 +3218,372 @@ msgstr "重複所有項目標籤"
 
 msgid "项目标签"
 msgstr "項目標籤"
+
+msgid "思源黑体"
+msgstr "思源黑體"
+
+msgid "保护与表单"
+msgstr "保護與表單"
+
+msgid "转换"
+msgstr "轉換"
+
+msgid "浏览"
+msgstr "瀏覽"
+
+msgid "缩略图"
+msgstr "縮圖"
+
+msgid "页面版式"
+msgstr "頁面版式"
+
+msgid "单页"
+msgstr "單頁"
+
+msgid "双页"
+msgstr "雙頁"
+
+msgid "连续滚动"
+msgstr "連續捲動"
+
+msgid "适应宽度"
+msgstr "符合寬度"
+
+msgid "翻页"
+msgstr "翻頁"
+
+msgid "辅助与护眼"
+msgstr "輔助與護眼"
+
+msgid "书签目录"
+msgstr "書籤目錄"
+
+msgid "护眼暗色"
+msgstr "護眼暗色"
+
+msgid "文档属性"
+msgstr "文件屬性"
+
+msgid "工具"
+msgstr "工具"
+
+msgid "抓手"
+msgstr "手形"
+
+msgid "快照"
+msgstr "快照"
+
+msgid "快速标记"
+msgstr "快速標記"
+
+msgid "高亮"
+msgstr "螢光標示"
+
+msgid "下划线"
+msgstr "底線"
+
+msgid "画笔"
+msgstr "畫筆"
+
+msgid "左转"
+msgstr "向左旋轉"
+
+msgid "右转"
+msgstr "向右旋轉"
+
+msgid "转为 Office"
+msgstr "轉為 Office"
+
+msgid "转 Word"
+msgstr "轉 Word"
+
+msgid "转 Excel"
+msgstr "轉 Excel"
+
+msgid "转 PPT"
+msgstr "轉 PPT"
+
+msgid "文字标记"
+msgstr "文字標記"
+
+msgid "波浪线"
+msgstr "波浪線"
+
+msgid "替换批注"
+msgstr "取代註解"
+
+msgid "便签批注"
+msgstr "便利貼註解"
+
+msgid "呼出框"
+msgstr "圖說文字"
+
+msgid "文字批注"
+msgstr "文字註解"
+
+msgid "橡皮"
+msgstr "橡皮擦"
+
+msgid "签名与印章"
+msgstr "簽名與印章"
+
+msgid "电子签名"
+msgstr "電子簽名"
+
+msgid "印章"
+msgstr "印章"
+
+msgid "管理"
+msgstr "管理"
+
+msgid "批注列表"
+msgstr "註解清單"
+
+msgid "内容对象"
+msgstr "內容物件"
+
+msgid "添加文本"
+msgstr "新增文字"
+
+msgid "字体与段落"
+msgstr "字型與段落"
+
+msgid "装饰"
+msgstr "裝飾"
+
+msgid "脱敏与遮盖"
+msgstr "去識別與遮蓋"
+
+msgid "标记遮盖"
+msgstr "標記遮蓋"
+
+msgid "应用遮盖"
+msgstr "套用遮蓋"
+
+msgid "清除附件"
+msgstr "清除附件"
+
+msgid "网格总览"
+msgstr "格線總覽"
+
+msgid "增删页"
+msgstr "增刪頁"
+
+msgid "插入文件"
+msgstr "插入檔案"
+
+msgid "删除页"
+msgstr "刪除頁"
+
+msgid "提取页"
+msgstr "擷取頁"
+
+msgid "整理"
+msgstr "整理"
+
+msgid "拆分文档"
+msgstr "分割文件"
+
+msgid "合并 PDF"
+msgstr "合併 PDF"
+
+msgid "版面"
+msgstr "版面"
+
+msgid "裁剪页面"
+msgstr "裁切頁面"
+
+msgid "页面大小"
+msgstr "頁面大小"
+
+msgid "表单域"
+msgstr "表單欄位"
+
+msgid "识别表单"
+msgstr "辨識表單"
+
+msgid "文本框域"
+msgstr "文字欄位"
+
+msgid "复选框"
+msgstr "核取方塊"
+
+msgid "下拉框"
+msgstr "下拉式方塊"
+
+msgid "安全与权限"
+msgstr "安全與權限"
+
+msgid "密码保护"
+msgstr "密碼保護"
+
+msgid "验证签名"
+msgstr "驗證簽名"
+
+msgid "隐私清理"
+msgstr "隱私清理"
+
+msgid "清除隐藏附件"
+msgstr "清除隱藏附件"
+
+msgid "元数据清理"
+msgstr "中繼資料清理"
+
+msgid "导出 PDF"
+msgstr "匯出 PDF"
+
+msgid "可编辑 PDF"
+msgstr "可編輯 PDF"
+
+msgid "纯图片 PDF"
+msgstr "純圖片 PDF"
+
+msgid "带 ODF 备份"
+msgstr "含 ODF 備份"
+
+msgid "提取资源"
+msgstr "擷取資源"
+
+msgid "导出全部图片"
+msgstr "匯出全部圖片"
+
+msgid "提取纯文本"
+msgstr "擷取純文字"
+
+msgid "AI 智能重组"
+msgstr "AI 智慧重組"
+
+msgid "AI 重排"
+msgstr "AI 重排"
+
+msgid "AI 提表格"
+msgstr "AI 擷取表格"
+
+msgid "AI 翻译总结"
+msgstr "AI 翻譯摘要"
+
+msgid "打开"
+msgstr "開啟"
+
+msgid "返回"
+msgstr "返回"
+
+msgid "设置 · AI 配置"
+msgstr "設定 · AI 組態"
+
+msgid "设置 · 常用"
+msgstr "設定 · 一般"
+
+msgid "无效果"
+msgstr "無效果"
+
+msgid "出现"
+msgstr "出現"
+
+msgid "劈裂"
+msgstr "分割"
+
+msgid "脉冲"
+msgstr "脈衝"
+
+msgid "变色"
+msgstr "變色"
+
+msgid "消失"
+msgstr "消失"
+
+msgid "淡出"
+msgstr "淡出"
+
+msgid "飞出"
+msgstr "飛出"
+
+msgid "明显引用"
+msgstr "鮮明引文"
+
+msgid "图表设计"
+msgstr "圖表設計"
+
+msgid "无背景"
+msgstr "無背景"
+
+msgid "14 套内置配色方案"
+msgstr "14 套內建配色"
+
+msgid "5 组跨平台字体对"
+msgstr "5 組跨平台字型配對"
+
+msgid "图案"
+msgstr "圖樣"
+
+msgid "纹理"
+msgstr "紋理"
+
+msgid "选择本地图片…"
+msgstr "選擇本機圖片…"
+
+msgid "✦ AI 生成当前页背景图"
+msgstr "✦ AI 產生本頁背景圖"
+
+msgid "文档样式集"
+msgstr "文件樣式集"
+
+msgid "段落间距预设"
+msgstr "段落間距預設"
+
+msgid "10 大标准语义版式"
+msgstr "10 種標準版面"
+
+msgid "幻灯片大小"
+msgstr "投影片大小"
+
+msgid "标准 (4:3)"
+msgstr "標準 (4:3)"
+
+msgid "✓ 宽屏 (16:9)  1600×900"
+msgstr "✓ 寬螢幕 (16:9)  1600×900"
+
+msgid "自定义幻灯片大小…"
+msgstr "自訂投影片大小…"
+
+msgid "内容"
+msgstr "內容"
+
+msgid "主题颜色"
+msgstr "佈景主題色彩"
+
+msgid "标准色"
+msgstr "標準色彩"
+
+msgid "其他颜色…"
+msgstr "其他色彩…"
+
+msgid "Parquet 文件…"
+msgstr "Parquet 檔案…"
+
+msgid "进入"
+msgstr "進入"
+
+msgid "强调"
+msgstr "強調"
+
+msgid "退出"
+msgstr "結束"
+
+msgid "隐藏"
+msgstr "隱藏"
+
+msgid "创建 PDF"
+msgstr "建立 PDF"
+
+msgid "清空记录"
+msgstr "清除紀錄"
+
+msgid "重命名切片器"
+msgstr "重新命名交叉分析篩選器"
+
+msgid "放映结束，单击鼠标退出"
+msgstr "放映結束，按一下滑鼠結束"
+
+msgid "护眼阅读"
+msgstr "護眼閱讀"

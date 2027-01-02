@@ -1,0 +1,755 @@
+// PdfView.slint — PDF 查看界面:标签页、功能区、缩略图栏、页面区、状态栏
+export struct PdfSlot { page: int, x: float, y: float, w: float, h: float, image: image }
+
+component PdfButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> selected;
+    callback clicked;
+    width: max(54px, t.preferred-width + 10px);
+    height: 60px;
+    border-radius: 4px;
+    opacity: root.enabled ? 1 : 0.35;
+    background: root.selected ? #b832301a : (ta.has-hover && root.enabled) ? #0000000c : transparent;
+    Image { x: (parent.width - self.width) / 2; y: 5px; width: 28px; height: 28px; source: root.icon; }
+    t := Text { y: 38px; width: parent.width; horizontal-alignment: center; text: root.label; font-size: 11px; color: #2b3038; }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+component PdfSmallButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked;
+    width: max(74px, t.preferred-width + 30px);
+    height: 20px;
+    border-radius: 3px;
+    opacity: root.enabled ? 1 : 0.35;
+    background: ta.has-hover && root.enabled ? #0000000c : transparent;
+    Image { x: 4px; y: 2px; width: 16px; height: 16px; source: root.icon; }
+    t := Text { x: 24px; height: parent.height; vertical-alignment: center; text: root.label; font-size: 11px; color: #2b3038; }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 功能区分组:按钮一行,底部组名,右侧分隔线
+component PdfGroup inherits Rectangle {
+    in property <string> title;
+    width: box.preferred-width;
+    height: 80px;
+    box := HorizontalLayout {
+        VerticalLayout {
+            padding-left: 6px;
+            padding-right: 6px;
+            HorizontalLayout {
+                height: 62px;
+                alignment: center;
+                spacing: 2px;
+                @children
+            }
+            Text { height: 18px; text: root.title; font-size: 10px; color: #8a929a; horizontal-alignment: center; vertical-alignment: center; }
+        }
+        Rectangle { width: 1px; background: #d9dce1; }
+    }
+}
+
+// "编辑"页的字体与段落占位(一期置灰)
+component PdfFontStub inherits Rectangle {
+    width: 170px;
+    height: 60px;
+    opacity: 0.35;
+    Rectangle {
+        x: 0px; y: 6px; width: 110px; height: 22px; background: white; border-width: 1px; border-color: #c9cdd4; border-radius: 3px;
+        Text { x: 6px; height: parent.height; vertical-alignment: center; text: @tr("思源黑体"); font-size: 11px; color: #2b3038; }
+    }
+    Rectangle {
+        x: 114px; y: 6px; width: 46px; height: 22px; background: white; border-width: 1px; border-color: #c9cdd4; border-radius: 3px;
+        Text { x: 6px; height: parent.height; vertical-alignment: center; text: "11"; font-size: 11px; color: #2b3038; }
+    }
+    HorizontalLayout {
+        x: 0px; y: 34px; height: 18px; width: 170px; spacing: 6px; alignment: start;
+        Image { width: 18px; source: @image-url("icons/office_mac/common/bold.svg"); }
+        Image { width: 18px; source: @image-url("icons/office_mac/common/italic.svg"); }
+        Image { width: 18px; source: @image-url("icons/office_mac/common/underline.svg"); }
+        Image { width: 18px; source: @image-url("icons/office_mac/common/strikethrough.svg"); }
+        Image { width: 18px; source: @image-url("icons/office_mac/common/text_color.svg"); }
+        Image { width: 18px; source: @image-url("icons/office_mac/common/align_left.svg"); }
+        Image { width: 18px; source: @image-url("icons/office_mac/common/align_center.svg"); }
+    }
+}
+
+// 细滚动条(样式同 Writer)
+component PdfScrollbar inherits Rectangle {
+    in property <bool> vertical;
+    in property <length> content;
+    in property <length> page;
+    in property <length> offset;
+    callback scroll(length);
+    property <length> track: root.vertical ? root.height : root.width;
+    property <length> thumb: min(root.track, max(24px, root.track * root.page / max(1px, root.content)));
+    property <length> pos: (root.track - root.thumb) * clamp(root.offset / max(1px, root.content - root.page), 0.0, 1.0);
+    property <length> grab;
+    visible: root.content > root.page + 1px;
+    function drag-to(m: length) {
+        root.scroll(max(0px, root.content - root.page) * clamp((m - root.grab) / max(1px, root.track - root.thumb), 0.0, 1.0));
+    }
+    Rectangle {
+        x: root.vertical ? 0px : root.pos;
+        y: root.vertical ? root.pos : 0px;
+        width: root.vertical ? 8px : root.thumb;
+        height: root.vertical ? root.thumb : 8px;
+        background: #c3c7cd;
+        border-radius: 4px;
+    }
+    ta := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                let m = root.vertical ? self.mouse-y : self.mouse-x;
+                root.grab = (m >= root.pos && m <= root.pos + root.thumb) ? m - root.pos : root.thumb / 2;
+                root.drag-to(m);
+            }
+        }
+        moved => {
+            if (self.pressed) { root.drag-to(root.vertical ? self.mouse-y : self.mouse-x); }
+        }
+    }
+}
+
+component PdfPageBox inherits Rectangle {
+    in property <int> current;
+    in property <int> count;
+    callback jump(int);
+    width: 108px;
+    height: 60px;
+    init => { input.text = root.current; }
+    changed current => { input.text = root.current; }
+    changed count => { input.text = root.current; }
+    Rectangle {
+        x: 4px; y: 17px;
+        width: 56px;
+        height: 26px;
+        background: white;
+        border-radius: 3px;
+        border-width: 1px;
+        border-color: input.has-focus ? #b83230 : #c9cdd4;
+        clip: true;
+        input := TextInput {
+            x: 4px;
+            width: parent.width - 8px;
+            height: parent.height;
+            single-line: true;
+            input-type: number;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-size: 12px;
+            color: #2b3038;
+            accepted => {
+                if (self.text.is-float() && root.count > 0) {
+                    root.jump(max(1, min(root.count, round(self.text.to-float()))));
+                }
+                self.text = root.current;
+            }
+            changed has-focus => {
+                if (!self.has-focus) { self.text = root.current; }
+            }
+        }
+    }
+    Text { x: 66px; y: 17px; height: 26px; vertical-alignment: center; text: "/ " + root.count; font-size: 12px; color: #3a4049; }
+}
+
+export component PdfView inherits Rectangle {
+    in property <[image]> thumbs;
+    in property <[PdfSlot]> slots;
+    in property <float> content-w;
+    in property <float> content-h;
+    in property <int> page-count;
+    in-out property <int> current: 1;
+    in-out property <float> zoom: 1.0;
+    in-out property <bool> continuous;
+    in-out property <bool> two-page;
+    in-out property <float> view-top;
+    in-out property <float> view-height;
+    in-out property <float> thumb-top;
+    in-out property <float> thumb-height;
+    property <bool> hand;
+    property <bool> eye-care;
+    property <length> pan-x;
+    property <length> pan-y;
+    property <length> thumb-y: thumb-flick.viewport-y;
+    property <length> thumb-h: thumb-flick.height;
+    in property <string> message;
+    callback view-changed();
+    in property <bool> need-password;
+    callback password-entered(string);
+
+    property <int> tab: 0;
+    property <bool> show-thumbs: true;
+    property <length> unit: root.zoom * 1.3333px;
+    property <int> step: root.two-page ? 2 : 1;
+    property <int> row-start: root.two-page ? floor((root.current - 1) / 2) * 2 + 1 : root.current;
+    property <length> scroll-y: sv.viewport-y;
+    property <length> view-h: sv.height;
+    property <[string]> tabs: [@tr("视图"), @tr("开始"), @tr("批注"), @tr("编辑"), @tr("页面"), @tr("保护与表单"), @tr("转换")];
+
+    function refresh() {
+        root.view-top = max(0, (-sv.viewport-y - 24px) / root.unit);
+        root.view-height = sv.height / root.unit;
+        root.thumb-top = max(0px, -thumb-flick.viewport-y) / 1px;
+        root.thumb-height = root.show-thumbs ? thumb-flick.height / 1px : 0;
+        root.view-changed();
+    }
+    function scroll-to-current() {
+        if (root.continuous && root.current >= 1 && root.current <= root.slots.length) {
+            sv.viewport-y = -max(0px, min(root.slots[root.current - 1].y * root.unit, root.content-h * root.unit + 48px - sv.height));
+        } else {
+            sv.viewport-y = 0px;
+        }
+    }
+    function goto(n: int) {
+        if (n >= 1 && n <= root.page-count) {
+            root.current = n;
+            root.scroll-to-current();
+            root.refresh();
+        }
+    }
+    function set-zoom(z: float) {
+        let next = max(0.25, min(4.0, z));
+        sv.viewport-y = sv.viewport-y * (next / root.zoom);
+        root.zoom = next;
+        sv.viewport-x = min(0px, max(sv.width - sv.viewport-width, sv.viewport-x));
+        sv.viewport-y = min(0px, max(sv.height - sv.viewport-height, sv.viewport-y));
+        root.refresh();
+    }
+    function fit-width() {
+        if (root.content-w > 0) {
+            root.set-zoom((sv.width - 48px) / (root.content-w * 1.3333px));
+        }
+    }
+    // 切换版式:先让 Rust 重排,再适合页宽,最后滚到当前页
+    // 不走 set-zoom:它会在滚动位置对齐前刷新,连续模式下当前页会跳
+    function relayout() {
+        root.refresh();
+        if (root.content-w > 0) {
+            root.zoom = max(0.25, min(4.0, (sv.width - 48px) / (root.content-w * 1.3333px)));
+        }
+        sv.viewport-x = 0px;
+        root.scroll-to-current();
+        root.refresh();
+    }
+
+    changed page-count => {
+        if (root.page-count > 0) { root.fit-width(); }
+    }
+    changed scroll-y => {
+        if (root.continuous && root.page-count > 0) { root.refresh(); }
+    }
+    changed view-h => {
+        if (root.page-count > 0) { root.refresh(); }
+    }
+    changed thumb-y => {
+        if (root.page-count > 0) { root.refresh(); }
+    }
+    changed thumb-h => {
+        if (root.page-count > 0) { root.refresh(); }
+    }
+    changed show-thumbs => {
+        if (root.page-count > 0) { root.refresh(); }
+    }
+    changed current => {
+        // 让当前页缩略图保持可见
+        if ((root.current - 1) * 188px + thumb-flick.viewport-y < 0px) {
+            thumb-flick.viewport-y = -(root.current - 1) * 188px;
+        } else if (root.current * 188px + thumb-flick.viewport-y > thumb-flick.height) {
+            thumb-flick.viewport-y = thumb-flick.height - root.current * 188px - 8px;
+        }
+    }
+
+    background: #e6e7ea;
+    // 挡住下层文档界面的鼠标事件
+    TouchArea { }
+
+    keys := FocusScope {
+        width: 0px;
+        height: 0px;
+        key-pressed(e) => {
+            if (e.text == Key.PageDown || e.text == Key.RightArrow) { root.goto(root.row-start + root.step); return accept; }
+            if (e.text == Key.PageUp || e.text == Key.LeftArrow) { root.goto(max(1, root.row-start - root.step)); return accept; }
+            if (e.text == Key.Home) { root.goto(1); return accept; }
+            if (e.text == Key.End) { root.goto(root.page-count); return accept; }
+            reject
+        }
+    }
+
+    VerticalLayout {
+        // 标签页
+        Rectangle {
+            height: 32px;
+            background: white;
+            HorizontalLayout {
+                x: 8px;
+                alignment: start;
+                for name[i] in root.tabs: Rectangle {
+                    width: label.preferred-width + 28px;
+                    label := Text {
+                        text: name;
+                        font-size: 13px;
+                        font-weight: root.tab == i ? 600 : 400;
+                        color: root.tab == i ? #b83230 : #3a4049;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        width: 100%;
+                        height: 100%;
+                    }
+                    Rectangle {
+                        y: parent.height - 3px;
+                        height: 3px;
+                        background: root.tab == i ? #b83230 : transparent;
+                    }
+                    TouchArea { clicked => { root.tab = i; keys.focus(); } }
+                }
+            }
+        }
+
+        // 功能区:按设计稿分组;一期只有查看相关按钮可用,其余置灰
+        Rectangle {
+            height: 88px;
+            background: #f8f9fb;
+            clip: true;
+            Rectangle { y: parent.height - 1px; height: 1px; background: #d9dce1; }
+
+            if root.tab == 0: HorizontalLayout {
+                x: 2px; y: 4px; alignment: start;
+                PdfGroup {
+                    title: @tr("浏览");
+                    PdfButton { label: @tr("缩略图"); icon: @image-url("icons/office_mac/pdf/page_thumbnails.svg"); selected: root.show-thumbs; clicked => { root.show-thumbs = !root.show-thumbs; } }
+                }
+                PdfGroup {
+                    title: @tr("页面版式");
+                    PdfButton { label: @tr("单页"); icon: @image-url("icons/office_mac/writer/view_page.svg"); selected: !root.two-page; clicked => { if (root.two-page) { root.two-page = false; root.relayout(); } } }
+                    PdfButton { label: @tr("双页"); icon: @image-url("icons/office_mac/pdf/view_two_page.svg"); selected: root.two-page; clicked => { if (!root.two-page) { root.two-page = true; root.relayout(); } } }
+                    PdfButton { label: @tr("连续滚动"); icon: @image-url("icons/office_mac/pdf/view_continuous.svg"); selected: root.continuous; clicked => { root.continuous = !root.continuous; root.relayout(); } }
+                }
+                PdfGroup {
+                    title: @tr("缩放");
+                    PdfButton { label: @tr("适应宽度"); icon: @image-url("icons/office_mac/pdf/view_fit_width.svg"); clicked => { root.fit-width(); } }
+                    VerticalLayout {
+                        alignment: start;
+                        PdfSmallButton { label: @tr("放大"); icon: @image-url("icons/office_mac/common/zoom_in.svg"); clicked => { root.set-zoom(root.zoom * 1.25); } }
+                        PdfSmallButton { label: @tr("缩小"); icon: @image-url("icons/office_mac/common/zoom_out.svg"); clicked => { root.set-zoom(root.zoom * 0.8); } }
+                    }
+                }
+                PdfGroup {
+                    title: @tr("翻页");
+                    PdfButton { label: @tr("上一页"); icon: @image-url("icons/office_mac/pdf/page_prev.svg"); enabled: root.row-start > 1; clicked => { root.goto(root.row-start - root.step); keys.focus(); } }
+                    PdfPageBox { current: root.current; count: root.page-count; jump(n) => { root.goto(n); keys.focus(); } }
+                    PdfButton { label: @tr("下一页"); icon: @image-url("icons/office_mac/pdf/page_next.svg"); enabled: root.row-start + root.step <= root.page-count; clicked => { root.goto(root.row-start + root.step); keys.focus(); } }
+                }
+                PdfGroup {
+                    title: @tr("辅助与护眼");
+                    PdfButton { label: @tr("书签目录"); icon: @image-url("icons/office_mac/common/bookmark.svg"); enabled: false; }
+                    PdfButton { label: @tr("护眼阅读"); icon: @image-url("icons/office_mac/pdf/dark_reading.svg"); selected: root.eye-care; clicked => { root.eye-care = !root.eye-care; } }
+                }
+                PdfGroup {
+                    title: @tr("属性");
+                    PdfButton { label: @tr("文档属性"); icon: @image-url("icons/office_mac/mono/document.svg"); enabled: false; }
+                }
+            }
+            if root.tab == 1: HorizontalLayout {
+                x: 2px; y: 4px; alignment: start;
+                PdfGroup {
+                    title: @tr("工具");
+                    PdfButton { label: @tr("选择"); icon: @image-url("icons/office_mac/common/select.svg"); selected: !root.hand; clicked => { root.hand = false; } }
+                    PdfButton { label: @tr("抓手"); icon: @image-url("icons/office_mac/pdf/hand_tool.svg"); selected: root.hand; clicked => { root.hand = true; } }
+                    PdfButton { label: @tr("快照"); icon: @image-url("icons/office_mac/common/screenshot.svg"); enabled: false; }
+                }
+                PdfGroup {
+                    title: @tr("剪贴板");
+                    PdfButton { label: @tr("复制"); icon: @image-url("icons/office_mac/common/copy.svg"); enabled: false; }
+                    VerticalLayout {
+                        alignment: start;
+                        PdfSmallButton { label: @tr("剪切"); icon: @image-url("icons/office_mac/common/cut.svg"); enabled: false; }
+                        PdfSmallButton { label: @tr("粘贴"); icon: @image-url("icons/office_mac/common/paste.svg"); enabled: false; }
+                    }
+                }
+                PdfGroup {
+                    title: @tr("快速标记");
+                    PdfButton { label: @tr("高亮"); icon: @image-url("icons/office_mac/common/highlight.svg"); enabled: false; }
+                    VerticalLayout {
+                        alignment: start;
+                        PdfSmallButton { label: @tr("下划线"); icon: @image-url("icons/office_mac/common/underline.svg"); enabled: false; }
+                        PdfSmallButton { label: @tr("画笔"); icon: @image-url("icons/office_mac/pdf/pen_draw.svg"); enabled: false; }
+                        PdfSmallButton { label: @tr("文本框"); icon: @image-url("icons/office_mac/common/textbox_horizontal.svg"); enabled: false; }
+                    }
+                }
+                PdfGroup {
+                    title: @tr("页面");
+                    PdfButton { label: @tr("左转"); icon: @image-url("icons/office_mac/pdf/rotate_left.svg"); enabled: false; }
+                    PdfButton { label: @tr("右转"); icon: @image-url("icons/office_mac/pdf/rotate_right.svg"); enabled: false; }
+                }
+                PdfGroup {
+                    title: @tr("查找");
+                    PdfButton { label: @tr("查找"); icon: @image-url("icons/office_mac/common/find.svg"); enabled: false; }
+                }
+                PdfGroup {
+                    title: @tr("转为 Office");
+                    PdfButton { label: @tr("转 Word"); icon: @image-url("icons/office_mac/pdf/to_word.svg"); enabled: false; }
+                    PdfButton { label: @tr("转 Excel"); icon: @image-url("icons/office_mac/pdf/to_excel.svg"); enabled: false; }
+                    PdfButton { label: @tr("转 PPT"); icon: @image-url("icons/office_mac/pdf/to_ppt.svg"); enabled: false; }
+                }
+            }
+            if root.tab == 2: HorizontalLayout {
+                x: 2px; y: 4px; alignment: start;
+                PdfGroup {
+                    title: @tr("文字标记");
+                    PdfButton { label: @tr("高亮"); icon: @image-url("icons/office_mac/common/highlight.svg"); enabled: false; }
+                    VerticalLayout {
+                        alignment: start;
+                        PdfSmallButton { label: @tr("下划线"); icon: @image-url("icons/office_mac/common/underline.svg"); enabled: false; }
+                        PdfSmallButton { label: @tr("波浪线"); icon: @image-url("icons/office_mac/pdf/text_squiggly.svg"); enabled: false; }
+                        PdfSmallButton { label: @tr("删除线"); icon: @image-url("icons/office_mac/common/strikethrough.svg"); enabled: false; }
+                    }
+                    PdfButton { label: @tr("替换批注"); icon: @image-url("icons/office_mac/pdf/text_replace_mark.svg"); enabled: false; }
+                }
+                PdfGroup {
+                    title: @tr("注释");
+                    PdfButton { label: @tr("便签批注"); icon: @image-url("icons/office_mac/common/comment_new.svg"); enabled: false; }
+                    PdfButton { label: @tr("呼出框"); icon: @image-url("icons/office_mac/pdf/callout_note.svg"); enabled: false; }
+                    PdfButton { label: @tr("文字批注"); icon: @image-url("icons/office_mac/common/textbox_horizontal.svg"); enabled: false; }
+                }
+                PdfGroup {
+                    title: @tr("绘图");
+                    PdfButton { label: @tr("画笔"); icon: @image-url("icons/office_mac/pdf/pen_draw.svg"); enabled: false; }
+                    PdfButton { label: @tr("橡皮"); icon: @image-url("icons/office_mac/pdf/eraser.svg"); enabled: false; }
+                    PdfButton { label: @tr("形状"); icon: @image-url("icons/office_mac/common/shapes.svg"); enabled: false; }
+                }
+                PdfGroup {
+                    title: @tr("签名与印章");
+                    PdfButton { label: @tr("电子签名"); icon: @image-url("icons/office_mac/pdf/signature.svg"); enabled: false; }
+                    PdfButton { label: @tr("印章"); icon: @image-url("icons/office_mac/pdf/stamp.svg"); enabled: false; }
+                }
+                PdfGroup {
+                    title: @tr("管理");
+                    PdfButton { label: @tr("批注列表"); icon: @image-url("icons/office_mac/common/comment_show.svg"); enabled: false; }
+                }
+            }
+            if root.tab == 3: HorizontalLayout {
+                x: 2px; y: 4px; alignment: start;
+                PdfGroup {
+                    title: @tr("内容对象");
+                    PdfButton { label: @tr("添加文本"); icon: @image-url("icons/office_mac/common/textbox_horizontal.svg"); enabled: false; }
+                    PdfButton { label: @tr("图片"); icon: @image-url("icons/office_mac/common/insert_picture.svg"); enabled: false; }
+                    PdfButton { label: @tr("形状"); icon: @image-url("icons/office_mac/common/shapes.svg"); enabled: false; }
+                    VerticalLayout {
+                        alignment: start;
+                        PdfSmallButton { label: @tr("超链接"); icon: @image-url("icons/office_mac/common/link.svg"); enabled: false; }
+                        PdfSmallButton { label: @tr("书签"); icon: @image-url("icons/office_mac/common/bookmark.svg"); enabled: false; }
+                    }
+                }
+                PdfGroup {
+                    title: @tr("字体与段落");
+                    PdfFontStub { }
+                }
+                PdfGroup {
+                    title: @tr("装饰");
+                    PdfButton { label: @tr("页眉页脚"); icon: @image-url("icons/office_mac/common/header_footer.svg"); enabled: false; }
+                    PdfButton { label: @tr("水印"); icon: @image-url("icons/office_mac/writer/watermark.svg"); enabled: false; }
+                }
+                PdfGroup {
+                    title: @tr("脱敏与遮盖");
+                    PdfButton { label: @tr("标记遮盖"); icon: @image-url("icons/office_mac/pdf/redact_mark.svg"); enabled: false; }
+                    PdfButton { label: @tr("应用遮盖"); icon: @image-url("icons/office_mac/pdf/redact_apply.svg"); enabled: false; }
+                    PdfButton { label: @tr("清除附件"); icon: @image-url("icons/office_mac/pdf/strip_attachment.svg"); enabled: false; }
+                }
+            }
+            if root.tab == 4: HorizontalLayout {
+                x: 2px; y: 4px; alignment: start;
+                PdfGroup {
+                    title: @tr("浏览");
+                    PdfButton { label: @tr("缩略图"); icon: @image-url("icons/office_mac/pdf/page_thumbnails.svg"); selected: root.show-thumbs; clicked => { root.show-thumbs = !root.show-thumbs; } }
+                    PdfButton { label: @tr("网格总览"); icon: @image-url("icons/office_mac/impress/view_sorter.svg"); enabled: false; }
+                }
+                PdfGroup {
+                    title: @tr("增删页");
+                    PdfButton { label: @tr("空白页"); icon: @image-url("icons/office_mac/writer/blank_page.svg"); enabled: false; }
+                    PdfButton { label: @tr("插入文件"); icon: @image-url("icons/office_mac/pdf/page_insert_file.svg"); enabled: false; }
+                    VerticalLayout {
+                        alignment: start;
+                        PdfSmallButton { label: @tr("删除页"); icon: @image-url("icons/office_mac/pdf/page_delete.svg"); enabled: false; }
+                        PdfSmallButton { label: @tr("提取页"); icon: @image-url("icons/office_mac/pdf/page_extract.svg"); enabled: false; }
+                    }
+                }
+                PdfGroup {
+                    title: @tr("整理");
+                    PdfButton { label: @tr("左转"); icon: @image-url("icons/office_mac/pdf/rotate_left.svg"); enabled: false; }
+                    PdfButton { label: @tr("右转"); icon: @image-url("icons/office_mac/pdf/rotate_right.svg"); enabled: false; }
+                    PdfButton { label: @tr("拆分文档"); icon: @image-url("icons/office_mac/pdf/pdf_split.svg"); enabled: false; }
+                    PdfButton { label: @tr("合并 PDF"); icon: @image-url("icons/office_mac/pdf/pdf_merge.svg"); enabled: false; }
+                }
+                PdfGroup {
+                    title: @tr("版面");
+                    PdfButton { label: @tr("裁剪页面"); icon: @image-url("icons/office_mac/common/crop.svg"); enabled: false; }
+                    PdfButton { label: @tr("页面大小"); icon: @image-url("icons/office_mac/writer/page_size.svg"); enabled: false; }
+                }
+            }
+            if root.tab == 5: HorizontalLayout {
+                x: 2px; y: 4px; alignment: start;
+                PdfGroup {
+                    title: @tr("表单域");
+                    PdfButton { label: @tr("识别表单"); icon: @image-url("icons/office_mac/pdf/form_detect.svg"); enabled: false; }
+                    PdfButton { label: @tr("文本框域"); icon: @image-url("icons/office_mac/common/textbox_horizontal.svg"); enabled: false; }
+                    VerticalLayout {
+                        alignment: start;
+                        PdfSmallButton { label: @tr("复选框"); icon: @image-url("icons/office_mac/pdf/form_checkbox.svg"); enabled: false; }
+                        PdfSmallButton { label: @tr("下拉框"); icon: @image-url("icons/office_mac/pdf/form_dropdown.svg"); enabled: false; }
+                    }
+                }
+                PdfGroup {
+                    title: @tr("安全与权限");
+                    PdfButton { label: @tr("密码保护"); icon: @image-url("icons/office_mac/pdf/lock_password.svg"); enabled: false; }
+                    PdfButton { label: @tr("验证签名"); icon: @image-url("icons/office_mac/pdf/shield_verify.svg"); enabled: false; }
+                }
+                PdfGroup {
+                    title: @tr("隐私清理");
+                    PdfButton { label: @tr("清除隐藏附件"); icon: @image-url("icons/office_mac/pdf/strip_attachment.svg"); enabled: false; }
+                    PdfButton { label: @tr("元数据清理"); icon: @image-url("icons/office_mac/mono/document.svg"); enabled: false; }
+                }
+            }
+            if root.tab == 6: HorizontalLayout {
+                x: 2px; y: 4px; alignment: start;
+                PdfGroup {
+                    title: @tr("转为 Office");
+                    PdfButton { label: @tr("转 Word"); icon: @image-url("icons/office_mac/pdf/to_word.svg"); enabled: false; }
+                    PdfButton { label: @tr("转 Excel"); icon: @image-url("icons/office_mac/pdf/to_excel.svg"); enabled: false; }
+                    PdfButton { label: @tr("转 PPT"); icon: @image-url("icons/office_mac/pdf/to_ppt.svg"); enabled: false; }
+                }
+                PdfGroup {
+                    title: @tr("导出 PDF");
+                    PdfButton { label: @tr("可编辑 PDF"); icon: @image-url("icons/office_mac/pdf/export_pdf.svg"); enabled: false; }
+                    VerticalLayout {
+                        alignment: start;
+                        PdfSmallButton { label: @tr("纯图片 PDF"); icon: @image-url("icons/office_mac/common/insert_picture.svg"); enabled: false; }
+                        PdfSmallButton { label: @tr("带 ODF 备份"); icon: @image-url("icons/office_mac/pdf/export_pdf.svg"); enabled: false; }
+                    }
+                }
+                PdfGroup {
+                    title: @tr("提取资源");
+                    VerticalLayout {
+                        alignment: start;
+                        PdfSmallButton { label: @tr("导出全部图片"); icon: @image-url("icons/office_mac/common/insert_picture.svg"); enabled: false; }
+                        PdfSmallButton { label: @tr("提取纯文本"); icon: @image-url("icons/office_mac/common/copy.svg"); enabled: false; }
+                    }
+                }
+                PdfGroup {
+                    title: @tr("AI 智能重组");
+                    PdfButton { label: @tr("AI 重排"); icon: @image-url("icons/office_mac/mono/ai_sparkle.svg"); enabled: false; }
+                    VerticalLayout {
+                        alignment: start;
+                        PdfSmallButton { label: @tr("AI 提表格"); icon: @image-url("icons/office_mac/common/table.svg"); enabled: false; }
+                        PdfSmallButton { label: @tr("AI 翻译总结"); icon: @image-url("icons/office_mac/common/translate.svg"); enabled: false; }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+            // 缩略图栏(做法同 Impress 左侧栏)
+            Rectangle {
+                width: root.show-thumbs ? 160px : 0px;
+                background: #f1f2f5;
+                clip: true;
+                thumb-flick := Flickable {
+                    viewport-height: 8px + root.page-count * 188px;
+                    for img[i] in root.thumbs: Rectangle {
+                        x: 14px;
+                        y: 8px + i * 188px;
+                        width: 132px;
+                        height: 184px;
+                        Rectangle {
+                            width: 132px;
+                            height: 164px;
+                            background: white;
+                            border-width: root.current == i + 1 ? 2px : 1px;
+                            border-color: root.current == i + 1 ? #b83230 : #d5d8de;
+                            Image {
+                                x: 3px; y: 3px;
+                                width: parent.width - 6px;
+                                height: parent.height - 6px;
+                                source: img;
+                                image-fit: contain;
+                            }
+                        }
+                        Text {
+                            y: 168px;
+                            height: 16px;
+                            vertical-alignment: center;
+                            width: parent.width;
+                            horizontal-alignment: center;
+                            text: i + 1;
+                            font-size: 11px;
+                            color: root.current == i + 1 ? #b83230 : #676e77;
+                        }
+                        TouchArea { clicked => { root.goto(i + 1); keys.focus(); } }
+                    }
+                }
+            }
+
+            // 页面区
+            view := Rectangle {
+                horizontal-stretch: 1;
+                clip: true;
+                sv := Flickable {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width - 8px;
+                    height: parent.height - 8px;
+                    viewport-width: max(self.width, root.content-w * root.unit + 48px);
+                    viewport-height: max(self.height, root.content-h * root.unit + 48px);
+                    for s in root.slots: Rectangle {
+                        x: max(24px, (sv.width - root.content-w * root.unit) / 2) + s.x * root.unit;
+                        y: 24px + s.y * root.unit;
+                        width: s.w * root.unit;
+                        height: s.h * root.unit;
+                        background: white;
+                        drop-shadow-blur: 10px;
+                        drop-shadow-color: #00000024;
+                        Image {
+                            width: 100%;
+                            height: 100%;
+                            source: s.image;
+                        }
+                        if root.eye-care: Rectangle { background: #d9a94030; }
+                    }
+                }
+                // Ctrl+滚轮缩放;让出右侧和底部的滚动条
+                TouchArea {
+                    x: 0px; y: 0px;
+                    width: parent.width - 8px;
+                    height: parent.height - 8px;
+                    mouse-cursor: !root.hand ? MouseCursor.default : self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+                    clicked => { keys.focus(); }
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.down) {
+                            root.pan-x = sv.viewport-x;
+                            root.pan-y = sv.viewport-y;
+                        }
+                    }
+                    moved => {
+                        if (root.hand && self.pressed) {
+                            sv.viewport-x = min(0px, max(sv.width - sv.viewport-width, root.pan-x + self.mouse-x - self.pressed-x));
+                            sv.viewport-y = min(0px, max(sv.height - sv.viewport-height, root.pan-y + self.mouse-y - self.pressed-y));
+                        }
+                    }
+                    scroll-event(e) => {
+                        if (e.modifiers.control && e.delta-y != 0px && root.page-count > 0) {
+                            root.set-zoom(root.zoom * (e.delta-y > 0px ? 1.1 : 0.9));
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+                PdfScrollbar {
+                    vertical: true;
+                    x: parent.width - 8px;
+                    y: 0px;
+                    width: 8px;
+                    height: parent.height - 8px;
+                    content: sv.viewport-height;
+                    page: sv.height;
+                    offset: -sv.viewport-y;
+                    scroll(o) => { sv.viewport-y = -o; }
+                }
+                PdfScrollbar {
+                    x: 0px;
+                    y: parent.height - 8px;
+                    width: parent.width - 8px;
+                    height: 8px;
+                    content: sv.viewport-width;
+                    page: sv.width;
+                    offset: -sv.viewport-x;
+                    scroll(o) => { sv.viewport-x = -o; }
+                }
+                if root.need-password: Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    y: parent.height / 2 + 20px;
+                    width: 260px;
+                    height: 32px;
+                    Rectangle {
+                        x: 0px;
+                        width: 190px;
+                        background: white;
+                        border-width: 1px;
+                        border-color: #c9cdd4;
+                        border-radius: 3px;
+                        clip: true;
+                        pw := TextInput {
+                            x: 8px;
+                            width: parent.width - 16px;
+                            height: parent.height;
+                            single-line: true;
+                            input-type: password;
+                            vertical-alignment: center;
+                            font-size: 13px;
+                            color: #2b3038;
+                            accepted => { root.password-entered(self.text); }
+                        }
+                    }
+                    Rectangle {
+                        x: 198px;
+                        width: 62px;
+                        background: #b83230;
+                        border-radius: 3px;
+                        Text { width: 100%; height: 100%; horizontal-alignment: center; vertical-alignment: center; text: @tr("打开"); color: white; font-size: 13px; }
+                        TouchArea { clicked => { root.password-entered(pw.text); } }
+                    }
+                    init => { pw.focus(); }
+                }
+                if root.message != "": Text {
+                    width: parent.width;
+                    height: parent.height;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    text: root.message;
+                    font-size: 14px;
+                    color: #676e77;
+                }
+            }
+        }
+
+        // 状态栏
+        Rectangle {
+            height: 28px;
+            background: #f8f9fb;
+            border-width: 1px;
+            border-color: #d9dce1;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 6px;
+                Text { text: root.current + " / " + root.page-count; font-size: 12px; color: #3a4049; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; }
+                Rectangle {
+                    width: 22px;
+                    Text { text: "−"; font-size: 15px; color: #3a4049; horizontal-alignment: center; vertical-alignment: center; width: 100%; height: 100%; }
+                    TouchArea { clicked => { root.set-zoom(root.zoom * 0.8); } }
+                }
+                Rectangle {
+                    width: 48px;
+                    Text { text: round(root.zoom * 100) + "%"; font-size: 12px; color: #3a4049; horizontal-alignment: center; vertical-alignment: center; width: 100%; height: 100%; }
+                    TouchArea { clicked => { root.set-zoom(1.0); } }
+                }
+                Rectangle {
+                    width: 22px;
+                    Text { text: "+"; font-size: 15px; color: #3a4049; horizontal-alignment: center; vertical-alignment: center; width: 100%; height: 100%; }
+                    TouchArea { clicked => { root.set-zoom(root.zoom * 1.25); } }
+                }
+            }
+        }
+    }
+}

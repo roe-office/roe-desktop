@@ -1,6 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 slint::include_modules!();
 
+mod hf_mode;
+mod pdf_mode;
+mod recent;
 mod calc_selection;
 mod calc_header_resize;
 mod calc_outline;
@@ -381,6 +384,9 @@ struct AppState {
     // session_start，不会因为这个字段的值而累积误差。
     writer_ime_session_prev_len: u32,
     writer_cell_cursor: Option<(u32, i64, i64)>,
+    /// 页眉页脚编辑光标 (段号, 偏移, 页号)
+    writer_hf: Option<(u32, u32, u32)>,
+    writer_hf_armed: Option<(u32, u32, bool)>,
     // v316c：上一次上下移动的结果位置与 ideal_x，用于连续上下键 x 不漂移
     writer_cell_vert: Option<(u32, i64, i64, f32)>,
     writer_cell_sel_anchor: Option<(u32, i64, i64)>, // v318a: 单元格内选区锚点
@@ -457,7 +463,7 @@ impl AppState {
         AppState {
             session: None, writer_cursor_para: 0, writer_cursor_offset: 0,
             writer_cursor_ideal_x: None, writer_sel_anchor_para: 0, writer_sel_anchor_offset: 0,
-            writer_ime_session_start: None, writer_ime_session_prev_len: 0, writer_cell_cursor: None, writer_cell_vert: None, writer_cell_sel_anchor: None, writer_cell_sel_focus: None, writer_track_changes: false,
+            writer_ime_session_start: None, writer_ime_session_prev_len: 0, writer_hf: None, writer_hf_armed: None, writer_cell_cursor: None, writer_cell_vert: None, writer_cell_sel_anchor: None, writer_cell_sel_focus: None, writer_track_changes: false,
             writer_dragging: false, writer_drag_origin: None, writer_drag_throttle_enabled: false,
             writer_drag_last_query_para: -1, writer_drag_last_query_offset: -1,
             writer_drag_query_count: 0,
@@ -957,6 +963,19 @@ fn build_text_preview_doc(sess: &mut doc_core::TileCacheRust, bytes: &[u8], is_m
     true
 }
 
+/// 套用表格格式弹层的缩略图取色(60 项,下标与 tstyle:<idx> 一致)
+fn set_tstyle_previews(app: &AppWindow, palette: &[[u8; 3]]) {
+    let pv = doc_core::table_preview::table_style_previews_for(palette);
+    let col = |c: Option<[u8; 3]>| match c {
+        Some(v) => slint::Color::from_argb_u8(255, v[0], v[1], v[2]),
+        None => slint::Color::from_argb_u8(0, 0, 0, 0),
+    };
+    app.set_tstyle_hdr(slint::ModelRc::new(slint::VecModel::from(pv.iter().map(|p| col(p.header_bg)).collect::<Vec<_>>())));
+    app.set_tstyle_a(slint::ModelRc::new(slint::VecModel::from(pv.iter().map(|p| col(p.stripe_a)).collect::<Vec<_>>())));
+    app.set_tstyle_b(slint::ModelRc::new(slint::VecModel::from(pv.iter().map(|p| col(p.stripe_b)).collect::<Vec<_>>())));
+    app.set_tstyle_line(slint::ModelRc::new(slint::VecModel::from(pv.iter().map(|p| col(p.line)).collect::<Vec<_>>())));
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     // ===== v67新增：window_attributes_hook 探针，先只打印日志验证hook本身能正常工作，不改任何属性 =====
     {
@@ -971,18 +990,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let app = AppWindow::new()?;
     if let Ok(l) = std::env::var("ROE_LANG") { let _ = slint::select_bundled_translation(&l); ui_lang::set_code(&l); doc_core::set_placeholder_lang(!(l.is_empty() || l.starts_with("zh"))); }
-    // 套用表格格式弹层的缩略图取色(60 项,下标与 tstyle:<idx> 一致)
-    {
-        let pv = doc_core::table_preview::table_style_previews();
-        let col = |c: Option<[u8; 3]>| match c {
-            Some(v) => slint::Color::from_argb_u8(255, v[0], v[1], v[2]),
-            None => slint::Color::from_argb_u8(0, 0, 0, 0),
-        };
-        app.set_tstyle_hdr(slint::ModelRc::new(slint::VecModel::from(pv.iter().map(|p| col(p.header_bg)).collect::<Vec<_>>())));
-        app.set_tstyle_a(slint::ModelRc::new(slint::VecModel::from(pv.iter().map(|p| col(p.stripe_a)).collect::<Vec<_>>())));
-        app.set_tstyle_b(slint::ModelRc::new(slint::VecModel::from(pv.iter().map(|p| col(p.stripe_b)).collect::<Vec<_>>())));
-        app.set_tstyle_line(slint::ModelRc::new(slint::VecModel::from(pv.iter().map(|p| col(p.line)).collect::<Vec<_>>())));
-    }
+    set_tstyle_previews(&app, &[]);
     let state = Rc::new(RefCell::new(AppState::new()));
     let app_weak = app.as_weak();
     let current_path: Rc<RefCell<Option<std::path::PathBuf>>> = Rc::new(RefCell::new(None));
@@ -1350,6 +1358,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let panel_runtime_fo = panel_runtime.clone();
         Rc::new(move |mut session: Box<doc_core::TileCacheRust>, handle: u64| {
             *current_path_fo.borrow_mut() = None;
+            pdf_mode::close();
             { let ext = match session.get_doc_type().to_string().as_str() { "calc" => "xlsx", "impress" => "pptx", _ => "docx" };
               if let Some(a) = app_weak_fo.upgrade() { a.set_doc_file_name(format!("{}.{}", ui_lang::t("未命名", "Untitled"), ext).into()); } }
             let state = state_fo.clone();
@@ -1371,6 +1380,10 @@ fn main() -> Result<(), slint::PlatformError> {
             }));
             if let Some(app) = app_weak.upgrade() {
                 app.set_doc_type(doc_type.clone().into());
+                // 换文档后功能区回到开始页
+                app.set_active_ribbon_tab("home".into());
+                app.set_active_calc_tab("home".into());
+                app.set_active_impress_tab("home".into());
                 // 打开文档时复位缩放,不沿用上一个文档的状态
                 if &*doc_type == "calc" {
                     doc_core::set_calc_scale(1.0);
@@ -1601,22 +1614,33 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let finish_open_file = finish_open.clone();
     let path_open = current_path.clone();
-    app.on_open_file_clicked(move || {
+    pdf_mode::setup(&app);
+    let state_pdf = state.clone();
+    let agent_pdf = agent_context.clone();
+    let open_path: Rc<dyn Fn(std::path::PathBuf)> = Rc::new(move |path: std::path::PathBuf| {
         let app_weak = app_weak_open.clone();
-        let file = rfd::FileDialog::new()
-            .add_filter(ui_lang::t("文档", "Documents"), &["docx", "xlsx", "pptx", "odt", "ods", "odp", "csv", "wai", "sai", "pai"])
-            .add_filter(ui_lang::t("所有文件", "All files"), &["*"])
-            .pick_file();
-        let Some(path) = file else { return; };
         let bytes = match std::fs::read(&path) {
             Ok(b) => b,
             Err(e) => {
                 if let Some(app) = app_weak.upgrade() {
                     app.set_status_msg(format!("读取文件失败: {}", e).into());
+                    recent::remove(&path);
+                    recent::refresh(&app);
                 }
                 return;
             }
         };
+        if bytes.starts_with(b"%PDF-") {
+            let Some(app) = app_weak.upgrade() else { return };
+            state_pdf.borrow_mut().session = None;
+            agent_pdf.set_active_doc(None);
+            pdf_mode::open(&app, bytes);
+            recent::add(&path);
+            recent::refresh(&app);
+            *path_open.borrow_mut() = Some(path.clone());
+            if let Some(n) = path.file_name() { app.set_doc_file_name(n.to_string_lossy().to_string().into()); }
+            return;
+        }
         let mut session = doc_core::new_tile_cache();
         let handle = session.open_document_from_bytes(&bytes, 99);
         if handle == 0 {
@@ -1626,9 +1650,30 @@ fn main() -> Result<(), slint::PlatformError> {
             return;
         }
         finish_open_file(session, handle);
+        recent::add(&path);
+        if let Some(a) = app_weak.upgrade() { recent::refresh(&a); }
         *path_open.borrow_mut() = Some(path.clone());
         if let (Some(a), Some(n)) = (app_weak.upgrade(), path.file_name()) { a.set_doc_file_name(n.to_string_lossy().to_string().into()); }
     });
+    {
+        let open = open_path.clone();
+        app.on_open_file_clicked(move || {
+            let file = rfd::FileDialog::new()
+                .add_filter(ui_lang::t("文档", "Documents"), &["docx", "xlsx", "pptx", "odt", "ods", "odp", "csv", "wai", "sai", "pai", "pdf"])
+                .add_filter(ui_lang::t("所有文件", "All files"), &["*"])
+                .pick_file();
+            if let Some(path) = file { open(path); }
+        });
+    }
+    app.on_recent_open(move |i| {
+        if let Some(path) = recent::get(i as usize) { open_path(path); }
+    });
+    let weak_recent = app_weak.clone();
+    app.on_recent_clear(move || {
+        recent::clear();
+        if let Some(a) = weak_recent.upgrade() { recent::refresh(&a); }
+    });
+    recent::refresh(&app);
 
     // ── 保存(OOXML,统一另存为,不覆盖源文件) ──────────────────────────────
     let app_weak_save = app_weak.clone();
@@ -1692,6 +1737,66 @@ fn main() -> Result<(), slint::PlatformError> {
                 app.set_status_msg(format!("保存失败: {}", e).into());
             }
         }
+    });
+
+    // ── 导出 PDF(标题栏打印图标) ─────────────────────────────────────────────
+    let app_weak_pdf = app_weak.clone();
+    let state_pdf = state.clone();
+    let path_pdf = current_path.clone();
+    let pdf_busy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    app.on_print_clicked(move || {
+        use std::sync::atomic::Ordering;
+        let Some(app) = app_weak_pdf.upgrade() else { return };
+        if pdf_busy.load(Ordering::SeqCst) {
+            app.set_status_msg("正在导出 PDF,请稍候".into());
+            return;
+        }
+        let stem = path_pdf
+            .borrow()
+            .as_ref()
+            .and_then(|p| p.file_stem().map(|x| x.to_string_lossy().into_owned()))
+            .unwrap_or_else(|| ui_lang::t("未命名", "Untitled").to_string());
+        let Some(mut out_path) = rfd::FileDialog::new()
+            .set_file_name(format!("{}.pdf", stem))
+            .add_filter("PDF", &["pdf"])
+            .save_file() else { return };
+        if out_path.extension().is_none() {
+            out_path.set_extension("pdf");
+        }
+        let job = match state_pdf.borrow_mut().session.as_mut() {
+            Some(sess) => sess.pdf_export_job(),
+            None => Err("没有打开的文档".to_string()),
+        };
+        let job = match job {
+            Ok(j) => j,
+            Err(e) => {
+                app.set_status_msg(e.into());
+                return;
+            }
+        };
+        app.set_status_msg("正在导出 PDF…".into());
+        pdf_busy.store(true, Ordering::SeqCst);
+        let busy = pdf_busy.clone();
+        let weak = app_weak_pdf.clone();
+        std::thread::spawn(move || {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job))
+                .unwrap_or_else(|_| Err("渲染时发生内部错误".to_string()))
+                .and_then(|bytes| {
+                    let tmp = out_path.with_extension("pdf.tmp");
+                    std::fs::write(&tmp, &bytes)
+                        .and_then(|_| std::fs::rename(&tmp, &out_path))
+                        .map_err(|e| {
+                            let _ = std::fs::remove_file(&tmp);
+                            e.to_string()
+                        })
+                });
+            busy.store(false, Ordering::SeqCst);
+            let msg = match result {
+                Ok(()) => format!("已导出: {}", out_path.display()),
+                Err(e) => format!("导出 PDF 失败: {}", e),
+            };
+            let _ = weak.upgrade_in_event_loop(move |app| app.set_status_msg(msg.into()));
+        });
     });
 
     // ── 新建空白文档（Writer / Calc / Impress）──
@@ -2503,8 +2608,8 @@ fn main() -> Result<(), slint::PlatformError> {
 
                 // ── 表头筛选按钮命中检测(v214公式,正式接线) ──────────────────
                 let af = crate::ribbon::calc_data::unwrap_json(
-                    &sess.query_script(&format!("get_auto_filter({})", sheet_idx))
-                ).filter(|v| v.is_object());
+                    &sess.query_script(&format!("get_auto_filter_at({}, {}, {})", sheet_idx, row, col))
+                ).filter(|v| v.is_object() && v["on"] != false);
                 let btn_hit = af.as_ref().and_then(|a| {
                     let header_row = a.get("header_row")?.as_u64()? as i32;
                     let header_col = a.get("header_col")?.as_u64()? as i32;
@@ -5415,6 +5520,10 @@ fn main() -> Result<(), slint::PlatformError> {
         {
             let is_writer = state_cins.borrow().session.as_ref().map(|x| x.get_doc_type() == "writer").unwrap_or(false);
             if is_writer {
+                if hf_mode::active(&state_cins.borrow()) {
+                    app.set_status_msg("页眉页脚编辑中暂不支持插入图表, 按 Esc 退出".into());
+                    return;
+                }
                 let (p, o) = { let s = state_cins.borrow(); (s.writer_cursor_para, s.writer_cursor_offset) };
                 if p < 0 || o < 0 { app.set_status_msg("请先在正文中点击要插入图表的位置".into()); return; }
                 let page_w: f32 = app.get_writer_doc_width_pt() as f32;
@@ -6682,6 +6791,7 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
         }
         let app = match app_weak_wk.upgrade() { Some(a) => a, None => return };
         let mut s = state_writer_key.borrow_mut();
+        if hf_mode::active(&s) { hf_mode::input(&app, &mut s, &text); return; }
         // v302: 有选区时先删除选区，再按折叠后的光标输入
         writer_delete_selection(&app, &mut s);
         // 先读光标位置，再借用session（避免借用冲突）
@@ -6843,6 +6953,7 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
     let app_weak_wtab = app_weak.clone();
     app.on_writer_tab(move |shift| {
         let app = match app_weak_wtab.upgrade() { Some(a) => a, None => return false };
+        if hf_mode::active(&state_wtab.borrow()) { return true; }
         {
             let mut s = state_wtab.borrow_mut();
             if let Some((cid, _cp, _co)) = s.writer_cell_cursor {
@@ -6915,7 +7026,20 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
             }
         });
     }
+    // 双击页眉/页脚区域 → 打开页眉页脚弹窗
+    {
+        let app_weak_hf = app_weak.clone();
+        let state_hf = state.clone();
+        app.on_writer_double_click(move |x, y| {
+            let Some(app) = app_weak_hf.upgrade() else { return };
+            hf_mode::double_click(&app, &mut state_hf.borrow_mut(), x, y);
+        });
+    }
     app.on_writer_click(move |x, y| {
+        if let Some(app) = app_weak_wclick.upgrade() {
+            let mut s = state_wclick.borrow_mut();
+            if hf_mode::active(&s) { hf_mode::click(&app, &mut s, x, y); return; }
+        }
         /*DBGOFF eprintln!("[WRITER-CLICK] x={:.1} y={:.1}", x, y); DBGOFF*/
         // v232: 位置离按下点超过3个单位 = 拖选结束，保留拖选得到的选区，不按"点击"折叠
         {
@@ -7499,8 +7623,8 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
                 app.set_impress_sel_is_chart(false);
                 app.set_impress_sel_no_shape_format(false);
                 let t = app.get_active_impress_tab().to_string();
-                if !app.get_impress_master_mode() && (t == "shape" || t == "chart") {
-                    app.set_active_impress_tab("home".into());
+                if t == "shape" || t == "chart" {
+                    app.set_active_impress_tab(if app.get_impress_master_mode() { "master" } else { "home" }.into());
                 }
                 return;
             }
@@ -7541,6 +7665,7 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
         let state_it = state.clone();
         app.on_writer_insert_table(move |rows, cols| {
             let Some(app) = app_weak_it.upgrade() else { return };
+            hf_mode::exit(&app, &mut state_it.borrow_mut());
             let after = {
                 let s = state_it.borrow();
                 s.writer_cursor_para.max(0) as u32
@@ -7803,16 +7928,32 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
             let state_m = state.clone();
             app.on_impress_master_decor_apply(move |master_id| {
                 let Some(app) = app_weak_m.upgrade() else { return };
+                // 母版卡缩略图用的推荐配色;恢复默认等其他 id 不换色
+                let color = match master_id.as_str() {
+                    "apple_minimal" => "consult_indigo",
+                    "notion_block" => "oat_paper",
+                    "bento_grid" => "linear_aurora",
+                    "modern_flat" => "terracotta_sun",
+                    "consult_grid" => "wallstreet_navy",
+                    "left_pillar" => "pine_ink",
+                    "linear_tech" => "cyber_neon",
+                    "editorial_frame" => "burgundy_exec",
+                    _ => "",
+                };
+                let mut colored = false;
                 let ok = {
                     let mut s = state_m.borrow_mut();
                     let sess = match s.session.as_mut() { Some(x) => x, None => return };
                     if sess.get_doc_type() != "impress" { return; }
                     sess.begin_edit();
+                    // 先换配色再换装饰,同一个撤销步
+                    colored = !color.is_empty() && sess.impress_apply_theme_preset(color, "");
                     let done = sess.impress_apply_master_decor(master_id.as_str());
-                    if done { sess.commit_edit(); } else { sess.discard_edit(); }
+                    if done || colored { sess.commit_edit(); } else { sess.discard_edit(); }
                     done
                 };
-                if !ok { app.set_status_msg("应用母版失败".into()); return; }
+                if colored { app.set_design_color_sel(color.into()); }
+                if !ok { app.set_status_msg("应用母版失败".into()); if !colored { return; } }
                 if app.get_impress_master_mode() {
                     refresh_master_thumbs(&app, &state_m);
                     show_master_canvas(&app, &state_m, app.get_impress_master_sel());
@@ -7890,6 +8031,21 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
         let state_sw = state.clone();
         app.on_swatches_sync(move || {
             let Some(app) = app_weak_sw.upgrade() else { return };
+            let ids = state_sw.try_borrow_mut().ok().and_then(|mut s| s.session.as_mut().and_then(|x| x.doc_theme_preset_ids_json()));
+            if let Some(v) = ids.and_then(|j| serde_json::from_str::<serde_json::Value>(&j).ok()) {
+                let color: slint::SharedString = v["color"].as_str().unwrap_or("").into();
+                let font: slint::SharedString = v["font"].as_str().unwrap_or("").into();
+                if v["kind"] == "calc" {
+                    app.set_calc_color_sel(color);
+                    app.set_calc_font_sel(font);
+                } else {
+                    app.set_writer_color_sel(color);
+                    app.set_writer_font_sel(font);
+                    app.set_writer_style_set_sel(v["style_set"].as_str().unwrap_or("").into());
+                    app.set_design_spacing_sel(v["spacing"].as_str().unwrap_or("").into());
+                    app.set_design_pagecolor_sel(v["page"].as_str().unwrap_or("").into());
+                }
+            }
             let json = state_sw.try_borrow_mut().ok().and_then(|mut s| s.session.as_mut().and_then(|x| x.theme_swatches_json()));
             let Some(v) = json.and_then(|j| serde_json::from_str::<serde_json::Value>(&j).ok()) else { return };
             let Some(grid) = v["grid"].as_array() else { return };
@@ -7903,6 +8059,8 @@ if app.get_impress_text_edit_dirty() { sess.commit_edit(); sess.begin_edit(); ap
                 })
                 .collect();
             if list.len() == 70 {
+                let base: Vec<[u8; 3]> = list.iter().take(10).map(|s| [s.c.red(), s.c.green(), s.c.blue()]).collect();
+                set_tstyle_previews(&app, &base);
                 app.global::<ThemeSwatches>().set_palette(slint::ModelRc::new(slint::VecModel::from(list)));
             }
         });
@@ -8226,6 +8384,10 @@ let done = match range {
         let state_ds = state.clone();
         app.on_writer_draw_committed(move |kind, x1, y1, x2, y2| {
             let Some(app) = app_weak_ds.upgrade() else { return };
+            if hf_mode::active(&state_ds.borrow()) {
+                app.set_status_msg("页眉页脚编辑中暂不支持插入形状, 按 Esc 退出".into());
+                return;
+            }
             let kind = kind.to_string();
             let is_straight = kind == "line" || kind == "lineWithArrow" || kind == "lineWithTwoArrows";
             let dist = ((x2 - x1).powi(2) + (y2 - y1).powi(2)).sqrt();
@@ -8278,6 +8440,7 @@ let done = match range {
         let state_fi = state.clone();
         app.on_writer_insert_formula(move || {
             let Some(app) = app_weak_fi.upgrade() else { return };
+            hf_mode::exit(&app, &mut state_fi.borrow_mut());
             let (p, o) = {
                 let s = state_fi.borrow();
                 (s.writer_cursor_para, s.writer_cursor_offset)
@@ -8689,7 +8852,7 @@ let done = match range {
                     if p as i64 == sel.0.0 && a as i64 == sel.0.1 && b as i64 == sel.1.1 {
                         let ok = {
                             let s = st.borrow();
-                            s.session.as_ref().and_then(|x| x.replace_range(p, a, b, &rep)).is_some()
+                            s.session.as_ref().and_then(|x| { x.hf_exit(); x.replace_range(p, a, b, &rep) }).is_some()
                         };
                         if ok {
                             app.set_writer_needs_render(true);
@@ -8738,6 +8901,7 @@ let done = match range {
         use doc_core::CANVAS_OFFSET_PT;
         let y_pt = y - CANVAS_OFFSET_PT;
         let mut s = state_wdragstart.borrow_mut();
+        if hf_mode::active(&s) { return; }
         s.writer_drag_origin = Some((x, y));
         s.writer_cell_cursor = None;
         s.writer_cell_sel_anchor = None;
@@ -8802,6 +8966,7 @@ let done = match range {
     app.on_writer_drag_move(move |x, y| {
         let app = match app_weak_wdragmove.upgrade() { Some(a) => a, None => return };
         let mut s = state_wdragmove.borrow_mut();
+        if hf_mode::active(&s) { return; }
         if !s.writer_dragging {
             return;
         }
@@ -8945,6 +9110,7 @@ let done = match range {
         eprintln!("[WRITER-IME] composed text = {:?} (len={})", text.as_str(), text.len());
         let app = match app_weak_wime.upgrade() { Some(a) => a, None => return };
         let mut s = state_wime.borrow_mut();
+        if hf_mode::active(&s) { hf_mode::input(&app, &mut s, &text); return; }
         // 每次上屏独立：text 已改为即时清空，不再累积，会话每次重开
         s.writer_ime_session_start = None;
         s.writer_ime_session_prev_len = 0;
@@ -9072,6 +9238,7 @@ let done = match range {
     let app_weak_wcursor = app_weak.clone();
     app.on_writer_cursor_key(move |key, shift, ctrl| {
         let app = match app_weak_wcursor.upgrade() { Some(a) => a, None => return };
+        if hf_mode::key(&app, &mut state_wcursor.borrow_mut(), &key) { return; }
         // v300: 选中图片时，Delete/Backspace 删除图片，其他按键只取消选中
         {
             let sel = app.get_writer_obj_sel();
@@ -9634,6 +9801,7 @@ let done = match range {
     app.on_writer_undo_redo(move |is_redo| {
         let app = match app_weak_wundo.upgrade() { Some(a) => a, None => return };
         let mut s = state_wundo.borrow_mut();
+        hf_mode::exit(&app, &mut s);
         if s.session.as_ref().map(|sess| sess.get_doc_type() != "writer").unwrap_or(true) { return; }
 
         let result_json = {
@@ -9657,6 +9825,11 @@ let done = match range {
         // v301: 撤销/重做后清掉图片选中框，并按新内容刷新画布高度
         app.set_writer_obj_sel(-1);
         writer_refresh_canvas(&app, &mut s);
+        // 此处 s 仍被借用, 同步要延后执行
+        let weak = app.as_weak();
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+            if let Some(app) = weak.upgrade() { app.invoke_swatches_sync(); }
+        });
 
         // v115：解析roe内核返回的精确光标位置。字段命名见
         // handle::EditCursorContext::to_json()（roe-api/src/handle.rs）。
